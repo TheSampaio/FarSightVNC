@@ -30,6 +30,9 @@
 // Modified for FarSightVNC on 2026-11-14: the automatic update check timer repeats; update notifications are owned by a shell and wait for full screen to end.
 // Modified for FarSightVNC on 2026-11-14: "Restart and Install Now" closes every shell window to install a staged update.
 // Modified for FarSightVNC on 2026-11-14: a CBT hook re-owns the update dialog before its owner shell is destroyed.
+// Modified for FarSightVNC on 2026-11-22: every session has its own tab as host (SessionTab), created before the ViewerInstance.
+// Modified for FarSightVNC on 2026-11-23: a reconnection or a connection from Home names the tab that shows the session.
+// Modified for FarSightVNC on 2026-11-23: tab shortcuts on Home and Settings; an incoming connection is a tab of the most recently active shell.
 //
 
 #ifndef _TVN_VIEWER_H_
@@ -147,8 +150,9 @@ public:
   // Payload of WM_USER_RECONNECT and WM_USER_HOME_CONNECT.
   struct ReconnectRequest
   {
-    ReconnectRequest(const ConnectionData &data, const ConnectionConfig &config, HWND frame)
-    : conData(data), conConfig(config), shell(frame)
+    ReconnectRequest(const ConnectionData &data, const ConnectionConfig &config, HWND frame,
+                     unsigned tab = 0)
+    : conData(data), conConfig(config), shell(frame), tabId(tab)
     {
     }
     ConnectionData conData;
@@ -156,6 +160,9 @@ public:
     // Shell window of the dropped session (or of the Home page); the new
     // session is shown in it while it exists.
     HWND shell;
+    // Tab of the shell that shows the new session in its place (the tab of
+    // the dropped session, or the Home tab), 0: a new tab.
+    unsigned tabId;
   };
 
   // This message need send if config is changed.
@@ -198,21 +205,28 @@ protected:
   void unregisterViewerWindowClass();
   static LRESULT CALLBACK wndProcViewer(HWND hWnd, UINT msg, WPARAM wparam, LPARAM lparam);
 
-  // Starts a session in target, or in a new shell window when target is null.
+  // Starts a session in target, or in a new shell window when target is
+  // null. replaceTab: the tab of target that shows it (0: a new tab).
   void runInstance(ConnectionData *conData, const ConnectionConfig *config,
-                   ShellWindow *target = nullptr);
+                   ShellWindow *target = nullptr, unsigned replaceTab = 0);
   void runInstance(const StringStorage *hostName, const ConnectionConfig *config);
 
   // Creates a hidden shell window, owned by the application.
   ShellWindow *createShell();
-  // Shows the session of viewerInst in shell and starts it.
-  void startInstance(ViewerInstance *viewerInst, ShellWindow *shell);
+  // Shows the session of viewerInst in tab of shell and starts it.
+  void startInstance(ViewerInstance *viewerInst, ShellWindow *shell, SessionTab *tab);
   // Deletes the shells whose window was destroyed.
   void deleteDeadShells();
   // Tells the live shells that the listening mode changed.
   void notifyShells();
   // Live shell with the window hwnd, or null.
   ShellWindow *findShell(HWND hwnd) const;
+  // Most recently active shell that can take an incoming connection as a new
+  // tab (top of the z-order), or null.
+  ShellWindow *findIncomingShell() const;
+  // Gives a tab shortcut of the Home or Settings page (Ctrl+T...) to its
+  // shell. True when the key was handled.
+  bool handleTabShortcut(const MSG &msg);
 
   bool onTimer(WPARAM idTimer);
 

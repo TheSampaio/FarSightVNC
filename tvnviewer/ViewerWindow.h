@@ -34,11 +34,16 @@
 // Modified for FarSightVNC on 2026-11-11: the full screen toolbar is a floating pill with the session actions and state.
 // Modified for FarSightVNC on 2026-11-11: the remote screen always fits the window (no scale modes, no scroll bars).
 // Modified for FarSightVNC on 2026-11-11: the Settings page of the shell covers the running session.
+// Modified for FarSightVNC on 2026-11-16: clipboard file paste (Ctrl+V over files copied on the local machine).
+// Modified for FarSightVNC on 2026-11-16: keyboard release toggle (the keys go to the local machine while it is on).
+// Modified for FarSightVNC on 2026-11-17: file transfer policy (ask once per session, allow, never).
+// Modified for FarSightVNC on 2026-11-23: getSessionMenu().
 //
 
 #ifndef _VIEWER_WINDOW_H_
 #define _VIEWER_WINDOW_H_
 
+#include "ClipboardFilePaste.h"
 #include "ConnectionData.h"
 #include "DesktopWindow.h"
 #include "FileTransferMainDialog.h"
@@ -50,6 +55,7 @@
 #include "shell/SessionHost.h"
 #include "shell/SessionToolbar.h"
 #include "log-writer/LogWriter.h"
+#include "viewer-core/ClipboardFilesCapability.h"
 #include "viewer-core/FileTransferCapability.h"
 #include "viewer-core/RemoteViewerCore.h"
 #include "viewer-core/CoreEventsAdapter.h"
@@ -61,6 +67,7 @@ class ViewerWindow : public BaseWindow,
                      public CoreEventsAdapter,
                      private HookEventListener,
                      private DesktopPointerListener,
+                     private DesktopFilePasteListener,
                      private SessionToolbarListener
 {
 public:
@@ -71,6 +78,8 @@ public:
   virtual ~ViewerWindow();
 
   void setFileTransfer(FileTransferCapability *ft);
+  // Modified for FarSightVNC on 2026-11-16: clipboard file paste.
+  void setClipboardFiles(ClipboardFilesCapability *clipboardFiles);
   void setRemoteViewerCore(RemoteViewerCore *pCore);
 
   //
@@ -109,6 +118,9 @@ public:
   void onFrameDpiChanged(UINT dpi, bool frameMoved);
   // Window that takes the keyboard focus (the remote desktop).
   HWND getFocusHwnd() const;
+  // Menu with the commands of the session (the frame copies it into its
+  // system menu).
+  HMENU getSessionMenu() const;
   // True when the frame is visible (a reconnection reuses a shown frame).
   bool isFrameShown() const;
 
@@ -160,6 +172,7 @@ protected:
   void commandAlt();
   void commandToolBar();
   void commandWinKey();
+  void commandReleaseKeyboard();
   void commandPause();
   void onAbout();
   void onCheckForUpdates();
@@ -178,6 +191,16 @@ protected:
   void onFrameBufferPropChange(const FrameBuffer *fb);
   void onCutText(const StringStorage *cutText);
 
+  //
+  // It is implementation of DesktopFilePasteListener functions (clipboard
+  // file paste, local machine -> remote machine).
+  //
+  virtual bool isFilePasteSupported() const;
+  virtual bool isFileTransferSupported() const;
+  virtual bool isFilePasteInProgress() const;
+  virtual bool isFileTransferBusy() const;
+  virtual bool startFilePaste(const std::vector<StringStorage> *localFiles);
+
   int translateAccelToTB(int val);
   void applyScreenChanges(bool isFullScreen);
   
@@ -192,6 +215,13 @@ protected:
   RemoteViewerCore *m_viewerCore;
   FileTransferCapability *m_fileTransfer;
   FileTransferMainDialog *m_ftDialog;
+  // The file transfer question is on the screen (it is modal and pumps
+  // messages, so it must not be asked a second time meanwhile).
+  bool m_askingFileTransfer;
+  // Clipboard file paste; the paste object is created with the first paste
+  // of the session, because it needs the remote desktop window.
+  ClipboardFilesCapability *m_clipboardFiles;
+  std::unique_ptr<ClipboardFilePaste> m_clipboardPaste;
   DesktopWindow m_dsktWnd;
   SessionToolbar m_toolbar;
   ViewerMenu m_menu;
@@ -219,6 +249,17 @@ protected:
   bool m_bToolBar;
   // Screen updates are paused (Pause command).
   bool m_isPaused;
+
+  // The user handed the keyboard back to their own machine (toggle of the
+  // session toolbar, of the full screen pill and of the session menu). While
+  // it is set the session hook owns no key, so every local hot key fires,
+  // combinations included: no hot key list to configure and no knowledge of
+  // the tools of the user (see WinHooks::viewerOwnsKeyboard()).
+  // It belongs to this session window, so two sessions are independent; it is
+  // never saved, so a new session starts with the keyboard captured; and it
+  // survives a focus change, a full screen switch and the Settings page,
+  // because it is a deliberate choice of the user and not a focus artifact.
+  bool m_keyboardReleased;
 
   // Flag is set after onConnected().
   bool m_isConnected;
@@ -260,6 +301,11 @@ private:
   void doSize();
   void doCommand(int iCommand);
   void showFileTransferDialog();
+  // File transfer policy: true when file transfer may be used now. With the
+  // policy "ask" the operator is asked once per session (see the definition).
+  bool confirmFileTransfer();
+  // Menu item and toolbar follow the availability of file transfer.
+  void updateFileTransferUi();
   void showWindow();
   void enableUserElements();
   bool viewerCoreSettings();

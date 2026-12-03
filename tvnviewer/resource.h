@@ -7,6 +7,9 @@
 // Modified for FarSightVNC on 2026-11-11: IDB_TOOLBAR removed (no toolbar bitmap any more).
 // Modified for FarSightVNC on 2026-11-11: IDs of the removed login dialog, its logo bitmap and licensing URL removed.
 // Modified for FarSightVNC on 2026-11-12: IDR_LUCIDE_PLUS, the Lucide "plus" icon (RCDATA).
+// Modified for FarSightVNC on 2026-11-22: IDR_LUCIDE_X, the Lucide "x" icon (RCDATA), close button of a tab.
+// Modified for FarSightVNC on 2026-11-20: IDs of the password dialog heading, host line and Show password (IDC_EHOST removed).
+// Modified for FarSightVNC on 2026-11-20: IDs of the themed reconnect dialog (the buttons keep the ids of the task dialog).
 //
 #define IDI_CNOCURSOR                   102
 #define IDI_CSMALLDOT                   103
@@ -69,12 +72,16 @@
 #define IDS_TB_FULLSCREEN               215
 #define IDS_TB_CONFIGURATION            216
 #define IDS_CHECK_FOR_UPDATES           217
+#define IDS_TB_RELEASE_KEYBOARD         218
 #define IDD_FS_WARNING                  230
+#define IDD_CLIPBOARD_PASTE             237
 #define IDD_OPTIONS_DISPLAY             232
 #define IDD_OPTIONS_INPUT               233
 #define IDD_OPTIONS_NETWORK             234
 #define IDD_UPDATE_DIALOG               235
 #define IDR_LUCIDE_PLUS                 236
+#define IDR_LUCIDE_X                    239
+#define IDD_RECONNECT                   238
 #define IDC_LABEL                       1001
 #define IDC_FILENAME_EDIT               1002
 #define IDC_FILENAME_LABEL              1004
@@ -106,7 +113,6 @@
 #define IDC_CANCEL_BUTTON               1031
 #define IDC_SHELP                       1032
 #define IDC_EPASSW                      1043
-#define IDC_EHOST                       1044
 #define IDC_CUSEENC                     1049
 #define IDC_CEIGHTBIT                   1050
 #define IDC_CCOMPRLVL                   1051
@@ -165,6 +171,16 @@
 #define IDC_UPDATE_CANCEL_DOWNLOAD      1121
 #define IDC_UPDATE_CANCEL_STAGED        1122
 #define IDC_UPDATE_RESTART              1123
+#define IDC_CLIPPASTE_STATUS            1124
+#define IDC_CLIPPASTE_PROGRESS          1125
+#define IDC_AUTH_HEADING                1126
+#define IDC_AUTH_PROMPT                 1127
+#define IDC_AUTH_SHOW                   1128
+#define IDC_RECONNECT_INSTRUCTION       1129
+#define IDC_RECONNECT_CONTENT           1130
+#define IDC_RECONNECT_RECONNECT         1001
+#define IDC_RECONNECT_CLOSE             1002
+#define IDC_RECONNECT_STOP              1003
 #define ID_CONN_OPTIONS                 40001
 #define ID_CONN_INFO                    40002
 #define ID_SHOW_TOOLBAR                 40004
@@ -177,9 +193,9 @@
 // 
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
-#define _APS_NEXT_RESOURCE_VALUE        237
+#define _APS_NEXT_RESOURCE_VALUE        240
 #define _APS_NEXT_COMMAND_VALUE         40010
-#define _APS_NEXT_CONTROL_VALUE         1124
+#define _APS_NEXT_CONTROL_VALUE         1131
 #define _APS_NEXT_SYMED_VALUE           101
 #endif
 #endif

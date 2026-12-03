@@ -3,12 +3,15 @@ add_library(viewer-core STATIC
   AuthHandler.cpp
   CapabilitiesManager.cpp
   CapsContainer.cpp
+  ClipboardFilesCapability.cpp
+  ClipboardFilesHandshake.cpp
   CoreEventsAdapter.cpp
   CursorPainter.cpp
   DecoderOfRectangle.cpp
   FbUpdateNotifier.cpp
   FileTransferCapability.cpp
   LastRectDecoder.cpp
+  PasteKeystroke.cpp
   PseudoDecoder.cpp
   RawDecoder.cpp
   RemoteViewerCore.cpp

@@ -4,8 +4,11 @@ add_executable(tvnviewer WIN32
   BuildTime.cpp
   ConnectionData.cpp
   ConnectionListener.cpp
+  ClipboardPasteDialog.cpp
+  ClipboardFilePaste.cpp
   ControlTrayIcon.cpp
   DesktopWindow.cpp
+  DialogTheme.cpp
   GpuPresenter.cpp
   FileExistDialog.cpp
   FileInfoListView.cpp
@@ -33,6 +36,7 @@ add_executable(tvnviewer WIN32
   ViewerWindow.cpp
   shell/HomePage.cpp
   shell/SessionActionStrip.cpp
+  shell/SessionTab.cpp
   shell/SessionToolbar.cpp
   shell/ShellWindow.cpp
   shell/TitleBar.cpp
@@ -85,7 +89,6 @@ endif()
 target_link_options(tvnviewer PRIVATE
   "/MANIFESTDEPENDENCY:type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='${FSV_PROCESSOR_ARCHITECTURE}' publicKeyToken='6595b64144ccf1df' language='*'")
 
-# BuildTime.cpp includes no SDK header; ReconnectDialog.cpp sets WINVER 0x0600 before
-# <windows.h> (util/winhdr.h would fix 0x0501 first). Both compile without PCH.
+# BuildTime.cpp includes no SDK header, so it compiles without PCH.
 fsv_enable_pch(tvnviewer
-  SKIP BuildTime.cpp ReconnectDialog.cpp)
+  SKIP BuildTime.cpp)

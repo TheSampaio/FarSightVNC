@@ -1,7 +1,10 @@
 # viewer-favorites-test: console test program, mirrors viewer-favorites-test.vcxproj (no PCH).
 add_executable(viewer-favorites-test
   FavoritesTest.cpp
-  HomeLayoutTest.cpp)
+  HomeLayoutTest.cpp
+  TabModelTest.cpp
+  TabStripLayoutTest.cpp
+  ShellShortcutsTest.cpp)
 
 fsv_configure_executable(viewer-favorites-test)
 target_include_directories(viewer-favorites-test PRIVATE ${FSV_ROOT})

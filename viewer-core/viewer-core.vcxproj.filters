@@ -24,6 +24,15 @@
     <ClCompile Include="CapsContainer.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="ClipboardFilesCapability.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="ClipboardFilesHandshake.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="PasteKeystroke.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="CoreEventsAdapter.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -140,6 +149,15 @@
     <ClInclude Include="CapsContainer.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="ClipboardFilesCapability.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="ClipboardFilesHandshake.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="PasteKeystroke.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="CoreEventsAdapter.h">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -150,6 +168,9 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="ViewerBufferSize.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="RfbLimits.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="RfbClientToServerMessage.h">

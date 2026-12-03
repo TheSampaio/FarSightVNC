@@ -310,8 +310,11 @@
     <ClCompile Include="BuildTime.cpp" />
     <ClCompile Include="ConnectionData.cpp" />
     <ClCompile Include="ConnectionListener.cpp" />
+    <ClCompile Include="ClipboardPasteDialog.cpp" />
+    <ClCompile Include="ClipboardFilePaste.cpp" />
     <ClCompile Include="ControlTrayIcon.cpp" />
     <ClCompile Include="DesktopWindow.cpp" />
+    <ClCompile Include="DialogTheme.cpp" />
     <ClCompile Include="GpuPresenter.cpp" />
     <ClCompile Include="FileExistDialog.cpp" />
     <ClCompile Include="FileInfoListView.cpp" />
@@ -339,6 +342,7 @@
     <ClCompile Include="ViewerWindow.cpp" />
     <ClCompile Include="shell\HomePage.cpp" />
     <ClCompile Include="shell\SessionActionStrip.cpp" />
+    <ClCompile Include="shell\SessionTab.cpp" />
     <ClCompile Include="shell\SessionToolbar.cpp" />
     <ClCompile Include="shell\ShellWindow.cpp" />
     <ClCompile Include="shell\TitleBar.cpp" />
@@ -353,8 +357,11 @@
     <ClInclude Include="BuildTime.h" />
     <ClInclude Include="ConnectionData.h" />
     <ClInclude Include="ConnectionListener.h" />
+    <ClInclude Include="ClipboardPasteDialog.h" />
+    <ClInclude Include="ClipboardFilePaste.h" />
     <ClInclude Include="ControlTrayIcon.h" />
     <ClInclude Include="DesktopWindow.h" />
+    <ClInclude Include="DialogTheme.h" />
     <ClInclude Include="GpuPresenter.h" />
     <ClInclude Include="RenderSettings.h" />
     <ClInclude Include="FileExistDialog.h" />
@@ -393,6 +400,10 @@
     <ClInclude Include="shell\SessionActionStrip.h" />
     <ClInclude Include="shell\SessionToolbar.h" />
     <ClInclude Include="shell\ShellTab.h" />
+    <ClInclude Include="shell\TabModel.h" />
+    <ClInclude Include="shell\TabStripLayout.h" />
+    <ClInclude Include="shell\ReconnectTab.h" />
+    <ClInclude Include="shell\ShellShortcuts.h" />
     <ClInclude Include="shell\ShellWindow.h" />
     <ClInclude Include="shell\TitleBar.h" />
     <ClInclude Include="ConnectionOptionsForm.h" />

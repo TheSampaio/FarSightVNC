@@ -62,7 +62,35 @@ public:
 
   virtual void start();
 
+  //
+  // Inherited from FileTransferOperation
+  //
+
+  virtual bool acceptsReply(UINT32 rfbMessage);
+
 protected:
+
+  //
+  // What this operation is waiting for. The server may send any reply at any
+  // moment, so every handler below is only allowed to run in the state the
+  // matching request left behind (see acceptsReply).
+  //
+
+  enum DownloadState
+  {
+    // Nothing is outstanding: no reply is expected.
+    DS_IDLE,
+    // Folder size requests were sent and are still being answered.
+    DS_CALC_SIZE,
+    // A file list request was sent.
+    DS_FILE_LIST,
+    // A download request was sent; the file is not open yet.
+    DS_DOWNLOAD_START,
+    // A download data request was sent; the local file is open.
+    DS_DOWNLOAD_DATA,
+    // The operation is over and accepts nothing further.
+    DS_FINISHED
+  };
 
   //
   // Inherited from FileTransferEventHandler
@@ -86,8 +114,21 @@ private:
   // Start download of folder
   void processFolder();
 
-  // Sets m_toCopy member to next file to download
+  // Sets m_toCopy member to next file to download.
+  //
+  // gotoNext() and startDownload() call each other, and the paths that finish
+  // synchronously (a refused local target, a folder that cannot be created, a
+  // file the operator skips) ask for the next entry straight away, with
+  // nothing waiting on the server in between, so the stack does not unwind
+  // between siblings. The remote peer chooses both how many entries a listing
+  // has and how many of them fail, so it would choose the depth. This is a
+  // trampoline: the walk itself happens in advanceOnce(), and a re-entrant
+  // call only asks the loop here for another round, which keeps the walk flat
+  // however many entries are refused in a row.
   void gotoNext();
+
+  // One step of the walk. Only gotoNext() may call this.
+  void advanceOnce();
 
   // Sends get folder size request to server to know
   // how many bytes must be receivied during
@@ -108,6 +149,10 @@ private:
   // m_pathToSourceFile, m_pathToTargetFile members
   void changeFileToDownload(FileInfoList *toDownload);
 
+  // Helper method that notifies listeners that the local target cannot be
+  // used and continues with the next file
+  void refuseLocalTarget(const TCHAR *reason);
+
 protected:
   // Target local file
   File *m_file;
@@ -124,6 +169,18 @@ protected:
   // request data size changes dynamicaly depends on request rate
   size_t m_bufferSize;
   DateTime m_lastRequestTime;
+
+  // False when m_pathToTargetFile left the folder the operator picked, in
+  // which case nothing of the current file may be written
+  bool m_isTargetPathSafe;
+
+  // What this operation is waiting for
+  DownloadState m_state;
+
+  // Trampoline state of gotoNext(): whether the walk is running, and whether
+  // a re-entrant call asked for another round. See gotoNext().
+  bool m_advancing;
+  bool m_advanceAgain;
 
 };
 

@@ -1,16 +1,19 @@
-FarSightVNC Viewer v1.2.1a (alpha)
+FarSightVNC Viewer v1.5.0a (alpha)
 ==================================
 
 VNC client for Windows based on TightVNC Viewer 2.8.90.
 License: GNU GPL version 2 or later (see LICENSE.txt).
-Date: 2026-11-14 - branch develop.
+Date: 2026-11-24 - branch develop.
 
 
-Bug fixes and a complete in-app updater (v1.2.1a). Updates can now be
-installed from inside the viewer, the remote Ctrl key no longer gets stuck,
-and you can keep keys such as Numpad Minus local. Everything from v1.2.0a
-(themes, icon) and v1.1.0a (new interface) is still here. See CHANGES IN
-v1.2.1a below.
+Pinned favorites on Home, local shortcut capture and a button to release
+the keyboard to the local computer (v1.3.0a). Print Screen is local by
+default and configurable. Optional Ctrl+V file paste requires FarSightVNC
+support on both ends; it stays dormant with existing TightVNC servers.
+Security fixes in file transfer, and a switch for it (v1.4.0a).
+Browser-style tabs and the new look in every window, the password prompt
+included (v1.5.0a). Everything from earlier versions is retained. See
+CHANGES IN v1.5.0a below.
 
 
 *** BREAKING CHANGE in v1.0.0a (still applies) ***
@@ -82,6 +85,86 @@ can ignore it and keep the files where they are.
   (README.txt, ...) is ever written there, so a README.txt of your own stays
   as it is.
 
+
+CHANGES IN v1.5.0a (tabs and the new look of the dialogs)
+--------------------------------------------------------
+- Tabs: several connections in one window, like a browser. The "+" next to
+  the tabs opens a new tab on the start page. Click a tab to switch to it.
+  The tab's "x" or the middle mouse button closes it. Ctrl+N still opens a
+  new window.
+- A session in a tab that is not in front stays connected but does not get
+  the keyboard. If its connection drops and you stop reconnecting, the tab
+  goes back to the start page in the same place.
+- On the start page and in Settings: Ctrl+T opens a tab, Ctrl+W closes the
+  current one, and Ctrl+Tab / Ctrl+Shift+Tab switch tabs. Inside a session
+  these keys go to the remote computer like any other key.
+- In listening mode, an incoming connection opens as a tab in the window
+  you used last.
+- The password prompt has a new design: it shows the server address and
+  has a "Show password" option.
+- The other windows that still looked like old TightVNC now follow the
+  Light/Dark theme: reconnection, the full screen notice, file paste,
+  command line help, connection options and file transfer.
+- Known issue: when you open a tab that is trying to reconnect, the remote
+  screen area may show what the previous tab left on screen. It is only
+  visual and goes away when the session is back.
+
+Nothing changes about how you connect to the TightVNC servers you already
+have.
+
+
+CHANGES IN v1.4.0a (file transfer security)
+-------------------------------------------
+This is a security release. It fixes problems found in a code audit, the
+most serious of them in file transfer. Nothing changes about how you
+connect to the TightVNC servers you already have.
+
+- File transfer now asks once per session, the first time you use it.
+  Under Settings > Input > Restrictions you choose between asking (the
+  default), always allowing, or never allowing. With "never" the viewer
+  does not even announce the feature to the server, and the connection is
+  normal in every other way.
+- The same question covers pasting files with Ctrl+V, because it uses the
+  same transfer underneath. If you answer no, Ctrl+V goes through to the
+  remote program as usual.
+- When downloading, the name of each file the server sends is now checked.
+  A name that would place the file outside the folder you chose is refused
+  and logged. Before, a hostile or compromised server could write outside
+  that folder, including into your Windows startup folder, with no prompt
+  at all.
+- Downloading over an existing file now has Skip as the default button
+  instead of Overwrite, so a stray Enter cannot destroy a file of yours.
+- If a download target is a folder that already exists, the download fails
+  with a clear error instead of the folder being deleted. If it is a
+  junction, it is refused.
+- Malformed data from the server now ends the session with a message,
+  instead of the viewer carrying on and reading the stream out of step.
+  Just reconnect.
+
+What this release does NOT do: it adds no encryption. The VNC protocol
+used with TightVNC servers still has no encryption and no server
+authentication. On an untrusted network, use a VPN or an SSH tunnel.
+
+CHANGES IN v1.3.0a (local keyboard, favorites and optional file paste)
+--------------------------------------------------------------------
+- Favorites stay fixed; only recent connections scroll.
+- Add key captures key-down before ordinary Windows hotkey handling. For a
+  screenshot on Numpad Minus, add that exact key in Settings > Input > Local
+  shortcuts; it is different from the regular minus key.
+- Release keyboard in the session toolbar, full-screen toolbar and menus
+  hands the keyboard to local Windows, including modifiers. Click again to
+  type remotely. Held remote keys are released when switching.
+- Print Screen is a local, editable entry by default. Remove it from the
+  list to send it remotely. Use Release keyboard for local combinations.
+- File/folder paste requires the FSVC capability advertised by the server.
+  Files are staged and the remote clipboard confirmed before Ctrl+V is sent.
+  A handshake timeout/cancellation requires reconnecting before retrying,
+  because the protocol has no request identifier.
+- Existing TightVNC servers do not offer FSVC clipboard file paste. Normal
+  Ctrl+V is preserved there. Only the viewer and updater are distributed,
+  without a VNC server or service.
+- Per-user installer sources are in the repository; Setup still needs its
+  own compilation and validation. The portable zip layout is unchanged.
 
 CHANGES IN v1.2.1a (bug fixes and in-app updater)
 -------------------------------------------------
@@ -206,32 +289,20 @@ Technical base (no visible change for users):
 
 VERIFIED IN THIS VERSION
 ------------------------
-- Automated tests (x64, Release): keyboard 480/0, input queue 39/0,
-  favorites 88/0, updater 2103/0. The keyboard tests cover Ctrl+C/V/X/Z/A with
-  both Ctrl keys, releasing keys on the path that pressed them, and Print
-  Screen.
-- Against a fake server on 127.0.0.1, with the GDI and the GPU renderers: the
-  connection smoke test (4 encodings), the display and pointer test (194/0,
-  including the fit-to-window and full screen modes) and the keyboard
-  end-to-end test (39 cases). The "+" button was checked against the window
-  (hit test, hover and pressed states, a new window opens).
-- (Verified in v1.0.0a; the updater code did not change since)
-  Installation of the signed release over a copy of the v0.2.1a x64
-  executable placed in the new flat layout: with the old viewer open (the
-  updater waits), user files kept, a tampered update rejected and a downgrade
-  refused. Also the case of a lone executable in a shared folder (only the two
-  .exe files are written; a README.txt of your own stays untouched). Automatic
-  end-to-end test, no network.
+- The repository report docs/reports/continuidade-codex-2026-11-16.md records
+  current build/test results separately from historical tests.
+- The fake clipboard server exercises the real RFB core over in-memory pipes;
+  it does not upload files or set CF_HDROP on a remote Windows machine.
 
 
 NOT YET VERIFIED
 ----------------
-- Download of an update from GitHub over a real network (the first release
-  with the updater has no older version that can update to it) and the UAC
-  prompt for protected folders.
-- Connection to a real TightVNC Server in this version (the connection code
-  is unchanged since v0.2.1a, which was verified against TightVNC Server
-  2.8.85 on 127.0.0.1).
+- Download/install of this version over a real network and the UAC prompt
+  for protected folders.
+- Connection to a real TightVNC server in this version.
+- Full file paste with actual upload and the remote Windows clipboard.
+- Lightshot on the friend's physical ABNT2 keyboard using Numpad Minus.
+- Setup compilation and install/uninstall in a disposable account or VM.
 - Use on a real network (outside 127.0.0.1) and with servers other than
   TightVNC.
 - Real typing on a physical keyboard and real mouse use in this version

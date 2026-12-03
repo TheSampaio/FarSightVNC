@@ -23,6 +23,12 @@
 // decisions (ReconnectPolicy).
 // Modified for FarSightVNC on 2026-11-14: also runs the Home page list
 // geometry checks (HomeLayoutTest.cpp).
+// Modified for FarSightVNC on 2026-11-22: also runs the shell tab model checks
+// (TabModelTest.cpp).
+// Modified for FarSightVNC on 2026-11-23: also runs the tab strip layout checks
+// (TabStripLayoutTest.cpp).
+// Modified for FarSightVNC on 2026-11-23: also runs the tab shortcut checks
+// (ShellShortcutsTest.cpp).
 
 // Deterministic test for the in-memory logic of ConnectionFavorites (the
 // favorite and recent hosts of the login dialog): case-insensitive host
@@ -38,6 +44,12 @@
 
 // HomeLayoutTest.cpp.
 void testHomeLayout(void (*check)(bool, const char *));
+// TabModelTest.cpp.
+void testTabModel(void (*check)(bool, const char *));
+// TabStripLayoutTest.cpp.
+void testTabStripLayout(void (*check)(bool, const char *));
+// ShellShortcutsTest.cpp.
+void testShellShortcuts(void (*check)(bool, const char *));
 
 namespace {
 
@@ -288,6 +300,9 @@ int main()
   testReconnectBackoff();
   testReconnectCountdown();
   testHomeLayout(check);
+  testTabModel(check);
+  testTabStripLayout(check);
+  testShellShortcuts(check);
   printf("viewer-favorites-test: %d passed, %d failed\n", g_passed, g_failed);
   return g_failed == 0 ? 0 : 1;
 }

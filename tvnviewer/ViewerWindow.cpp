@@ -40,6 +40,9 @@
 // Modified for FarSightVNC on 2026-11-11: the keyboard hook releases a key on the same path it pressed it (no Ctrl/Alt stuck locally or on the server).
 // Modified for FarSightVNC on 2026-11-14: a key Windows already has down when the hook sees it first stays with Windows until its key-up.
 // Modified for FarSightVNC on 2026-11-14: the local keys of the settings are applied to the keyboard hook.
+// Modified for FarSightVNC on 2026-11-16: keyboard release toggle (toolbar, full screen pill and session menu) that hands every key back to the local machine.
+// Modified for FarSightVNC on 2026-11-17: file transfer policy (ask once per session, allow, never).
+// Modified for FarSightVNC on 2026-11-23: the session menu is the session's own menu (the shell copies it into its system menu while the tab is active); a reconnection names the tab.
 //
 
 #include "config-lib/IniFileSettingsManager.h"
@@ -68,6 +71,8 @@ ViewerWindow::ViewerWindow(WindowsApplication *application,
   m_isFullScr(false),
   m_covered(false),
   m_ftDialog(0),
+  m_askingFileTransfer(false),
+  m_clipboardFiles(0),
   m_viewerCore(0),
   m_fileTransfer(0),
   m_conData(conData),
@@ -79,6 +84,7 @@ ViewerWindow::ViewerWindow(WindowsApplication *application,
   m_isFirstConnection(true),
   m_bToolBar(true),
   m_isPaused(false),
+  m_keyboardReleased(false),
   m_hooksEnabledFirstTime(true),
   m_requiresReconnect(false),
   m_stopped(false),
@@ -102,6 +108,7 @@ ViewerWindow::ViewerWindow(WindowsApplication *application,
                          WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN | WS_CHILD,
                          getHWnd());
   m_dsktWnd.setPointerListener(this);
+  m_dsktWnd.setFilePasteListener(this);
   // Clicks on the toolbar give the focus back to the remote desktop.
   m_toolbar.setFocusTarget(m_dsktWnd.getHWnd());
 
@@ -127,6 +134,76 @@ void ViewerWindow::setFileTransfer(FileTransferCapability *ft)
   m_fileTransfer = ft;
 }
 
+void ViewerWindow::setClipboardFiles(ClipboardFilesCapability *clipboardFiles)
+{
+  m_clipboardFiles = clipboardFiles;
+}
+
+//
+// Clipboard file paste (local machine -> remote machine).
+//
+
+bool ViewerWindow::isFilePasteSupported() const
+{
+  return m_clipboardFiles != 0 && m_clipboardFiles->isSupported();
+}
+
+bool ViewerWindow::isFileTransferSupported() const
+{
+  // The clipboard file paste is gated by the same file transfer policy, and
+  // that is deliberate. A paste starts on this computer, with the operator's
+  // own files, which differs from the listing of the remote folders that
+  // D-08 is about. But it runs on the file transfer core, so for as long as
+  // it lasts the server's file transfer replies reach the same parsers, and
+  // it cannot work at all without the file transfer capability: with the
+  // policy "never" the capability is not announced, the server cannot
+  // enable it and the paste is never taken over (Ctrl+V reaches the remote
+  // application unchanged). With "ask" the first paste asks the same single
+  // question as the file transfer window (startFilePaste()); a declined
+  // question also lets Ctrl+V through unchanged, because nothing is
+  // available any more. With "allow" nothing changes.
+  return m_fileTransfer != 0 && m_fileTransfer->isAvailable();
+}
+
+bool ViewerWindow::isFilePasteInProgress() const
+{
+  return m_clipboardPaste.get() != 0 && m_clipboardPaste->isInProgress();
+}
+
+bool ViewerWindow::isFileTransferBusy() const
+{
+  // The file transfer dialog and the paste share one file transfer core, so
+  // only one of them may use it.
+  return m_ftDialog != 0 && m_ftDialog->isCreated();
+}
+
+bool ViewerWindow::startFilePaste(const std::vector<StringStorage> *localFiles)
+{
+  if (m_clipboardFiles == 0 || m_fileTransfer == 0) {
+    return false;
+  }
+  // The same once-per-session question as the file transfer window. When it
+  // is declined the paste is not started and Ctrl+V reaches the remote
+  // application.
+  if (!confirmFileTransfer()) {
+    return false;
+  }
+  if (m_clipboardPaste.get() == 0) {
+    m_clipboardPaste.reset(new ClipboardFilePaste(&m_logWriter, m_fileTransfer,
+                                                  m_clipboardFiles, &m_control,
+                                                  m_dsktWnd.getHWnd()));
+  }
+  if (!m_clipboardPaste->begin(localFiles)) {
+    return false;
+  }
+  // The progress window is modeless, like the file transfer dialog.
+  HWND dialogWnd = m_clipboardPaste->getDialogWindow();
+  if (dialogWnd != 0) {
+    m_application->addModelessDialog(dialogWnd);
+  }
+  return true;
+}
+
 void ViewerWindow::setRemoteViewerCore(RemoteViewerCore *pCore)
 {
   m_viewerCore = pCore;
@@ -142,9 +219,10 @@ bool ViewerWindow::onCreate(LPCREATESTRUCT lps)
   setClassCursor(LoadCursor(NULL, IDC_ARROW));
   // Hidden until the setting below says otherwise.
   m_toolbar.create(getHWnd(), this);
-  // The session menu lives in the system menu of the frame, which forwards
-  // its commands (onFrameCommand()).
-  m_menu.getSystemMenu(m_host->rootHwnd());
+  // The session menu is the session's own: the frame copies it into its
+  // system menu while this session is the one shown, and forwards the
+  // commands (onFrameCommand()).
+  m_menu.create();
   m_menu.loadMenu();
   addDisplayMenus();
   applySettings();
@@ -180,16 +258,25 @@ void ViewerWindow::enableUserElements()
   updateToolbar();
 }
 
+void ViewerWindow::updateFileTransferUi()
+{
+  // Unavailable (grayed out) when the server does not offer file transfer,
+  // when the policy is "never" (then nothing was announced and the server
+  // cannot offer it) or when the operator declined it for this session.
+  bool bFileTransfer = m_fileTransfer && m_fileTransfer->isAvailable();
+
+  UINT enableMenu = static_cast<UINT>(!(bFileTransfer && !m_conConf->isViewOnly()));
+  m_menu.enableMenuItem(IDS_TB_TRANSFER, enableMenu);
+  updateToolbar();
+}
+
 bool ViewerWindow::viewerCoreSettings()
 {
   if (!m_viewerCore) {
     return false;
   }
 
-  bool bFileTransfer = m_fileTransfer && m_fileTransfer->isEnabled();
-
-  UINT enableMenu = static_cast<UINT>(!(bFileTransfer && !m_conConf->isViewOnly()));
-  m_menu.enableMenuItem(IDS_TB_TRANSFER, enableMenu);
+  updateFileTransferUi();
 
   m_viewerCore->allowCopyRect(m_conConf->isCopyRectAllowed());
   m_viewerCore->setPreferredEncoding(m_conConf->getPreferredEncoding());
@@ -387,6 +474,11 @@ HWND ViewerWindow::getFocusHwnd() const
   return m_dsktWnd.getHWnd();
 }
 
+HMENU ViewerWindow::getSessionMenu() const
+{
+  return const_cast<ViewerMenu &>(m_menu).getMenu();
+}
+
 bool ViewerWindow::onEraseBackground(HDC hdc)
 {
   return true;
@@ -487,14 +579,14 @@ void ViewerWindow::desktopStateUpdate()
 // buttons and menu items that send them.
 void ViewerWindow::commandCtrlAltDel()
 {
-  if (!m_conConf->isViewOnly()) {
+  if (!m_keyboardReleased && !m_conConf->isViewOnly()) {
     m_dsktWnd.sendCtrlAltDel();
   }
 }
 
 void ViewerWindow::commandCtrlEsc()
 {
-  if (!m_conConf->isViewOnly()) {
+  if (!m_keyboardReleased && !m_conConf->isViewOnly()) {
     m_dsktWnd.sendKey(VK_LCONTROL, true);
     m_dsktWnd.sendKey(VK_ESCAPE,   true);
     m_dsktWnd.sendKey(VK_ESCAPE,   false);
@@ -506,7 +598,7 @@ void ViewerWindow::commandWinKey()
 {
   // Ignored like the physical Win key while the frame is not active
   // (RfbKeySym::setWinKeyIgnore()).
-  if (!m_conConf->isViewOnly()) {
+  if (!m_keyboardReleased && !m_conConf->isViewOnly()) {
     m_dsktWnd.sendKey(VK_LWIN, true);
     m_dsktWnd.sendKey(VK_LWIN, false);
   }
@@ -514,7 +606,7 @@ void ViewerWindow::commandWinKey()
 
 void ViewerWindow::commandCtrl()
 {
-  if (m_conConf->isViewOnly()) {
+  if (m_keyboardReleased || m_conConf->isViewOnly()) {
     return;
   }
   // Toggles the latch of the remote desktop, which the toolbar shows.
@@ -527,13 +619,32 @@ void ViewerWindow::commandCtrl()
 
 void ViewerWindow::commandAlt()
 {
-  if (m_conConf->isViewOnly()) {
+  if (m_keyboardReleased || m_conConf->isViewOnly()) {
     return;
   }
   bool down = !m_dsktWnd.getAltState();
   m_menu.checkedMenuItem(IDS_TB_ALT, down);
   m_dsktWnd.setAltState(down);
   m_dsktWnd.sendKey(VK_LMENU, down);
+  updateToolbar();
+}
+
+void ViewerWindow::commandReleaseKeyboard()
+{
+  m_keyboardReleased = !m_keyboardReleased;
+  m_logWriter.debug(m_keyboardReleased ? _T("Keyboard released to the local machine")
+                                       : _T("Keyboard captured by the session"));
+  if (m_keyboardReleased) {
+    // The user may hold Ctrl (or a latch of the toolbar may be on) at this
+    // moment: every key the server has pressed is released now, because its
+    // key-up will go to the local machine. Re-capturing presses nothing back:
+    // a key still held belongs to Windows until its key-up (KeyRouter) and
+    // the focus restoration never presses a modifier either.
+    m_menu.checkedMenuItem(IDS_TB_CTRL, false);
+    m_menu.checkedMenuItem(IDS_TB_ALT, false);
+  }
+  m_dsktWnd.setKeyboardReleased(m_keyboardReleased);
+  m_menu.checkedMenuItem(IDS_TB_RELEASE_KEYBOARD, m_keyboardReleased);
   updateToolbar();
 }
 
@@ -721,6 +832,9 @@ bool ViewerWindow::onCommand(WPARAM wParam, LPARAM lParam)
     case IDS_TB_ALT:
       commandAlt();
       return true;
+    case IDS_TB_RELEASE_KEYBOARD:
+      commandReleaseKeyboard();
+      return true;
     case IDS_TB_TOOLBAR:
       commandToolBar();
       return true;
@@ -743,10 +857,53 @@ bool ViewerWindow::onCommand(WPARAM wParam, LPARAM lParam)
   return false;
 }
 
+bool ViewerWindow::confirmFileTransfer()
+{
+  if (m_fileTransfer == 0 || !m_fileTransfer->isEnabled()) {
+    return false;
+  }
+  if (m_fileTransfer->isPermitted()) {
+    return true;
+  }
+  // Policy "ask". The question comes only from an action of the operator
+  // (the file transfer window, a paste of files) and is asked once: the
+  // answer holds for the rest of the session, and nothing a server sends can
+  // cause another question.
+  if (!m_fileTransfer->needsConsent() || m_askingFileTransfer) {
+    return false;
+  }
+  m_askingFileTransfer = true;
+  int answer = MessageBox(getHWnd(),
+                          _T("Allow file transfer with this remote computer for")
+                          _T(" this session?\n\n")
+                          _T("The file transfer window lists the remote folders as")
+                          _T(" soon as it opens, and a paste of files uses the same")
+                          _T(" channel. File and folder names come from the remote")
+                          _T(" computer. Allow it only for a computer you trust.\n\n")
+                          _T("The answer holds until this session ends. Choose")
+                          _T(" Allow in Settings, Input, File transfer, to skip")
+                          _T(" this question."),
+                          _T("File Transfer"),
+                          MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2);
+  m_askingFileTransfer = false;
+  m_fileTransfer->setConsent(answer == IDYES);
+  updateFileTransferUi();
+  return answer == IDYES;
+}
+
 void ViewerWindow::showFileTransferDialog()
 {
+  // The file transfer dialog and a clipboard file paste share one file
+  // transfer core, so the dialog waits until the paste is done.
+  if (isFilePasteInProgress()) {
+    MessageBox(getHWnd(),
+               _T("A clipboard file paste is still copying files to the")
+               _T(" remote computer. Try again when it has finished."),
+               _T("File Transfer"), MB_OK | MB_ICONINFORMATION);
+    return;
+  }
   bool canTransfer = m_fileTransfer != 0 && m_fileTransfer->isEnabled() &&
-                     !m_conConf->isViewOnly();
+                     !m_conConf->isViewOnly() && confirmFileTransfer();
   if (canTransfer) {
     // FIXME: FT check it
     if (m_ftDialog != 0) {
@@ -889,6 +1046,9 @@ bool ViewerWindow::onClose()
 bool ViewerWindow::onDestroy()
 {
   KillTimer(m_hWnd, TIMER_DESKTOP_STATE);
+  // Stops the staging thread of a clipboard file paste while the file
+  // transfer and the viewer core are still alive.
+  m_clipboardPaste.reset();
   // The frame may outlive the session (reconnection): its full screen
   // toolbar goes with the session.
   m_fsToolbar.destroy();
@@ -907,7 +1067,7 @@ void ViewerWindow::postReconnect(const ConnectionData &conData)
   // m_requiresReconnect); the new session is shown in the same frame.
   m_requiresReconnect = true;
   TvnViewer::ReconnectRequest *request =
-    new TvnViewer::ReconnectRequest(conData, *m_conConf, m_host->rootHwnd());
+    new TvnViewer::ReconnectRequest(conData, *m_conConf, m_host->rootHwnd(), m_host->tabId());
   m_application->postMessage(TvnViewer::WM_USER_RECONNECT, 0,
                              reinterpret_cast<LPARAM>(request));
 }
@@ -1139,6 +1299,9 @@ void ViewerWindow::onConnected(RfbOutputGate *output)
 
   // Set output for client-to-server messages in file transfer.
   m_fileTransfer->setOutput(output);
+  if (m_clipboardFiles != 0) {
+    m_clipboardFiles->setOutput(output);
+  }
 
   // Update list of supported operation for file transfer.
   vector<UINT32> clientMsgCodes;
@@ -1148,6 +1311,11 @@ void ViewerWindow::onConnected(RfbOutputGate *output)
   m_viewerCore->getEnabledServerMsgCapabilities(&serverMsgCodes);
 
   m_fileTransfer->getCore()->updateSupportedOperations(&clientMsgCodes, &serverMsgCodes);
+
+  // The clipboard file paste is only offered when the server advertised it.
+  if (m_clipboardFiles != 0) {
+    m_clipboardFiles->updateSupport(&clientMsgCodes, &serverMsgCodes);
+  }
 
   // This runs in the thread of the viewer core, which pumps no messages.
   // Full screen created the floating toolbar and the low level keyboard hook
@@ -1278,20 +1446,25 @@ SessionToolbarState ViewerWindow::toolbarState() const
 {
   SessionToolbarState state;
   bool canType = m_isConnected && !m_conConf->isViewOnly();
+  bool canUseKeys = canType && !m_keyboardReleased;
 
   state.enabled.set();
   state.checked[SESSION_ACTION_FULL_SCREEN] = m_isFullScr;
 
-  state.enabled[SESSION_ACTION_CTRL_ALT_DEL] = canType;
-  state.enabled[SESSION_ACTION_WIN_KEY] = canType;
-  state.enabled[SESSION_ACTION_CTRL_LATCH] = canType;
-  state.enabled[SESSION_ACTION_ALT_LATCH] = canType;
+  state.enabled[SESSION_ACTION_CTRL_ALT_DEL] = canUseKeys;
+  state.enabled[SESSION_ACTION_WIN_KEY] = canUseKeys;
+  state.enabled[SESSION_ACTION_CTRL_LATCH] = canUseKeys;
+  state.enabled[SESSION_ACTION_ALT_LATCH] = canUseKeys;
   state.enabled[SESSION_ACTION_SPECIAL_KEYS] = canType;
   state.checked[SESSION_ACTION_CTRL_LATCH] = canType && m_dsktWnd.getCtrlState();
   state.checked[SESSION_ACTION_ALT_LATCH] = canType && m_dsktWnd.getAltState();
+  // The keyboard can be released whenever the session hook may own it, so a
+  // view-only session can hand the keyboard back as well.
+  state.checked[SESSION_ACTION_KEYBOARD] = m_keyboardReleased;
+  state.keyboardReleased = m_keyboardReleased;
 
   state.enabled[SESSION_ACTION_FILE_TRANSFER] = canType && m_fileTransfer != 0 &&
-                                                m_fileTransfer->isEnabled();
+                                                m_fileTransfer->isAvailable();
   state.enabled[SESSION_ACTION_PAUSE] = m_isConnected;
   state.enabled[SESSION_ACTION_REFRESH] = m_isConnected;
   state.checked[SESSION_ACTION_PAUSE] = m_isPaused;
@@ -1347,7 +1520,7 @@ HMENU ViewerWindow::createMonitorMenu()
 
 HMENU ViewerWindow::createSpecialKeysMenu()
 {
-  bool canType = !m_conConf->isViewOnly();
+  bool canType = m_isConnected && !m_keyboardReleased && !m_conConf->isViewOnly();
   HMENU menu = CreatePopupMenu();
   appendCommand(menu, IDS_TB_CTRLESC, canType);
   AppendMenu(menu, MF_STRING | (canType ? 0 : MF_GRAYED), ID_SEND_WIN_KEY, _T("Send Win key"));
@@ -1355,6 +1528,8 @@ HMENU ViewerWindow::createSpecialKeysMenu()
   AppendMenu(menu, MF_SEPARATOR, 0, 0);
   appendCommand(menu, IDS_TB_CTRL, canType, canType && m_dsktWnd.getCtrlState());
   appendCommand(menu, IDS_TB_ALT, canType, canType && m_dsktWnd.getAltState());
+  AppendMenu(menu, MF_SEPARATOR, 0, 0);
+  appendCommand(menu, IDS_TB_RELEASE_KEYBOARD, true, m_keyboardReleased);
   return menu;
 }
 
@@ -1370,6 +1545,7 @@ HMENU ViewerWindow::createMoreMenu()
   appendCommand(menu, IDS_TB_CONNINFO, m_isConnected);
   AppendMenu(menu, MF_SEPARATOR, 0, 0);
   appendCommand(menu, IDS_TB_TOOLBAR, !m_isFullScr, m_bToolBar && !m_isFullScr);
+  appendCommand(menu, IDS_TB_RELEASE_KEYBOARD, true, m_keyboardReleased);
   AppendMenu(menu, MF_SEPARATOR, 0, 0);
   appendCommand(menu, IDS_TB_CONFIGURATION);
   appendCommand(menu, IDS_CHECK_FOR_UPDATES);
@@ -1460,6 +1636,9 @@ LRESULT ViewerWindow::onHookProc(int code, WPARAM wParam, LPARAM lParam)
   if (!m_isFullScr && (!m_isConnected || m_conConf->isViewOnly())) {
     ownsKeyboard = false;
   }
+  // The keyboard release toggle: while it is on the viewer owns no key, so
+  // every local hot key reaches Windows with its modifiers.
+  ownsKeyboard = WinHooks::viewerOwnsKeyboard(ownsKeyboard, m_keyboardReleased);
   KBDLLHOOKSTRUCT *str = (KBDLLHOOKSTRUCT*) lParam;
   // The key-up of a key follows its key-down: a Ctrl pressed in another
   // window and released in the viewer reaches Windows, a Ctrl pressed in the

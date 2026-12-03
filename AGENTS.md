@@ -1,5 +1,15 @@
 # FarSightVNC — instruções para agentes
 
+## Compatibilidade com a infraestrutura TightVNC (obrigatório)
+
+- **O FarSightVNC substitui o TightVNC na infraestrutura existente do dono, sem mudança nenhuma do outro lado.** O viewer tem de conectar e funcionar contra os servidores TightVNC já instalados: protocolo RFB, tipos de segurança, autenticação, codificações, arquivos `.vnc`, chaves de registro `HKCU\Software\TightVNC\Viewer` e opções de linha de comando continuam compatíveis. Essa regra vence conveniência, desempenho e funcionalidade nova.
+- Extensão de protocolo é permitida, mas **só como capacidade negociada e opcional**, nunca como requisito. O servidor anuncia, o viewer habilita apenas o que foi anunciado (`RemoteViewerCore::readCapabilities`), e quando a capacidade está ausente o comportamento tem de ser **idêntico ao anterior**, sem erro, sem aviso e sem caminho degradado visível.
+- Toda extensão nova usa a assinatura de fornecedor própria `VendorDefs::FARSIGHT` (`"FSVC"`), nunca `"TGHT"` nem `"STDV"`: `CapsContainer::enable` casa código, fornecedor e nome juntos, e um fornecedor privado impede que um par TightVNC case os mesmos códigos por acidente, hoje ou se o TightVNC passar a usá-los. Códigos novos ficam na faixa `0xFC0004xx` em diante.
+- Funcionalidade que exige as duas pontas FarSightVNC (ex.: colagem de arquivos pelo clipboard) é **dormente** enquanto o remoto for TightVNC. Isso é aceitável; quebrar a conexão com TightVNC não é.
+- **O shipping atual contém somente o viewer** (`fsvncviewer.exe` + `fsvncupdater.exe`), mais o Setup opcional como asset separado. Nada do TightVNC instalado é tocado.
+- **Servidor FarSightVNC: autorizado pelo dono em 2026-11-17, com identidade própria e convivendo com o TightVNC.** Ele NUNCA pode disputar recurso com o servidor TightVNC instalado: precisa de nome de serviço próprio, chave de registro própria (não `HKLM\SOFTWARE\TightVNC\Server`), porta padrão própria (não 5900) e regra de firewall própria. Instalar o servidor FarSight não pode desinstalar, reconfigurar, parar nem migrar o TightVNC existente; as duas coisas ficam de pé na mesma máquina. Substituir o TightVNC server exigiria nova decisão explícita do dono.
+- O servidor é asset de instalação separado do viewer: o zip portátil e o manifesto do atualizador continuam com os cinco arquivos na raiz, sem servidor.
+
 ## Versionamento (obrigatório)
 
 - Formato: `vMAJOR.MINOR.FIXs`, onde o sufixo `s` é `a` (alpha), `b` (beta) ou nenhum (estável). Ex.: `v1.2.5a`.
@@ -8,7 +18,7 @@
 - Registre a versão na mensagem de commit, no `MODIFICATIONS.md` e no `LEIAME.txt` (português) e no `README.txt` (inglês) do shipping, que acompanham os executáveis e o `LICENSE.txt`.
 - Shipping na área de trabalho do dono: `Desktop\FarSightVNC-v<versão>\` + `.zip` (substitui a pasta/zip anterior), com apenas `fsvncviewer.exe`, `fsvncupdater.exe`, `LEIAME.txt`, `LICENSE.txt` e `README.txt` na raiz (layout plano; só 64 bits, sem versão 32 bits).
 - Toda versão publicada no GitHub DEVE anexar, além do `.zip`, os assets `farsightvnc-update.manifest` e `farsightvnc-update.manifest.sig` gerados por `tools/release/New-UpdateManifest.ps1` a partir do zip exato que foi publicado; sem eles o atualizador do app não instala a versão e só oferece a página de releases. Depois do upload, `tools/release/Test-ReleaseAssets.ps1 -Tag v<versão>` tem de passar (procedimento em `docs/updater/RELEASING.md`).
-- Versão atual: `v1.2.1a`.
+- Versão atual: `v1.5.0a`.
 
 ## Commits (obrigatório)
 

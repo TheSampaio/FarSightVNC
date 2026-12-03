@@ -27,7 +27,8 @@ class StringStorage;
 
 // Everything a session (ViewerWindow) needs from the top-level frame that
 // shows it: the shell window (ShellWindow), which hosts the session view as
-// a child window.
+// a child window. Each session has its own host, its tab (SessionTab), which
+// forwards the calls to the shell with the identity of the tab.
 class SessionHost
 {
 public:
@@ -70,6 +71,10 @@ public:
 
   // Shows the Settings page of the frame on section, over the session.
   virtual void openSettings(SettingsSectionId section) = 0;
+
+  // Identity of the tab of the session in its frame. A reconnection asks the
+  // application to show the next session in the tab with this id.
+  virtual unsigned tabId() const = 0;
 };
 
 #endif

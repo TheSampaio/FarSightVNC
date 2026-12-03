@@ -299,6 +299,9 @@
   <ItemGroup>
     <ClCompile Include="FavoritesTest.cpp" />
     <ClCompile Include="HomeLayoutTest.cpp" />
+    <ClCompile Include="TabModelTest.cpp" />
+    <ClCompile Include="TabStripLayoutTest.cpp" />
+    <ClCompile Include="ShellShortcutsTest.cpp" />
     
   </ItemGroup>
   <ItemGroup>

@@ -49,6 +49,9 @@
     <ClCompile Include="HelpDialog.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="DialogTheme.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="main.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -82,6 +85,9 @@
     <ClCompile Include="shell\SessionActionStrip.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="shell\SessionTab.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="shell\SessionToolbar.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -113,6 +119,12 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="ConnectionListener.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="ClipboardPasteDialog.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="ClipboardFilePaste.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="FsWarningDialog.cpp">
@@ -166,6 +178,9 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="UpdateController.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="DialogTheme.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="UpdateDialog.h">
@@ -246,6 +261,18 @@
     <ClInclude Include="shell\ShellTab.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="shell\TabModel.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="shell\TabStripLayout.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="shell\ReconnectTab.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="shell\ShellShortcuts.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="shell\ShellWindow.h">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -268,6 +295,12 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="ConnectionListener.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="ClipboardPasteDialog.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="ClipboardFilePaste.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="FsWarningDialog.h">
