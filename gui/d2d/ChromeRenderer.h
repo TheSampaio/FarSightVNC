@@ -18,6 +18,7 @@
 //
 // Modified for FarSightVNC on 2026-11-12: drawSvgIcon() draws the embedded Lucide SVG icons (SvgIconCache).
 // Modified for FarSightVNC on 2026-11-12: drawIconResource() draws an ICON resource of the executable.
+// Modified for FarSightVNC on 2026-12-05: fillGradientRect() and filled SVG icons (brand panel of the Home page).
 //
 
 #ifndef _CHROME_RENDERER_H_
@@ -83,6 +84,9 @@ public:
                      float opacity = 1.0f);
   void drawRoundRect(const D2D1_RECT_F &rect, float radius, ThemeColor color,
                      float strokeWidth = 1.0f);
+  // Fills rect with a vertical linear gradient from top (its top edge) to
+  // bottom (its bottom edge).
+  void fillGradientRect(const D2D1_RECT_F &rect, ThemeColor top, ThemeColor bottom);
   // Restricts the next draw calls to rect (axis-aligned, pixel edges, no
   // antialiasing) until the matching popClip(); pairs nest. Only between
   // beginDraw() and endDraw().
@@ -101,10 +105,12 @@ public:
   void drawGlyph(const wchar_t *glyph, const D2D1_RECT_F &box, ThemeColor color);
   // Draws the Lucide icon of the RCDATA resource resourceId (vendor/lucide/)
   // in color, centered in box and scaled to it (DIPs, so at the DPI of the
-  // window). Returns false and draws nothing when the system cannot draw SVG
-  // (before Windows 10 1703) or the icon cannot be parsed; the caller then
-  // draws a fallback glyph.
-  bool drawSvgIcon(int resourceId, const D2D1_RECT_F &box, ThemeColor color);
+  // window). filled also paints the inside of its shapes (SvgIconCache::draw).
+  // Returns false and draws nothing when the system cannot draw SVG (before
+  // Windows 10 1703) or the icon cannot be parsed; the caller then draws a
+  // fallback glyph.
+  bool drawSvgIcon(int resourceId, const D2D1_RECT_F &box, ThemeColor color,
+                   bool filled = false);
   // Draws the ICON resource resourceId of the executable (the application
   // icon) centered in box and scaled to the square that fits it (DIPs, so at
   // the DPI of the window), with its own colors and alpha. Returns false and

@@ -55,20 +55,23 @@ public:
   void release();
 
   // Draws the icon of resource resourceId centered in box, as large as the
-  // square that fits in it. Returns false when it cannot draw (no device
-  // context, missing resource, parse error); the caller draws a fallback.
-  bool draw(int resourceId, const D2D1_RECT_F &box, ThemeColor color);
+  // square that fits in it. filled also paints the inside of the shapes with
+  // color (fill="none" of the Lucide file becomes the color: a filled star).
+  // Returns false when it cannot draw (no device context, missing resource,
+  // parse error); the caller draws a fallback.
+  bool draw(int resourceId, const D2D1_RECT_F &box, ThemeColor color, bool filled = false);
 
 private:
   SvgIconCache(const SvgIconCache &);
   SvgIconCache &operator=(const SvgIconCache &);
 
-  ID2D1SvgDocument *document(int resourceId, ThemeColor color);
+  ID2D1SvgDocument *document(int resourceId, ThemeColor color, bool filled);
 
   struct Entry
   {
     int resourceId;
     ThemeColor color;
+    bool filled;
     // 0 when the icon could not be parsed (not tried again).
     ID2D1SvgDocument *document;
   };

@@ -18,6 +18,7 @@
 //
 // Modified for FarSightVNC on 2026-11-12: drawSvgIcon() draws the embedded Lucide SVG icons (SvgIconCache).
 // Modified for FarSightVNC on 2026-11-12: drawIconResource() draws an ICON resource of the executable.
+// Modified for FarSightVNC on 2026-12-05: fillGradientRect() and filled SVG icons (brand panel of the Home page).
 //
 
 #include "ChromeRenderer.h"
@@ -441,6 +442,33 @@ void ChromeRenderer::fillRoundRect(const D2D1_RECT_F &rect, float radius, ThemeC
   m_target->FillRoundedRectangle(D2D1::RoundedRect(rect, radius, radius), brush(color, opacity));
 }
 
+void ChromeRenderer::fillGradientRect(const D2D1_RECT_F &rect, ThemeColor top, ThemeColor bottom)
+{
+  D2D1_GRADIENT_STOP stops[2];
+  stops[0].position = 0.0f;
+  stops[0].color = toColor(top);
+  stops[1].position = 1.0f;
+  stops[1].color = toColor(bottom);
+  ID2D1GradientStopCollection *collection = 0;
+  if (FAILED(m_target->CreateGradientStopCollection(stops, 2, &collection))) {
+    // Without a gradient brush: the top color alone.
+    m_target->FillRectangle(rect, brush(top));
+    return;
+  }
+  ID2D1LinearGradientBrush *gradient = 0;
+  HRESULT result = m_target->CreateLinearGradientBrush(
+    D2D1::LinearGradientBrushProperties(D2D1::Point2F(rect.left, rect.top),
+                                        D2D1::Point2F(rect.left, rect.bottom)),
+    collection, &gradient);
+  if (SUCCEEDED(result)) {
+    m_target->FillRectangle(rect, gradient);
+    gradient->Release();
+  } else {
+    m_target->FillRectangle(rect, brush(top));
+  }
+  collection->Release();
+}
+
 void ChromeRenderer::pushClip(const D2D1_RECT_F &rect)
 {
   m_target->PushAxisAlignedClip(rect, D2D1_ANTIALIAS_MODE_ALIASED);
@@ -619,9 +647,10 @@ bool ChromeRenderer::supportsSvgGlyphs()
   return m_svgSupport == 1;
 }
 
-bool ChromeRenderer::drawSvgIcon(int resourceId, const D2D1_RECT_F &box, ThemeColor color)
+bool ChromeRenderer::drawSvgIcon(int resourceId, const D2D1_RECT_F &box, ThemeColor color,
+                                 bool filled)
 {
-  return supportsSvgGlyphs() && m_svgIcons->draw(resourceId, box, color);
+  return supportsSvgGlyphs() && m_svgIcons->draw(resourceId, box, color, filled);
 }
 
 void ChromeRenderer::releaseIconBitmaps()
