@@ -341,6 +341,7 @@
     <ClCompile Include="UpdateDialog.cpp" />
     <ClCompile Include="ViewerWindow.cpp" />
     <ClCompile Include="shell\HomePage.cpp" />
+    <ClCompile Include="shell\OnlineProbe.cpp" />
     <ClCompile Include="shell\PasswordPanel.cpp" />
     <ClCompile Include="shell\SessionActionStrip.cpp" />
     <ClCompile Include="shell\SessionTab.cpp" />
@@ -398,6 +399,8 @@
     <ClInclude Include="shell\HomeActions.h" />
     <ClInclude Include="shell\HomeLayout.h" />
     <ClInclude Include="shell\HomePage.h" />
+    <ClInclude Include="shell\OnlineProbe.h" />
+    <ClInclude Include="shell\OnlineProbeSchedule.h" />
     <ClInclude Include="shell\HomeTab.h" />
     <ClInclude Include="shell\SessionHost.h" />
     <ClInclude Include="shell\SessionTab.h" />

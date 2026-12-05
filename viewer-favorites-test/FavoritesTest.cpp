@@ -55,6 +55,8 @@ void testShellShortcuts(void (*check)(bool, const char *));
 void testHostAddress(void (*check)(bool, const char *));
 // HostMetadataTest.cpp.
 void testHostMetadata(void (*check)(bool, const char *));
+// OnlineProbeTest.cpp.
+void testOnlineProbeSchedule(void (*check)(bool, const char *));
 
 namespace {
 
@@ -311,6 +313,7 @@ int main()
   testShellShortcuts(check);
   testHostAddress(check);
   testHostMetadata(check);
+  testOnlineProbeSchedule(check);
   printf("viewer-favorites-test: %d passed, %d failed\n", g_passed, g_failed);
   return g_failed == 0 ? 0 : 1;
 }

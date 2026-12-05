@@ -85,6 +85,9 @@
     <ClCompile Include="shell\HomePage.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="shell\OnlineProbe.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="shell\SessionActionStrip.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -253,6 +256,12 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="shell\HomePage.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="shell\OnlineProbe.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="shell\OnlineProbeSchedule.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="shell\HomeTab.h">

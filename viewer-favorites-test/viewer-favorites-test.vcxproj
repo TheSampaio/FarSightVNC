@@ -304,6 +304,7 @@
     <ClCompile Include="ShellShortcutsTest.cpp" />
     <ClCompile Include="HostAddressTest.cpp" />
     <ClCompile Include="HostMetadataTest.cpp" />
+    <ClCompile Include="OnlineProbeTest.cpp" />
     
   </ItemGroup>
   <ItemGroup>
