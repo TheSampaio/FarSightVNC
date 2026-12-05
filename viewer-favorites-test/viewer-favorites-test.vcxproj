@@ -302,6 +302,7 @@
     <ClCompile Include="TabModelTest.cpp" />
     <ClCompile Include="TabStripLayoutTest.cpp" />
     <ClCompile Include="ShellShortcutsTest.cpp" />
+    <ClCompile Include="HostAddressTest.cpp" />
     
   </ItemGroup>
   <ItemGroup>

@@ -19,6 +19,7 @@
 
 #include "HomePage.h"
 #include "HomeLayout.h"
+#include "HostAddress.h"
 #include "SettingsSections.h"
 
 #include "gui/d2d/Theme.h"
@@ -1145,7 +1146,8 @@ std::wstring HomePage::fieldText() const
 
 void HomePage::connectFromField()
 {
-  std::wstring host = fieldText();
+  // "host:N" is a display below 100 and a port from 100 on (HostAddress.h).
+  std::wstring host = fsv::shell::homeFieldHost(fieldText());
   if (host.empty()) {
     if (m_edit != 0) {
       SetFocus(m_edit);
@@ -1173,7 +1175,7 @@ void HomePage::showOptions()
   // Like the Options button of the former login dialog: the options of the
   // next connection, starting from the ones saved for the host in the field.
   if (!m_optionsEdited) {
-    m_connectionConfig = savedConfig(fieldText());
+    m_connectionConfig = savedConfig(fsv::shell::homeFieldHost(fieldText()));
   }
   std::shared_ptr<bool> alive = m_alive;
   ConnectionConfig config(m_connectionConfig);

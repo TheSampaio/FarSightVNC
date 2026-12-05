@@ -51,6 +51,8 @@ void testTabModel(void (*check)(bool, const char *));
 void testTabStripLayout(void (*check)(bool, const char *));
 // ShellShortcutsTest.cpp.
 void testShellShortcuts(void (*check)(bool, const char *));
+// HostAddressTest.cpp.
+void testHostAddress(void (*check)(bool, const char *));
 
 namespace {
 
@@ -305,6 +307,7 @@ int main()
   testTabModel(check);
   testTabStripLayout(check);
   testShellShortcuts(check);
+  testHostAddress(check);
   printf("viewer-favorites-test: %d passed, %d failed\n", g_passed, g_failed);
   return g_failed == 0 ? 0 : 1;
 }

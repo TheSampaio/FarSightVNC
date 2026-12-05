@@ -4,7 +4,8 @@ add_executable(viewer-favorites-test
   HomeLayoutTest.cpp
   TabModelTest.cpp
   TabStripLayoutTest.cpp
-  ShellShortcutsTest.cpp)
+  ShellShortcutsTest.cpp
+  HostAddressTest.cpp)
 
 fsv_configure_executable(viewer-favorites-test)
 target_include_directories(viewer-favorites-test PRIVATE ${FSV_ROOT})
