@@ -55,20 +55,24 @@ const wchar_t kSettings[] = L"Settings";
 const wchar_t kVersionFormat[] = L"Version %s";
 const wchar_t kFavorites[] = L"Favorites";
 const wchar_t kRecents[] = L"Recent";
-const wchar_t kEmptyTitle[] = L"No saved computers yet";
-const wchar_t kEmptyLine1[] = L"The computers you connect to appear here.";
-const wchar_t kEmptyLine2[] = L"Right-click one to add it to your favorites.";
+const wchar_t kEmptyFavoritesTitle[] = L"No favorites yet";
+const wchar_t kEmptyFavoritesLine[] = L"Click the star of a computer under Recent to keep it here.";
+const wchar_t kEmptyRecentTitle[] = L"No recent connections";
+const wchar_t kEmptyRecentLine[] = L"The computers you connect to appear here.";
 const wchar_t kMenuConnect[] = L"Connect";
 const wchar_t kMenuAddFavorite[] = L"Add to favorites";
 const wchar_t kMenuRemoveFavorite[] = L"Remove from favorites";
 const wchar_t kMenuRemoveRecent[] = L"Remove from history";
 
-// System icon font glyphs (placeholders until the Lucide icons).
-const wchar_t kGlyphHost = 0xE7F4;      // TVMonitor
-const wchar_t kGlyphOptions = 0xE9E9;   // Equalizer
-const wchar_t kGlyphListen = 0xE701;    // Wifi
-const wchar_t kGlyphSettings = 0xE713;  // Setting
-const wchar_t kGlyphFavorite = 0xE735;  // FavoriteStarFill
+// System icon font glyphs: the fallback of the Lucide icons (no SVG before
+// Windows 10 1703).
+const wchar_t kGlyphHost = 0xE7F4;        // TVMonitor
+const wchar_t kGlyphOptions = 0xE9E9;     // Equalizer
+const wchar_t kGlyphListen = 0xE701;      // Wifi
+const wchar_t kGlyphSettings = 0xE713;    // Setting
+const wchar_t kGlyphFavorite = 0xE735;    // FavoriteStarFill
+const wchar_t kGlyphNotFavorite = 0xE734; // FavoriteStar
+const wchar_t kGlyphHistory = 0xE81C;     // History
 
 // Layout in DIPs.
 // Brand panel on the left (hidden in a window narrower than
@@ -95,11 +99,12 @@ const float kSidebarButtonHeight = 40.0f;
 const float kSidebarBottom = 16.0f;
 const float kVersionHeight = 20.0f;
 const float kSidebarGlyph = 18.0f;
-const float kColumnWidth = 600.0f;
-const float kSideMargin = 24.0f;
-const float kTopMargin = 56.0f;
+// Content column right of the panel.
+const float kContentMaxWidth = 880.0f;
+const float kSideMargin = 40.0f;
+const float kTopMargin = 40.0f;
 const float kHeadingSize = 24.0f;
-const float kHeadingHeight = 34.0f;
+const float kHeadingHeight = 32.0f;
 const float kSubtitleHeight = 20.0f;
 const float kFieldHeight = 44.0f;
 const float kFieldRadius = 8.0f;
@@ -107,24 +112,41 @@ const float kFieldPadding = 14.0f;
 const float kFieldFontSize = 15.0f;
 const float kConnectWidth = 120.0f;
 const float kLinkHeight = 32.0f;
-const float kLinkPadding = 10.0f;
+const float kLinkPadding = 8.0f;
 const float kLinkGlyph = 16.0f;
-const float kSectionGap = 28.0f;
-const float kHeaderHeight = 28.0f;
-const float kRowHeight = 56.0f;
-const float kRowGap = 2.0f;
-const float kHostIcon = 36.0f;
-const float kEmptyHeight = 150.0f;
-const float kBottomMargin = 32.0f;
+const float kSectionGap = 24.0f;
+// Segmented control Favorites | Recent.
+const float kSegmentsHeight = 36.0f;
+const float kSegmentsPadding = 4.0f;
+const float kSegmentPadding = 16.0f;
+const float kSegmentCountGap = 6.0f;
+// Card grid.
+const float kCardMinWidth = 180.0f;
+const float kCardHeight = 128.0f;
+const float kCardGap = 16.0f;
+const float kCardRadius = 10.0f;
+const float kCardPadding = 16.0f;
+const float kCardIcon = 40.0f;
+const float kCardGlyph = 20.0f;
+const float kCardHoverOpacity = 0.5f;
+const float kStarBox = 28.0f;
+const float kStarInset = 10.0f;
+const float kStarGlyph = 16.0f;
+const float kGridTopGap = 16.0f;
+const float kBottomMargin = 24.0f;
 const float kWheelStep = 48.0f;
-// The host list keeps at least a header and two rows; a shorter window clips
-// it instead of moving the fixed part.
-const float kListMinHeight = kHeaderHeight + 2.0f * kRowHeight;
-// Room right of the rows for the scrollbar thumb.
-const float kScrollbarGutter = 10.0f;
+// The grid keeps at least one card row; a shorter window clips it instead of
+// moving the fixed part.
+const float kListMinHeight = kCardHeight;
+// Room right of the cards for the scrollbar thumb.
+const float kScrollbarGutter = 12.0f;
 const float kScrollbarWidth = 4.0f;
 const float kScrollbarInset = 2.0f;
 const float kScrollbarMinThumb = 24.0f;
+// Empty state of a segment.
+const float kEmptyCircle = 56.0f;
+const float kEmptyGlyph = 24.0f;
+const float kEmptyTop = 24.0f;
 
 enum MenuCommand
 {
@@ -195,11 +217,6 @@ bool contains(const D2D1_RECT_F &rect, float x, float y)
   return x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom;
 }
 
-D2D1_RECT_F offsetY(const D2D1_RECT_F &rect, float dy)
-{
-  return D2D1::RectF(rect.left, rect.top + dy, rect.right, rect.bottom + dy);
-}
-
 fsv::shell::HomeListGeometry listSpan(const D2D1_RECT_F &list)
 {
   fsv::shell::HomeListGeometry span = { list.top, list.bottom };
@@ -216,13 +233,19 @@ HomePage::HomePage(HWND shell, HomeActions *actions)
   m_editFont(0),
   m_fieldBrush(CreateSolidBrush(toColorRef(currentTheme().field))),
   m_actions(actions),
+  m_segment(SEGMENT_FAVORITES),
+  m_segmentChosen(false),
   m_favoriteCount(0),
-  m_pinnedCount(0),
+  m_recentCount(0),
   m_optionsEdited(false),
+  m_columns(1),
+  m_cardWidth(0.0f),
   m_listContent(0.0f),
   m_scroll(0.0f),
   m_hover(ITEM_NONE),
+  m_hoverStar(false),
   m_pressed(ITEM_NONE),
+  m_pressedStar(false),
   m_focus(ITEM_ADDRESS),
   m_hostFocus(0),
   m_trackingMouse(false),
@@ -231,7 +254,7 @@ HomePage::HomePage(HWND shell, HomeActions *actions)
 {
   D2D1_RECT_F empty = D2D1::RectF();
   m_heading = m_subtitle = m_field = m_connect = m_options = m_listen = empty;
-  m_favoritesHeader = m_recentsHeader = m_empty = m_list = empty;
+  m_segments = m_segmentFavorites = m_segmentRecent = m_list = empty;
   m_sidebar = m_logo = m_appName = m_appSubtitle = m_version = m_settings = empty;
   wchar_t version[64];
   swprintf_s(version, kVersionFormat, SettingsSections::productVersion().c_str());
@@ -437,6 +460,7 @@ LRESULT HomePage::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
     }
     break;
   case WM_MOUSEMOVE:
+  {
     if (!m_trackingMouse) {
       TRACKMOUSEEVENT track;
       track.cbSize = sizeof(track);
@@ -445,16 +469,20 @@ LRESULT HomePage::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
       track.dwHoverTime = 0;
       m_trackingMouse = !!TrackMouseEvent(&track);
     }
-    setHover(hitTest(lParam));
+    bool onStar = false;
+    int item = hitTest(lParam, &onStar);
+    setHover(item, onStar);
     return 0;
+  }
   case WM_MOUSELEAVE:
     m_trackingMouse = false;
-    setHover(ITEM_NONE);
+    setHover(ITEM_NONE, false);
     return 0;
   case WM_LBUTTONDOWN:
   case WM_LBUTTONDBLCLK:
   {
-    int item = hitTest(lParam);
+    bool onStar = false;
+    int item = hitTest(lParam, &onStar);
     if (item == ITEM_ADDRESS) {
       // The box around the field.
       if (m_edit != 0) {
@@ -462,8 +490,15 @@ LRESULT HomePage::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
       }
       return 0;
     }
+    if (message == WM_LBUTTONDBLCLK && item >= ITEM_FIRST_HOST && !onStar) {
+      // A double click on a card connects.
+      m_hostFocus = item - ITEM_FIRST_HOST;
+      activate(item);
+      return 0;
+    }
     if (item != ITEM_NONE) {
       m_pressed = item;
+      m_pressedStar = onStar;
       SetCapture(m_hwnd);
       invalidate();
     }
@@ -472,29 +507,41 @@ LRESULT HomePage::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
   case WM_LBUTTONUP:
   {
     int pressed = m_pressed;
+    bool pressedStar = m_pressedStar;
     if (pressed == ITEM_NONE) {
       return 0;
     }
     m_pressed = ITEM_NONE;
+    m_pressedStar = false;
     ReleaseCapture();
     invalidate();
-    if (hitTest(lParam) == pressed) {
-      if (pressed >= ITEM_FIRST_HOST) {
-        m_hostFocus = pressed - ITEM_FIRST_HOST;
-      }
-      activate(pressed);
+    bool onStar = false;
+    if (hitTest(lParam, &onStar) != pressed || onStar != pressedStar) {
+      return 0;
     }
+    if (pressed >= ITEM_FIRST_HOST) {
+      // A click selects the card (a double click connects); on the star it
+      // adds or removes the favorite.
+      if (pressedStar) {
+        toggleFavorite(pressed - ITEM_FIRST_HOST);
+      } else {
+        setFocusItem(pressed);
+      }
+      return 0;
+    }
+    activate(pressed);
     return 0;
   }
   case WM_CAPTURECHANGED:
     if (m_pressed != ITEM_NONE) {
       m_pressed = ITEM_NONE;
+      m_pressedStar = false;
       invalidate();
     }
     return 0;
   case WM_MOUSEWHEEL:
   {
-    // Only the host list scrolls, with the pointer over it (screen point).
+    // Only the card grid scrolls, with the pointer over it (screen point).
     POINT point = { static_cast<short>(LOWORD(lParam)), static_cast<short>(HIWORD(lParam)) };
     ScreenToClient(m_hwnd, &point);
     if (!contains(m_list, m_chrome.pixelsToDips(point.x), m_chrome.pixelsToDips(point.y))) {
@@ -536,6 +583,8 @@ bool HomePage::onKey(WPARAM key, bool fromEdit)
   bool control = GetKeyState(VK_CONTROL) < 0;
   bool alt = GetKeyState(VK_MENU) < 0;
   bool onHost = !fromEdit && m_focus >= ITEM_FIRST_HOST;
+  bool onSegment = !fromEdit &&
+                   (m_focus == ITEM_SEGMENT_FAVORITES || m_focus == ITEM_SEGMENT_RECENT);
   switch (key) {
   case VK_TAB:
     if (control || alt) {
@@ -552,29 +601,47 @@ bool HomePage::onKey(WPARAM key, bool fromEdit)
     }
     activate(m_focus);
     return true;
+  case VK_LEFT:
+  case VK_RIGHT:
+    if (onSegment) {
+      selectSegment(key == VK_LEFT ? SEGMENT_FAVORITES : SEGMENT_RECENT, true);
+      return true;
+    }
+    if (onHost) {
+      moveInGrid(key == VK_LEFT ? -1 : 1, 0);
+      return true;
+    }
+    return false;
   case VK_DOWN:
-    if (fromEdit) {
-      // From the field into the host list.
+    if (fromEdit || onSegment) {
+      // From the field or the segments into the grid.
       if (m_hosts.empty()) {
-        return false;
+        return onSegment;
       }
       setFocusItem(ITEM_FIRST_HOST + static_cast<int>(m_hostFocus));
       return true;
     }
-    moveInHosts(1);
-    return true;
+    if (onHost) {
+      moveInGrid(0, 1);
+      return true;
+    }
+    return false;
   case VK_UP:
-    if (fromEdit) {
-      return false;
-    }
-    if (onHost && m_focus == ITEM_FIRST_HOST) {
+    if (onSegment) {
       setFocusItem(ITEM_ADDRESS);
-    } else {
-      moveInHosts(-1);
+      return true;
     }
-    return true;
+    if (onHost) {
+      moveInGrid(0, -1);
+      return true;
+    }
+    return false;
   case VK_HOME:
   case VK_END:
+    if (onSegment) {
+      selectSegment(key == VK_HOME ? SEGMENT_FAVORITES : SEGMENT_RECENT, true);
+      return true;
+    }
     if (!onHost) {
       return false;
     }
@@ -583,7 +650,7 @@ bool HomePage::onKey(WPARAM key, bool fromEdit)
     return true;
   case VK_PRIOR:
   case VK_NEXT:
-    // A page of the host list.
+    // A page of the grid.
     if (fromEdit) {
       return false;
     }
@@ -603,21 +670,33 @@ void HomePage::loadHosts()
 {
   ConnectionHistory *history = ViewerConfig::getInstance()->getConnectionHistory();
   history->load();
-  std::vector<StringStorage> recents;
-  for (size_t i = 0; i < history->getHostCount(); i++) {
-    recents.push_back(StringStorage(history->getHost(i)));
-  }
   m_favorites.load();
-  // Favorites first, then the recents (most recent first, no duplicates).
+  m_favoriteCount = m_favorites.getCount();
+  m_recentCount = history->getHostCount();
+  if (!m_segmentChosen) {
+    // The favorites when there are some, the recent hosts otherwise; kept
+    // once a list was shown with hosts or the user picked a segment.
+    m_segment = m_favoriteCount > 0 ? SEGMENT_FAVORITES : SEGMENT_RECENT;
+    m_segmentChosen = m_favoriteCount > 0 || m_recentCount > 0;
+  }
+
   std::vector<StringStorage> hosts;
-  m_favoriteCount = m_favorites.buildHostList(recents, history->getLimit(), &hosts);
+  if (m_segment == SEGMENT_FAVORITES) {
+    for (size_t i = 0; i < m_favoriteCount; i++) {
+      hosts.push_back(StringStorage(m_favorites.getHost(i)));
+    }
+  } else {
+    for (size_t i = 0; i < m_recentCount; i++) {
+      hosts.push_back(StringStorage(history->getHost(i)));
+    }
+  }
 
   m_hosts.clear();
   for (size_t i = 0; i < hosts.size(); i++) {
     HostRow row;
     row.host = toWide(hosts[i].getString());
-    row.favorite = i < m_favoriteCount;
-    row.inHistory = false;
+    row.favorite = m_segment == SEGMENT_FAVORITES || m_favorites.contains(hosts[i].getString());
+    row.inHistory = m_segment == SEGMENT_RECENT;
     for (size_t j = 0; j < history->getHostCount() && !row.inHistory; j++) {
       row.inHistory = ConnectionFavorites::isSameHost(history->getHost(j), hosts[i].getString());
     }
@@ -630,7 +709,6 @@ void HomePage::loadHosts()
       row.name = row.host;
     }
     row.address = row.name + L"::" + std::to_wstring(data.getPort());
-    row.rect = D2D1::RectF();
     m_hosts.push_back(row);
   }
   if (m_hostFocus >= m_hosts.size()) {
@@ -638,13 +716,15 @@ void HomePage::loadHosts()
   }
   if (m_focus >= ITEM_FIRST_HOST) {
     if (m_hosts.empty()) {
-      m_focus = ITEM_ADDRESS;
+      m_focus = m_segment == SEGMENT_FAVORITES ? ITEM_SEGMENT_FAVORITES : ITEM_SEGMENT_RECENT;
     } else {
       m_focus = ITEM_FIRST_HOST + static_cast<int>(m_hostFocus);
     }
   }
   m_hover = ITEM_NONE;
+  m_hoverStar = false;
   m_pressed = ITEM_NONE;
+  m_pressedStar = false;
 }
 
 void HomePage::refresh()
@@ -652,13 +732,8 @@ void HomePage::refresh()
   if (m_hwnd == 0) {
     return;
   }
-  bool focusOnHost = m_focus >= ITEM_FIRST_HOST && GetFocus() == m_hwnd;
   loadHosts();
   layout();
-  // The focused host may be gone: the field takes the focus back.
-  if (focusOnHost && m_focus == ITEM_ADDRESS && m_edit != 0) {
-    SetFocus(m_edit);
-  }
 }
 
 void HomePage::setDpi(UINT dpi)
@@ -685,10 +760,11 @@ void HomePage::layout()
   layoutSidebar(width, clientHeight);
   float contentLeft = m_sidebar.right;
   float contentWidth = width - contentLeft;
-  float column = (std::min)(kColumnWidth, contentWidth - 2.0f * kSideMargin);
-  if (column < 240.0f) {
-    column = (std::max)(contentWidth - 2.0f * theme.spacing, 120.0f);
-  }
+  // A narrow content area gives up part of its side margins first.
+  float margin = contentWidth >= 2.0f * (kSideMargin + kCardMinWidth) ? kSideMargin
+                                                                     : theme.spacingLarge;
+  float column = (std::min)(kContentMaxWidth, contentWidth - 2.0f * margin);
+  column = (std::max)(column, 120.0f);
   float left = contentLeft + std::floor((contentWidth - column) / 2.0f);
   float right = left + column;
   float y = kTopMargin;
@@ -696,70 +772,47 @@ void HomePage::layout()
   m_heading = D2D1::RectF(left, y, right, y + kHeadingHeight);
   y += kHeadingHeight + theme.spacingSmall;
   m_subtitle = D2D1::RectF(left, y, right, y + kSubtitleHeight);
-  y += kSubtitleHeight + 20.0f;
+  y += kSubtitleHeight + kSectionGap;
 
   m_connect = D2D1::RectF(right - kConnectWidth, y, right, y + kFieldHeight);
   m_field = D2D1::RectF(left, y, m_connect.left - theme.spacing, y + kFieldHeight);
-  y += kFieldHeight + 10.0f;
+  y += kFieldHeight + theme.spacing;
 
   float optionsWidth = m_chrome.measureText(kOptions, theme.fontSizeBody) +
                        kLinkGlyph + theme.spacing + 2.0f * kLinkPadding;
   m_options = D2D1::RectF(left, y, left + optionsWidth, y + kLinkHeight);
   y += kLinkHeight + kSectionGap;
 
-  // The favorites are pinned under the buttons (page coordinates): they never
-  // scroll. The recent list keeps at least kListMinHeight below them, so in a
-  // short window only the favorites that fit stay pinned; the others (all of
-  // them when not even one fits) scroll at the top of the list instead of
-  // being cut off by the window edge.
-  float rowStep = kRowHeight + kRowGap;
-  m_favoritesHeader = m_recentsHeader = m_empty = D2D1::RectF();
-  m_pinnedCount = static_cast<size_t>(fsv::shell::pinnedRowCount(
-    fsv::shell::pinnedBudget(clientHeight, y, kSectionGap - kRowGap, kBottomMargin, kListMinHeight),
-    static_cast<int>(m_favoriteCount), kHeaderHeight, rowStep));
-  if (m_pinnedCount > 0) {
-    m_favoritesHeader = D2D1::RectF(left, y, right, y + kHeaderHeight);
-    y += kHeaderHeight;
-    for (size_t i = 0; i < m_pinnedCount; i++) {
-      m_hosts[i].rect = D2D1::RectF(left, y, right, y + kRowHeight);
-      y += rowStep;
-    }
-    if (m_hosts.size() > m_pinnedCount) {
-      // The row gap is already in; the section gap replaces it.
-      y += kSectionGap - kRowGap;
-    }
+  // Favorites | Recent: each segment as wide as its label and count.
+  float segmentTop = y + kSegmentsPadding;
+  float segmentBottom = y + kSegmentsHeight - kSegmentsPadding;
+  float x = left + kSegmentsPadding;
+  const wchar_t *labels[2] = { kFavorites, kRecents };
+  size_t counts[2] = { m_favoriteCount, m_recentCount };
+  D2D1_RECT_F *segments[2] = { &m_segmentFavorites, &m_segmentRecent };
+  for (int i = 0; i < 2; i++) {
+    std::wstring count = std::to_wstring(counts[i]);
+    float segmentWidth = m_chrome.measureText(labels[i], theme.fontSizeBody,
+                                              DWRITE_FONT_WEIGHT_SEMI_BOLD) +
+                         kSegmentCountGap +
+                         m_chrome.measureText(count.c_str(), theme.fontSizeSmall) +
+                         2.0f * kSegmentPadding;
+    *segments[i] = D2D1::RectF(x, segmentTop, std::ceil(x + segmentWidth), segmentBottom);
+    x = segments[i]->right;
   }
+  m_segments = D2D1::RectF(left, y, x + kSegmentsPadding, y + kSegmentsHeight);
+  y += kSegmentsHeight + kGridTopGap;
 
-  // The rest of the hosts scroll inside the list viewport below the pinned
-  // part; their layout is in list coordinates. The viewport ends at the
-  // bottom of the client area at the latest: a short window clips the minimum
-  // list height, and the scroll range, the thumb and Page Up/Down must use
-  // what is seen.
+  // The cards scroll inside the grid viewport below the fixed part; their
+  // layout is in grid coordinates. The viewport ends at the bottom of the
+  // client area at the latest: a short window clips the minimum height, and
+  // the scroll range, the thumb and Page Up/Down must use what is seen.
   float viewport = fsv::shell::visibleListHeight(clientHeight, y, kBottomMargin, kListMinHeight);
   m_list = D2D1::RectF(left, y, (std::min)(right + kScrollbarGutter, width), y + viewport);
-  y = 0.0f;
-
-  if (m_hosts.empty()) {
-    m_empty = D2D1::RectF(left, y, right, y + kEmptyHeight);
-    y += kEmptyHeight;
-  }
-  for (size_t i = m_pinnedCount; i < m_hosts.size(); i++) {
-    if (i == 0 && m_favoriteCount > 0) {
-      // No favorite fits pinned: their header scrolls with them.
-      m_favoritesHeader = D2D1::RectF(left, y, right, y + kHeaderHeight);
-      y += kHeaderHeight;
-    }
-    if (i == m_favoriteCount) {
-      if (i > m_pinnedCount) {
-        y += kSectionGap - kRowGap;
-      }
-      m_recentsHeader = D2D1::RectF(left, y, right, y + kHeaderHeight);
-      y += kHeaderHeight;
-    }
-    m_hosts[i].rect = D2D1::RectF(left, y, right, y + kRowHeight);
-    y += kRowHeight + kRowGap;
-  }
-  m_listContent = y;
+  m_columns = fsv::shell::gridColumns(column, kCardMinWidth, kCardGap);
+  m_cardWidth = std::floor(fsv::shell::gridCardWidth(column, m_columns, kCardGap));
+  m_listContent = fsv::shell::gridContentHeight(static_cast<int>(m_hosts.size()), m_columns,
+                                                kCardHeight, kCardGap);
 
   placeEdit();
   // Keeps the scroll offset inside the new content.
@@ -788,12 +841,13 @@ void HomePage::layoutSidebar(float width, float height)
 
   // Settings at the bottom, the version above it; in a short window they
   // stop below the listening block (and are clipped by the window edge).
+  float spacing = currentTheme().spacingSmall;
   float bottom = (std::max)(height - kSidebarBottom,
                             m_listen.bottom + kSectionGap + kVersionHeight + kSidebarButtonHeight);
   m_settings = D2D1::RectF(kSidebarItemInset, bottom - kSidebarButtonHeight,
                            kSidebarWidth - kSidebarItemInset, bottom);
-  m_version = D2D1::RectF(left, m_settings.top - kVersionHeight - currentTheme().spacingSmall, right,
-                          m_settings.top - currentTheme().spacingSmall);
+  m_version = D2D1::RectF(left, m_settings.top - kVersionHeight - spacing, right,
+                          m_settings.top - spacing);
 }
 
 void HomePage::placeEdit()
@@ -842,25 +896,42 @@ D2D1_RECT_F HomePage::itemRect(int item) const
     return m_connect;
   case ITEM_OPTIONS:
     return m_options;
+  case ITEM_SEGMENT_FAVORITES:
+    return m_segmentFavorites;
+  case ITEM_SEGMENT_RECENT:
+    return m_segmentRecent;
   case ITEM_LISTEN:
     return m_listen;
   case ITEM_SETTINGS:
     return m_settings;
   default:
     if (item >= ITEM_FIRST_HOST && static_cast<size_t>(item - ITEM_FIRST_HOST) < m_hosts.size()) {
-      return m_hosts[item - ITEM_FIRST_HOST].rect;
+      return hostRect(item - ITEM_FIRST_HOST);
     }
     return D2D1::RectF();
   }
 }
 
+D2D1_RECT_F HomePage::cardGridRect(size_t index) const
+{
+  fsv::shell::GridRect rect = fsv::shell::gridCardRect(static_cast<int>(index), m_columns,
+                                                       m_cardWidth, kCardHeight, kCardGap);
+  return D2D1::RectF(rect.left, rect.top, rect.right, rect.bottom);
+}
+
 D2D1_RECT_F HomePage::hostRect(size_t index) const
 {
-  // A pinned favorite is in page coordinates; the others follow the scroll.
-  if (index < m_pinnedCount) {
-    return m_hosts[index].rect;
-  }
-  return offsetY(m_hosts[index].rect, m_list.top - m_scroll);
+  D2D1_RECT_F rect = cardGridRect(index);
+  float dy = m_list.top - m_scroll;
+  return D2D1::RectF(m_list.left + rect.left, rect.top + dy, m_list.left + rect.right,
+                     rect.bottom + dy);
+}
+
+D2D1_RECT_F HomePage::starRect(size_t index) const
+{
+  D2D1_RECT_F card = hostRect(index);
+  return D2D1::RectF(card.right - kStarInset - kStarBox, card.top + kStarInset,
+                     card.right - kStarInset, card.top + kStarInset + kStarBox);
 }
 
 bool HomePage::isFocusable(int item) const
@@ -868,6 +939,8 @@ bool HomePage::isFocusable(int item) const
   switch (item) {
   case ITEM_ADDRESS:
   case ITEM_OPTIONS:
+  case ITEM_SEGMENT_FAVORITES:
+  case ITEM_SEGMENT_RECENT:
     return true;
   case ITEM_LISTEN:
   case ITEM_SETTINGS:
@@ -880,49 +953,45 @@ bool HomePage::isFocusable(int item) const
   }
 }
 
-int HomePage::hitTest(LPARAM lParam) const
+int HomePage::hitTest(LPARAM lParam, bool *onStar) const
 {
   float x = m_chrome.pixelsToDips(static_cast<short>(LOWORD(lParam)));
   float y = m_chrome.pixelsToDips(static_cast<short>(HIWORD(lParam)));
-  if (contains(m_field, x, y)) {
-    return ITEM_ADDRESS;
+  if (onStar != 0) {
+    *onStar = false;
+  }
+  const int fixed[] = { ITEM_ADDRESS, ITEM_OPTIONS, ITEM_SEGMENT_FAVORITES, ITEM_SEGMENT_RECENT,
+                        ITEM_LISTEN, ITEM_SETTINGS };
+  for (size_t i = 0; i < sizeof(fixed) / sizeof(fixed[0]); i++) {
+    if (contains(itemRect(fixed[i]), x, y)) {
+      return fixed[i];
+    }
   }
   if (contains(m_connect, x, y)) {
     return fieldText().empty() ? static_cast<int>(ITEM_NONE) : static_cast<int>(ITEM_CONNECT);
   }
-  if (contains(m_options, x, y)) {
-    return ITEM_OPTIONS;
-  }
-  if (contains(m_listen, x, y)) {
-    return ITEM_LISTEN;
-  }
-  if (contains(m_settings, x, y)) {
-    return ITEM_SETTINGS;
-  }
-  // The pinned favorites, in page coordinates.
-  for (size_t i = 0; i < m_pinnedCount; i++) {
-    if (contains(m_hosts[i].rect, x, y)) {
-      return ITEM_FIRST_HOST + static_cast<int>(i);
-    }
-  }
-  // The other hosts only inside the list viewport, in list coordinates.
-  float listY;
+  // The cards only inside the grid viewport, in grid coordinates.
+  float gridY;
   if (x < m_list.left || x >= m_list.right ||
-      !fsv::shell::listPoint(listSpan(m_list), m_scroll, y, &listY)) {
+      !fsv::shell::listPoint(listSpan(m_list), m_scroll, y, &gridY)) {
     return ITEM_NONE;
   }
-  for (size_t i = m_pinnedCount; i < m_hosts.size(); i++) {
-    if (contains(m_hosts[i].rect, x, listY)) {
-      return ITEM_FIRST_HOST + static_cast<int>(i);
-    }
+  int index = fsv::shell::gridCardAt(x - m_list.left, gridY, static_cast<int>(m_hosts.size()),
+                                     m_columns, m_cardWidth, kCardHeight, kCardGap);
+  if (index < 0) {
+    return ITEM_NONE;
   }
-  return ITEM_NONE;
+  if (onStar != 0) {
+    *onStar = contains(starRect(index), x, y);
+  }
+  return ITEM_FIRST_HOST + index;
 }
 
-void HomePage::setHover(int item)
+void HomePage::setHover(int item, bool onStar)
 {
-  if (item != m_hover) {
+  if (item != m_hover || onStar != m_hoverStar) {
     m_hover = item;
+    m_hoverStar = onStar;
     invalidate();
   }
 }
@@ -949,14 +1018,17 @@ void HomePage::setFocusItem(int item)
 
 void HomePage::moveFocus(bool forward)
 {
-  // Tab stops: the field, the buttons, the host list (one stop), then the
-  // brand panel (listening mode and Settings).
+  // Tab stops: the field, the buttons, the segmented control (one stop, the
+  // selected segment), the card grid (one stop), then the brand panel
+  // (listening mode and Settings).
+  int segmentStop = m_segment == SEGMENT_FAVORITES ? ITEM_SEGMENT_FAVORITES : ITEM_SEGMENT_RECENT;
   std::vector<int> stops;
   stops.push_back(ITEM_ADDRESS);
   if (isFocusable(ITEM_CONNECT)) {
     stops.push_back(ITEM_CONNECT);
   }
   stops.push_back(ITEM_OPTIONS);
+  stops.push_back(segmentStop);
   if (!m_hosts.empty()) {
     stops.push_back(ITEM_FIRST_HOST + static_cast<int>(m_hostFocus));
   }
@@ -968,6 +1040,8 @@ void HomePage::moveFocus(bool forward)
   int current = onEdit ? static_cast<int>(ITEM_ADDRESS) : m_focus;
   if (current >= ITEM_FIRST_HOST) {
     current = ITEM_FIRST_HOST + static_cast<int>(m_hostFocus);
+  } else if (current == ITEM_SEGMENT_FAVORITES || current == ITEM_SEGMENT_RECENT) {
+    current = segmentStop;
   }
   std::vector<int>::iterator found = std::find(stops.begin(), stops.end(), current);
   size_t index = found == stops.end() ? 0 : found - stops.begin();
@@ -976,39 +1050,49 @@ void HomePage::moveFocus(bool forward)
   setFocusItem(stops[index]);
 }
 
-void HomePage::moveInHosts(int delta)
+void HomePage::moveInGrid(int dx, int dy)
 {
-  if (m_hosts.empty()) {
+  int index = m_focus >= ITEM_FIRST_HOST ? m_focus - ITEM_FIRST_HOST : 0;
+  int target = fsv::shell::gridMove(index, static_cast<int>(m_hosts.size()), m_columns, dx, dy);
+  if (target < 0) {
+    // Up from the first row: back to the segmented control.
+    setFocusItem(m_segment == SEGMENT_FAVORITES ? ITEM_SEGMENT_FAVORITES : ITEM_SEGMENT_RECENT);
     return;
   }
-  int index = m_focus >= ITEM_FIRST_HOST ? m_focus - ITEM_FIRST_HOST : -1;
-  index += delta;
-  index = (std::max)(0, (std::min)(index, static_cast<int>(m_hosts.size()) - 1));
-  setFocusItem(ITEM_FIRST_HOST + index);
+  setFocusItem(ITEM_FIRST_HOST + target);
+}
+
+void HomePage::selectSegment(Segment segment, bool focus)
+{
+  int item = segment == SEGMENT_FAVORITES ? ITEM_SEGMENT_FAVORITES : ITEM_SEGMENT_RECENT;
+  m_segmentChosen = true;
+  if (segment != m_segment) {
+    m_segment = segment;
+    m_hostFocus = 0;
+    m_scroll = 0.0f;
+    if (m_focus >= ITEM_FIRST_HOST) {
+      m_focus = item;
+    }
+    loadHosts();
+    layout();
+  }
+  if (focus) {
+    setFocusItem(item);
+  }
 }
 
 void HomePage::ensureVisible(int item)
 {
-  // The fixed part and the pinned favorites never scroll; the other hosts
-  // are shown inside the list viewport.
+  // Only the cards scroll; they are shown inside the grid viewport.
   if (item < ITEM_FIRST_HOST || static_cast<size_t>(item - ITEM_FIRST_HOST) >= m_hosts.size()) {
     return;
   }
-  size_t index = item - ITEM_FIRST_HOST;
-  if (index < m_pinnedCount) {
-    return;
-  }
-  D2D1_RECT_F rect = m_hosts[index].rect;
-  // The first host of the list and of a section bring their header along.
-  float top = rect.top;
-  if (index == m_pinnedCount) {
-    top = 0.0f;
-  } else if (index == m_favoriteCount) {
-    top = m_recentsHeader.top;
-  }
-  float margin = currentTheme().spacing;
+  D2D1_RECT_F rect = cardGridRect(item - ITEM_FIRST_HOST);
+  // The first row shows from the top of the grid; the others keep a margin
+  // around them.
+  float margin = rect.top <= 0.0f ? 0.0f : currentTheme().spacing;
   float viewport = m_list.bottom - m_list.top;
-  scrollTo(fsv::shell::scrollToShow(m_scroll, top, rect.bottom, viewport, margin));
+  scrollTo(fsv::shell::scrollToShow(m_scroll, rect.top, rect.bottom, viewport, margin));
 }
 
 void HomePage::activate(int item)
@@ -1020,6 +1104,12 @@ void HomePage::activate(int item)
     break;
   case ITEM_OPTIONS:
     showOptions();
+    break;
+  case ITEM_SEGMENT_FAVORITES:
+    selectSegment(SEGMENT_FAVORITES, true);
+    break;
+  case ITEM_SEGMENT_RECENT:
+    selectSegment(SEGMENT_RECENT, true);
     break;
   case ITEM_LISTEN:
     // The application refreshes every Home page (refresh()).
@@ -1097,6 +1187,23 @@ void HomePage::showOptions()
   }
 }
 
+void HomePage::toggleFavorite(size_t index)
+{
+  if (index >= m_hosts.size()) {
+    return;
+  }
+  bool favorite = m_hosts[index].favorite;
+  StringStorage hostName = toStorage(m_hosts[index].host);
+  m_favorites.load();
+  if (favorite ? m_favorites.remove(hostName.getString()) : m_favorites.add(hostName.getString())) {
+    m_favorites.save();
+  } else if (!favorite) {
+    // The favorites are full.
+    MessageBeep(MB_ICONWARNING);
+  }
+  refresh();
+}
+
 void HomePage::showHostMenu(size_t index, const POINT *screenPoint)
 {
   if (index >= m_hosts.size()) {
@@ -1109,16 +1216,14 @@ void HomePage::showHostMenu(size_t index, const POINT *screenPoint)
   if (screenPoint != 0) {
     point = *screenPoint;
   } else {
-    // Keyboard: below the start of the row, which is scrolled into view
-    // first. A scrolled row's point stays inside the list viewport, never
-    // over the fixed part above it; a pinned row never moves.
+    // Keyboard: below the icon of the card, which is scrolled into view
+    // first; the point stays inside the grid viewport, never over the fixed
+    // part above it.
     ensureVisible(ITEM_FIRST_HOST + static_cast<int>(index));
     D2D1_RECT_F rect = hostRect(index);
-    float bottom = rect.bottom;
-    if (index >= m_pinnedCount) {
-      bottom = (std::max)(m_list.top, (std::min)(bottom, m_list.bottom));
-    }
-    point.x = m_chrome.dipsToPixels(rect.left + kHostIcon);
+    float bottom = rect.top + kCardPadding + kCardIcon;
+    bottom = (std::max)(m_list.top, (std::min)(bottom, m_list.bottom));
+    point.x = m_chrome.dipsToPixels(rect.left + kCardPadding);
     point.y = m_chrome.dipsToPixels(bottom);
     ClientToScreen(m_hwnd, &point);
   }
@@ -1144,23 +1249,16 @@ void HomePage::showHostMenu(size_t index, const POINT *screenPoint)
     return;
   }
 
-  StringStorage hostName = toStorage(host);
   switch (command) {
   case MENU_CONNECT:
     connect(host, savedConfig(host));
     return;
   case MENU_FAVORITE:
-    m_favorites.load();
-    if (favorite ? m_favorites.remove(hostName.getString()) : m_favorites.add(hostName.getString())) {
-      m_favorites.save();
-    } else if (!favorite) {
-      // The favorites are full.
-      MessageBeep(MB_ICONWARNING);
-    }
-    refresh();
+    toggleFavorite(index);
     return;
   case MENU_REMOVE_RECENT:
   {
+    StringStorage hostName = toStorage(host);
     ConnectionHistory *history = ViewerConfig::getInstance()->getConnectionHistory();
     m_favorites.load();
     // A favorite keeps its saved options; other hosts lose them with the entry.
@@ -1242,37 +1340,22 @@ void HomePage::paint()
   }
 
   paintButton(ITEM_OPTIONS, kOptions, IDR_LUCIDE_SLIDERS, kGlyphOptions);
-  paintSidebar();
+  paintSegments();
 
-  // The pinned favorites: fixed, outside the list clip.
-  if (m_pinnedCount > 0) {
-    m_chrome.drawText(kFavorites, m_favoritesHeader, theme.mutedText,
-                      theme.fontSizeSmall, DWRITE_FONT_WEIGHT_SEMI_BOLD);
-    for (size_t i = 0; i < m_pinnedCount; i++) {
-      paintHost(i);
-    }
-  }
-
-  // The rest of the host list: scrolled and clipped to its viewport.
-  float listShift = m_list.top - m_scroll;
+  // The cards: scrolled and clipped to the grid viewport.
   m_chrome.pushClip(m_list);
   if (m_hosts.empty()) {
     paintEmptyState();
   }
-  if (m_pinnedCount == 0 && m_favoriteCount > 0) {
-    m_chrome.drawText(kFavorites, offsetY(m_favoritesHeader, listShift), theme.mutedText,
-                      theme.fontSizeSmall, DWRITE_FONT_WEIGHT_SEMI_BOLD);
-  }
-  if (m_hosts.size() > m_favoriteCount) {
-    m_chrome.drawText(kRecents, offsetY(m_recentsHeader, listShift), theme.mutedText,
-                      theme.fontSizeSmall, DWRITE_FONT_WEIGHT_SEMI_BOLD);
-  }
-  for (size_t i = m_pinnedCount; i < m_hosts.size(); i++) {
-    paintHost(i);
+  for (size_t i = 0; i < m_hosts.size(); i++) {
+    D2D1_RECT_F rect = hostRect(i);
+    if (rect.bottom > m_list.top && rect.top < m_list.bottom) {
+      paintHost(i);
+    }
   }
   m_chrome.popClip();
 
-  // A thin thumb inside the right edge of the list when it overflows.
+  // A thin thumb inside the right edge of the grid when it overflows.
   float thumbTop = 0.0f;
   float thumbHeight = 0.0f;
   if (fsv::shell::scrollThumb(m_scroll, m_listContent, m_list.bottom - m_list.top,
@@ -1282,6 +1365,8 @@ void HomePage::paint()
                                     thumbRight, m_list.top + thumbTop + thumbHeight);
     m_chrome.fillRoundRect(thumb, kScrollbarWidth / 2.0f, theme.border);
   }
+
+  paintSidebar();
   m_chrome.endDraw();
   EndPaint(m_hwnd, &ps);
 }
@@ -1381,6 +1466,54 @@ void HomePage::paintSidebar()
   }
 }
 
+void HomePage::paintSegments()
+{
+  // A track in the surface color with the selected segment as a brand-tinted
+  // pill; the count of each list follows its label.
+  const ThemeTokens &theme = currentTheme();
+  bool focused = GetFocus() == m_hwnd;
+  m_chrome.fillRoundRect(m_segments, kFieldRadius, theme.surface);
+  const int items[2] = { ITEM_SEGMENT_FAVORITES, ITEM_SEGMENT_RECENT };
+  const wchar_t *labels[2] = { kFavorites, kRecents };
+  size_t counts[2] = { m_favoriteCount, m_recentCount };
+  float radius = kFieldRadius - kSegmentsPadding / 2.0f;
+  for (int i = 0; i < 2; i++) {
+    D2D1_RECT_F rect = itemRect(items[i]);
+    bool selected = (i == 0) == (m_segment == SEGMENT_FAVORITES);
+    if (selected) {
+      ThemeColor fill = theme.selected;
+      if (m_pressed == items[i]) {
+        fill = theme.selectedPressed;
+      } else if (m_hover == items[i]) {
+        fill = theme.selectedHover;
+      }
+      m_chrome.fillRoundRect(rect, radius, fill);
+    } else if (m_pressed == items[i]) {
+      m_chrome.fillRoundRect(rect, radius, theme.pressed);
+    } else if (m_hover == items[i]) {
+      m_chrome.fillRoundRect(rect, radius, theme.hover);
+    }
+    ThemeColor color = theme.mutedText;
+    if (selected) {
+      color = theme.selectedText;
+    } else if (m_hover == items[i]) {
+      color = theme.text;
+    }
+    float labelWidth = m_chrome.measureText(labels[i], theme.fontSizeBody,
+                                            DWRITE_FONT_WEIGHT_SEMI_BOLD);
+    float x = rect.left + kSegmentPadding;
+    m_chrome.drawText(labels[i], D2D1::RectF(x, rect.top, x + labelWidth + 1.0f, rect.bottom),
+                      color, theme.fontSizeBody, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+    std::wstring count = std::to_wstring(counts[i]);
+    x += labelWidth + kSegmentCountGap;
+    m_chrome.drawText(count.c_str(), D2D1::RectF(x, rect.top + 1.0f, rect.right, rect.bottom),
+                      selected ? theme.selectedText : theme.mutedText, theme.fontSizeSmall);
+    if (m_focus == items[i] && focused) {
+      m_chrome.drawRoundRect(rect, radius, theme.accent, 2.0f);
+    }
+  }
+}
+
 void HomePage::paintButton(int item, const wchar_t *label, int iconId, wchar_t glyph)
 {
   // Secondary action: glyph and label, a background only on hover/press.
@@ -1408,53 +1541,86 @@ void HomePage::paintHost(size_t index)
   const HostRow &row = m_hosts[index];
   int item = ITEM_FIRST_HOST + static_cast<int>(index);
   D2D1_RECT_F rect = hostRect(index);
-  bool highlighted = m_hover == item || m_pressed == item;
-  if (m_pressed == item) {
-    m_chrome.fillRoundRect(rect, kFieldRadius, theme.hover);
-  } else if (m_hover == item) {
-    m_chrome.fillRoundRect(rect, kFieldRadius, theme.surface);
+  bool hovered = m_hover == item;
+  bool pressed = m_pressed == item && !m_pressedStar;
+  bool focused = m_focus == item && GetFocus() == m_hwnd;
+
+  // The card: the field color with a border; a hover tint, a stronger one
+  // when pressed, and the accent ring when it has the focus.
+  m_chrome.fillRoundRect(rect, kCardRadius, theme.field);
+  if (pressed) {
+    m_chrome.fillRoundRect(rect, kCardRadius, theme.hover);
+  } else if (hovered && !m_hoverStar) {
+    m_chrome.fillRoundRect(rect, kCardRadius, theme.hover, kCardHoverOpacity);
   }
-  if (m_focus == item && GetFocus() == m_hwnd) {
-    m_chrome.drawRoundRect(inflate(rect, -1.0f), kFieldRadius - 1.0f, theme.accent, 2.0f);
+  if (focused) {
+    m_chrome.drawRoundRect(rect, kCardRadius, theme.accent, 2.0f);
+  } else {
+    m_chrome.drawRoundRect(rect, kCardRadius, hovered ? theme.disabledText : theme.border, 1.0f);
   }
 
-  float centerY = (rect.top + rect.bottom) / 2.0f;
-  float iconLeft = rect.left + 10.0f;
-  D2D1_RECT_F icon = D2D1::RectF(iconLeft, centerY - kHostIcon / 2.0f,
-                                 iconLeft + kHostIcon, centerY + kHostIcon / 2.0f);
-  m_chrome.fillRoundRect(icon, kFieldRadius, highlighted ? theme.background : theme.surface);
-  m_chrome.drawIconGlyph(kGlyphHost, icon, theme.text, 18.0f);
+  // Monitor icon on a brand-tinted tile.
+  D2D1_RECT_F icon = D2D1::RectF(rect.left + kCardPadding, rect.top + kCardPadding,
+                                 rect.left + kCardPadding + kCardIcon,
+                                 rect.top + kCardPadding + kCardIcon);
+  m_chrome.fillRoundRect(icon, kFieldRadius, theme.selected);
+  float glyphInset = (kCardIcon - kCardGlyph) / 2.0f;
+  paintIcon(IDR_LUCIDE_MONITOR, kGlyphHost, inflate(icon, -glyphInset), theme.selectedText,
+            kCardGlyph - 2.0f);
 
-  float textLeft = icon.right + 12.0f;
-  float textRight = rect.right - 44.0f;
-  m_chrome.drawText(row.name.c_str(), D2D1::RectF(textLeft, rect.top + 8.0f, textRight, centerY + 1.0f),
+  // Star: filled on a favorite, an outline on the hovered card.
+  if (row.favorite || hovered) {
+    D2D1_RECT_F star = starRect(index);
+    bool starHovered = hovered && m_hoverStar;
+    if (m_pressed == item && m_pressedStar) {
+      m_chrome.fillRoundRect(star, kStarBox / 2.0f, theme.pressed);
+    } else if (starHovered) {
+      m_chrome.fillRoundRect(star, kStarBox / 2.0f, theme.hover);
+    }
+    float starInset = (kStarBox - kStarGlyph) / 2.0f;
+    ThemeColor color = theme.mutedText;
+    if (row.favorite) {
+      color = theme.accent;
+    } else if (starHovered) {
+      color = theme.text;
+    }
+    paintIcon(IDR_LUCIDE_STAR, row.favorite ? kGlyphFavorite : kGlyphNotFavorite,
+              inflate(star, -starInset), color, kStarGlyph - 2.0f, row.favorite);
+  }
+
+  float textLeft = rect.left + kCardPadding;
+  float textRight = rect.right - kCardPadding;
+  float nameTop = icon.bottom + 16.0f;
+  m_chrome.drawText(row.name.c_str(), D2D1::RectF(textLeft, nameTop, textRight, nameTop + 20.0f),
                     theme.text, theme.fontSizeBody, DWRITE_FONT_WEIGHT_SEMI_BOLD);
-  m_chrome.drawText(row.address.c_str(), D2D1::RectF(textLeft, centerY + 1.0f, textRight, rect.bottom - 8.0f),
+  m_chrome.drawText(row.address.c_str(),
+                    D2D1::RectF(textLeft, nameTop + 20.0f, textRight, nameTop + 38.0f),
                     theme.mutedText, theme.fontSizeSmall);
-  if (row.favorite) {
-    D2D1_RECT_F star = D2D1::RectF(rect.right - 36.0f, centerY - 10.0f, rect.right - 16.0f, centerY + 10.0f);
-    m_chrome.drawIconGlyph(kGlyphFavorite, star, theme.accent, 14.0f);
-  }
 }
 
 void HomePage::paintEmptyState()
 {
+  // A round icon and two lines, centered at the top of the grid viewport.
   const ThemeTokens &theme = currentTheme();
-  D2D1_RECT_F area = offsetY(m_empty, m_list.top - m_scroll);
+  bool favorites = m_segment == SEGMENT_FAVORITES;
+  D2D1_RECT_F area = D2D1::RectF(m_list.left, m_list.top, m_list.right - kScrollbarGutter,
+                                 m_list.bottom);
   float centerX = (area.left + area.right) / 2.0f;
-  float circle = 56.0f;
-  D2D1_RECT_F icon = D2D1::RectF(centerX - circle / 2.0f, area.top + 8.0f,
-                                 centerX + circle / 2.0f, area.top + 8.0f + circle);
-  m_chrome.fillRoundRect(icon, circle / 2.0f, theme.surface);
-  m_chrome.drawIconGlyph(kGlyphHost, icon, theme.mutedText, 24.0f);
-  float y = icon.bottom + 14.0f;
-  m_chrome.drawText(kEmptyTitle, D2D1::RectF(area.left, y, area.right, y + 22.0f), theme.text,
+  D2D1_RECT_F icon = D2D1::RectF(centerX - kEmptyCircle / 2.0f, area.top + kEmptyTop,
+                                 centerX + kEmptyCircle / 2.0f, area.top + kEmptyTop + kEmptyCircle);
+  m_chrome.fillRoundRect(icon, kEmptyCircle / 2.0f, theme.surface);
+  float glyphInset = (kEmptyCircle - kEmptyGlyph) / 2.0f;
+  paintIcon(favorites ? IDR_LUCIDE_STAR : IDR_LUCIDE_HISTORY,
+            favorites ? kGlyphNotFavorite : kGlyphHistory, inflate(icon, -glyphInset),
+            theme.mutedText, kEmptyGlyph - 2.0f);
+  float y = icon.bottom + 16.0f;
+  m_chrome.drawText(favorites ? kEmptyFavoritesTitle : kEmptyRecentTitle,
+                    D2D1::RectF(area.left, y, area.right, y + 24.0f), theme.text,
                     theme.fontSizeBody + 1.0f, DWRITE_FONT_WEIGHT_SEMI_BOLD,
                     DWRITE_TEXT_ALIGNMENT_CENTER);
   y += 24.0f;
-  m_chrome.drawText(kEmptyLine1, D2D1::RectF(area.left, y, area.right, y + 18.0f), theme.mutedText,
-                    theme.fontSizeSmall + 1.0f, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_TEXT_ALIGNMENT_CENTER);
-  y += 18.0f;
-  m_chrome.drawText(kEmptyLine2, D2D1::RectF(area.left, y, area.right, y + 18.0f), theme.mutedText,
-                    theme.fontSizeSmall + 1.0f, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_TEXT_ALIGNMENT_CENTER);
+  m_chrome.drawText(favorites ? kEmptyFavoritesLine : kEmptyRecentLine,
+                    D2D1::RectF(area.left, y, area.right, y + 20.0f), theme.mutedText,
+                    theme.fontSizeSmall + 1.0f, DWRITE_FONT_WEIGHT_NORMAL,
+                    DWRITE_TEXT_ALIGNMENT_CENTER);
 }

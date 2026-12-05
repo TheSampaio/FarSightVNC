@@ -24,10 +24,11 @@
 
 // Geometry of the scrolling host list of the Home page (HomePage), without
 // any window or Direct2D type so that it can be tested. The heading, the
-// address field, the action buttons and the pinned favorites stay fixed; only
-// the recent hosts scroll, inside the list viewport. Values are DIPs; client
-// coordinates are those of the page window, list coordinates start at the
-// top of the list content (unscrolled).
+// address field, the action buttons and the segmented control stay fixed;
+// only the host cards scroll, inside the list viewport. Values are DIPs;
+// client coordinates are those of the page window, list coordinates start at
+// the top of the list content (unscrolled). The pinned-rows and rowAt()
+// helpers date from the former row list and are kept with their tests.
 namespace fsv::shell {
 
 // Vertical span of the list viewport in client coordinates.

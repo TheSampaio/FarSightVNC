@@ -32,18 +32,24 @@
 // Start screen of a shell window, in the style of AnyDesk and RustDesk: a
 // brand panel on the left (the FarSight gradient with the logo, listening
 // mode, the version and Settings; hidden in a very narrow window) and a
-// centered column with the address field (a native borderless EDIT inside a
+// content column with the address field (a native borderless EDIT inside a
 // drawn rounded box, for IME and accessibility), the Connect button, the
-// connection options action, and the favorite and recent hosts
-// (ConnectionFavorites, ConnectionHistory) drawn with ChromeRenderer.
+// connection options action, a Favorites | Recent segmented control and the
+// hosts of the chosen segment (ConnectionFavorites, ConnectionHistory) as a
+// responsive grid of cards (HomeLayout.h), drawn with ChromeRenderer.
 //
-// Keyboard: Tab and Shift+Tab move between the field, the buttons, the host
-// list (one tab stop) and the brand panel; the arrows, Home and End move in the list; Enter
-// connects (field, Connect, a host) or runs the focused button, Space runs
-// buttons too; the menu key and Shift+F10 open the menu of a host; Ctrl+N
-// opens a new window on Home. The heading, the field and the buttons stay
-// fixed; only the host list scrolls (mouse wheel over it, Page Up and Page
-// Down) when it is taller than its viewport.
+// Mouse: a click on a card selects it, a double click connects; the star of
+// a card (shown on a favorite and on the hovered card) adds or removes the
+// favorite; the right button opens the menu of a host.
+//
+// Keyboard: Tab and Shift+Tab move between the field, the buttons, the
+// segmented control (one tab stop), the card grid (one tab stop) and the
+// brand panel; Left and Right switch the segment; the arrows, Home and End
+// move in the grid (Up from its first row goes back to the segmented
+// control); Enter connects (field, Connect, a card) or runs the focused
+// button, Space runs buttons too; the menu key and Shift+F10 open the menu of
+// a host; Ctrl+N opens a new window on Home. Only the grid scrolls (mouse
+// wheel over it, Page Up and Page Down) when it is taller than its viewport.
 class HomePage
 {
 public:
@@ -63,16 +69,25 @@ private:
   HomePage(const HomePage &);
   HomePage &operator=(const HomePage &);
 
-  // Focusable parts of the page, in tab order; the hosts follow.
+  // Focusable parts of the page; the hosts follow.
   enum Item
   {
     ITEM_NONE = -1,
     ITEM_ADDRESS,
     ITEM_CONNECT,
     ITEM_OPTIONS,
+    ITEM_SEGMENT_FAVORITES,
+    ITEM_SEGMENT_RECENT,
     ITEM_LISTEN,
     ITEM_SETTINGS,
     ITEM_FIRST_HOST
+  };
+
+  // The hosts the grid shows.
+  enum Segment
+  {
+    SEGMENT_FAVORITES,
+    SEGMENT_RECENT
   };
 
   struct HostRow
@@ -82,9 +97,6 @@ private:
     std::wstring address;  // Host and port.
     bool favorite;
     bool inHistory;
-    // Layout in DIPs: page coordinates for the pinned favorites, list
-    // coordinates (unscrolled) for the other hosts.
-    D2D1_RECT_F rect;
   };
 
   static bool registerClass();
@@ -104,6 +116,7 @@ private:
   void placeEdit();
   void paint();
   void paintSidebar();
+  void paintSegments();
   void paintButton(int item, const wchar_t *label, int iconId, wchar_t glyph);
   // Lucide icon resourceId, or glyph of the system icon font without SVG.
   void paintIcon(int resourceId, wchar_t glyph, const D2D1_RECT_F &box, ThemeColor color,
@@ -113,14 +126,23 @@ private:
 
   // Rectangle of a fixed item in DIPs, page coordinates.
   D2D1_RECT_F itemRect(int item) const;
-  // Rectangle of a host in page coordinates, as painted (scroll applied).
+  // Rectangle of a card in grid coordinates (unscrolled, from the top left
+  // corner of the first card).
+  D2D1_RECT_F cardGridRect(size_t index) const;
+  // Rectangle of a card in page coordinates, as painted (scroll applied).
   D2D1_RECT_F hostRect(size_t index) const;
+  // Favorite toggle of a card, page coordinates.
+  D2D1_RECT_F starRect(size_t index) const;
   bool isFocusable(int item) const;
-  int hitTest(LPARAM lParam) const;
-  void setHover(int item);
+  // Item under a client point in pixels; *onStar (optional) tells whether the
+  // point is on the star of the card.
+  int hitTest(LPARAM lParam, bool *onStar = 0) const;
+  void setHover(int item, bool onStar);
   void setFocusItem(int item);
   void moveFocus(bool forward);
-  void moveInHosts(int delta);
+  // Arrow keys in the grid (HomeLayout.h gridMove()).
+  void moveInGrid(int dx, int dy);
+  void selectSegment(Segment segment, bool focus);
   void ensureVisible(int item);
   void scrollTo(float offset);
   void activate(int item);
@@ -128,6 +150,8 @@ private:
   void connect(const std::wstring &host, const ConnectionConfig &config);
   void showOptions();
   void showHostMenu(size_t index, const POINT *screenPoint);
+  // Adds the host to the favorites or removes it, then reloads the page.
+  void toggleFavorite(size_t index);
   std::wstring fieldText() const;
   // Theme::changedMessage(): the GDI brush and the native field follow the
   // new palette, the drawn part is painted again.
@@ -144,24 +168,28 @@ private:
   ChromeRenderer m_chrome;
 
   ConnectionFavorites m_favorites;
+  // Hosts of the current segment, in grid order.
   std::vector<HostRow> m_hosts;
+  Segment m_segment;
+  // The segment was chosen (by the user or because a list was not empty):
+  // reloads keep it.
+  bool m_segmentChosen;
   size_t m_favoriteCount;
-  // The first m_pinnedCount hosts (favorites) are pinned: they never scroll.
-  size_t m_pinnedCount;
+  size_t m_recentCount;
   // Options set with "Connection options..." for the next connection typed
   // in the field; otherwise the options saved for the host are used.
   ConnectionConfig m_connectionConfig;
   bool m_optionsEdited;
 
-  // Layout in DIPs, page coordinates; the recents header and the empty state
-  // are in list coordinates (unscrolled), like the scrolled host rows. The
-  // favorites header is in page coordinates, in list coordinates when no
-  // favorite is pinned.
+  // Layout in DIPs, page coordinates.
   D2D1_RECT_F m_heading;
   D2D1_RECT_F m_subtitle;
   D2D1_RECT_F m_field;
   D2D1_RECT_F m_connect;
   D2D1_RECT_F m_options;
+  D2D1_RECT_F m_segments;
+  D2D1_RECT_F m_segmentFavorites;
+  D2D1_RECT_F m_segmentRecent;
   // Brand panel on the left: empty rectangles when it is hidden.
   D2D1_RECT_F m_sidebar;
   D2D1_RECT_F m_logo;
@@ -171,20 +199,23 @@ private:
   D2D1_RECT_F m_version;
   D2D1_RECT_F m_settings;
   std::wstring m_versionText;
-  D2D1_RECT_F m_favoritesHeader;
-  D2D1_RECT_F m_recentsHeader;
-  D2D1_RECT_F m_empty;
-  // Viewport of the scrolled host list, page coordinates: from below the
-  // pinned favorites to the bottom margin, the hosts are clipped to it.
+  // Viewport of the card grid, page coordinates (the cards start at its
+  // top left corner and are clipped to it; the scrollbar thumb is in its
+  // right gutter).
   D2D1_RECT_F m_list;
-  // Height of the list content and scroll offset inside the list.
+  // Grid: columns, card width, height of the content, scroll offset.
+  int m_columns;
+  float m_cardWidth;
   float m_listContent;
   float m_scroll;
 
   int m_hover;
+  // The pointer is on the star of the hovered card.
+  bool m_hoverStar;
   int m_pressed;
+  bool m_pressedStar;
   int m_focus;
-  // Host that has the tab stop of the list.
+  // Host that has the tab stop of the grid.
   size_t m_hostFocus;
   bool m_trackingMouse;
   // A connection was asked for: the session replaces the page soon.
