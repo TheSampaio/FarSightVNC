@@ -44,6 +44,7 @@
 
 // HomeLayoutTest.cpp.
 void testHomeLayout(void (*check)(bool, const char *));
+void testHomeCardGrid(void (*check)(bool, const char *));
 // TabModelTest.cpp.
 void testTabModel(void (*check)(bool, const char *));
 // TabStripLayoutTest.cpp.
@@ -300,6 +301,7 @@ int main()
   testReconnectBackoff();
   testReconnectCountdown();
   testHomeLayout(check);
+  testHomeCardGrid(check);
   testTabModel(check);
   testTabStripLayout(check);
   testShellShortcuts(check);
