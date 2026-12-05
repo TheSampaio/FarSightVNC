@@ -205,27 +205,6 @@ void openUrl(UINT stringId)
   }
 }
 
-// Product version of the executable ("1.0.0a"), from its resource.
-std::wstring productVersion()
-{
-  StringStorage path;
-  Environment::getCurrentModulePath(&path);
-  DWORD handle = 0;
-  DWORD size = GetFileVersionInfoSize(path.getString(), &handle);
-  if (size == 0) {
-    return L"unknown";
-  }
-  std::vector<char> data(size);
-  TCHAR *text = 0;
-  UINT length = 0;
-  if (GetFileVersionInfo(path.getString(), handle, size, &data[0]) &&
-      VerQueryValue(&data[0], _T("\\StringFileInfo\\040904b0\\ProductVersion"),
-                    reinterpret_cast<void **>(&text), &length) && length > 0) {
-    return toWide(text);
-  }
-  return L"unknown";
-}
-
 // ---------------------------------------------------------------- Appearance
 
 class AppearanceSection : public SettingsSection
@@ -802,7 +781,7 @@ public:
     form->setHeading(SettingsSections::title(SETTINGS_UPDATES), kUpdatesSubtitle);
     form->value(L"Installed version", preferences.available && !preferences.currentVersion.empty()
                                         ? preferences.currentVersion.c_str()
-                                        : productVersion().c_str());
+                                        : SettingsSections::productVersion().c_str());
     form->value(L"Last check", lastCheckText(preferences.lastCheckUnix).c_str());
     form->header(L"Checks");
     HWND autoCheck = form->checkBox(CTL_AUTO_CHECK, L"Check for updates automatically");
@@ -867,7 +846,7 @@ public:
   virtual void build(SettingsForm *form)
   {
     form->setHeading(SettingsSections::title(SETTINGS_ABOUT), kAboutSubtitle);
-    form->value(L"Version", productVersion().c_str());
+    form->value(L"Version", SettingsSections::productVersion().c_str());
     form->value(L"Based on", L"TightVNC Viewer 2.8.90");
     form->header(L"License");
     form->note(L"Copyright (C) 2026 FarSightVNC contributors.");
@@ -897,6 +876,26 @@ public:
   }
 };
 
+}
+
+std::wstring SettingsSections::productVersion()
+{
+  StringStorage path;
+  Environment::getCurrentModulePath(&path);
+  DWORD handle = 0;
+  DWORD size = GetFileVersionInfoSize(path.getString(), &handle);
+  if (size == 0) {
+    return L"unknown";
+  }
+  std::vector<char> data(size);
+  TCHAR *text = 0;
+  UINT length = 0;
+  if (GetFileVersionInfo(path.getString(), handle, size, &data[0]) &&
+      VerQueryValue(&data[0], _T("\\StringFileInfo\\040904b0\\ProductVersion"),
+                    reinterpret_cast<void **>(&text), &length) && length > 0) {
+    return toWide(text);
+  }
+  return L"unknown";
 }
 
 const wchar_t *SettingsSections::title(SettingsSectionId section)
