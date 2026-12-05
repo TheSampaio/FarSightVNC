@@ -43,7 +43,7 @@ const wchar_t kWindowClassName[] = L"FsvHomePage";
 // Texts of the page (the viewer UI is in English).
 const wchar_t kHeading[] = L"Connect to a remote computer";
 const wchar_t kSubtitle[] = L"Enter the address of a computer that runs a VNC server.";
-const wchar_t kPlaceholder[] = L"Host address (e.g. 192.168.0.10 or host::5901)";
+const wchar_t kPlaceholder[] = L"Host address (e.g. 192.168.0.10 or host:5901)";
 const wchar_t kConnect[] = L"Connect";
 const wchar_t kOptions[] = L"Connection options\x2026";
 const wchar_t kAppName[] = L"FarSightVNC";
@@ -708,7 +708,7 @@ void HomePage::loadHosts()
     if (row.name.empty()) {
       row.name = row.host;
     }
-    row.address = row.name + L"::" + std::to_wstring(data.getPort());
+    row.address = row.name + L":" + std::to_wstring(data.getPort());
     m_hosts.push_back(row);
   }
   if (m_hostFocus >= m_hosts.size()) {
