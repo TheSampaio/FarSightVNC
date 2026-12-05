@@ -39,6 +39,7 @@
 // Modified for FarSightVNC on 2026-11-17: file transfer policy (ask once per session, allow, never).
 // Modified for FarSightVNC on 2026-11-23: getSessionMenu().
 // Modified for FarSightVNC on 2026-12-05: password panel inside the session tab (PasswordPrompter, WM_USER_PASSWORD_PROMPT).
+// Modified for FarSightVNC on 2026-12-05: connection options of the session in a drawer inside the tab (OptionsDrawer).
 //
 
 #ifndef _VIEWER_WINDOW_H_
@@ -55,6 +56,7 @@
 #include "PasswordPrompter.h"
 #include "ScaleManager.h"
 #include "ViewerMenu.h"
+#include "shell/OptionsDrawer.h"
 #include "shell/PasswordPanel.h"
 #include "shell/SessionHost.h"
 #include "shell/SessionToolbar.h"
@@ -71,6 +73,7 @@ class ViewerWindow : public BaseWindow,
                      public CoreEventsAdapter,
                      public PasswordPrompter,
                      private PasswordPanelListener,
+                     private OptionsDrawerListener,
                      private HookEventListener,
                      private DesktopPointerListener,
                      private DesktopFilePasteListener,
@@ -142,6 +145,9 @@ public:
   // Window thread: the panel is shown (its keys are the tab shortcuts of
   // the shell, not the remote keyboard).
   bool isPromptingPassword() const;
+  // Window thread: a panel of the tab has the keyboard (password, options
+  // drawer): Ctrl+T, Ctrl+W and Ctrl+Tab are the tab shortcuts of the shell.
+  bool panelHasKeyboard() const;
 
   static const int WM_USER_ERROR = WM_USER + 1;
   static const int WM_USER_STOP = WM_USER + 2;
@@ -171,6 +177,12 @@ protected:
   // Implementation of PasswordPanelListener.
   virtual void onPasswordPanelSubmit();
   virtual void onPasswordPanelCancel();
+  // Implementation of OptionsDrawerListener: OK applies the options like
+  // the Options dialog did, Cancel drops them.
+  virtual void onOptionsDrawerOk();
+  virtual void onOptionsDrawerCancel();
+  // Hides the drawer; the remote desktop gets the focus back if it had it.
+  void hideOptionsDrawer();
   // Shows the established session (window thread part of onConnected()).
   bool onSessionShown();
   // Offers to reconnect after an established session dropped
@@ -369,6 +381,11 @@ private:
   fsv::PasswordPromptBroker m_passwordPrompt;
   PasswordPanel m_passwordPanel;
   bool m_passwordPanelReady;
+
+  // Connection options of the session (the drawer; without it, the
+  // modal Options dialog).
+  OptionsDrawer m_optionsDrawer;
+  bool m_optionsDrawerReady;
 
   // Floating toolbar of the full screen mode; it exists only in full screen.
   FullScreenToolbar m_fsToolbar;

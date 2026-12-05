@@ -46,6 +46,7 @@
 // Modified for FarSightVNC on 2026-12-05: the VNC password is asked by a panel inside the session tab (window thread), the connection thread waits for it.
 // Modified for FarSightVNC on 2026-12-05: addresses are shown as "host:port" with one colon (title, tab, password panel, reconnect prompt, connection info).
 // Modified for FarSightVNC on 2026-12-05: the time of a successful outgoing connection is recorded for the Home page (HostMetadata).
+// Modified for FarSightVNC on 2026-12-05: the connection options of the session open in a drawer inside the tab (the dialog is the fallback).
 //
 
 #include "client-config-lib/HostMetadata.h"
@@ -98,7 +99,8 @@ ViewerWindow::ViewerWindow(WindowsApplication *application,
   m_spanMonitors(false),
   m_displayMenu(0),
   m_fixedDisplayMenuItems(0),
-  m_passwordPanelReady(false)
+  m_passwordPanelReady(false),
+  m_optionsDrawerReady(false)
 {
   StringStorage windowClass = WindowNames::TVN_WINDOW_CLASS_NAME;
   StringStorage viewClass = WindowNames::FSV_SESSION_VIEW_CLASS_NAME;
@@ -248,6 +250,9 @@ bool ViewerWindow::onCreate(LPCREATESTRUCT lps)
   // The password prompt of the session (hidden until the core asks). Without
   // it the classic dialog asks, as before.
   m_passwordPanelReady = m_passwordPanel.create(getHWnd(), this);
+  // The connection options of the session; without the drawer the modal
+  // dialog opens, as before.
+  m_optionsDrawerReady = m_optionsDrawer.create(getHWnd(), this);
   return true;
 }
 
@@ -468,6 +473,7 @@ void ViewerWindow::onFrameDpiChanged(UINT dpi, bool frameMoved)
 {
   m_toolbar.setDpi(dpi);
   m_passwordPanel.setDpi(dpi);
+  m_optionsDrawer.setDpi(dpi);
   if (frameMoved) {
     // The frame is being moved between monitors: keep the size suggested by
     // the system and don't let adjustWindowSize() move it back to the center.
@@ -487,6 +493,10 @@ HWND ViewerWindow::getFocusHwnd() const
   // The password field while the panel asks, never the hidden desktop.
   if (m_passwordPanel.isShown()) {
     return m_passwordPanel.focusHwnd();
+  }
+  // The options drawer while it is open.
+  if (m_optionsDrawer.isShown()) {
+    return m_optionsDrawer.focusHwnd();
   }
   return m_dsktWnd.getHWnd();
 }
@@ -522,6 +532,18 @@ bool ViewerWindow::onTimer(WPARAM idTimer)
 
 void ViewerWindow::dialogConnectionOptions()
 {
+  if (m_optionsDrawerReady && m_optionsDrawer.getHWnd() != 0) {
+    // The drawer at the right of the session, which stays visible.
+    if (!m_optionsDrawer.isShown()) {
+      StringStorage host = m_conData->getDisplayHost();
+      m_optionsDrawer.show(m_conConf, host.getString());
+      onSize(0, 0);
+    }
+    if (!m_covered) {
+      SetFocus(m_optionsDrawer.focusHwnd());
+    }
+    return;
+  }
   OptionsDialog dialog;
 
   dialog.setConnected();
@@ -533,6 +555,35 @@ void ViewerWindow::dialogConnectionOptions()
   if (dialog.showModal() == 1) {
     m_conConf->saveToStorage(&m_ccsm);
     applySettings();
+  }
+}
+
+void ViewerWindow::onOptionsDrawerOk()
+{
+  // What OK of the Options dialog did.
+  m_optionsDrawer.save(m_conConf);
+  hideOptionsDrawer();
+  m_conConf->saveToStorage(&m_ccsm);
+  applySettings();
+}
+
+void ViewerWindow::onOptionsDrawerCancel()
+{
+  hideOptionsDrawer();
+}
+
+void ViewerWindow::hideOptionsDrawer()
+{
+  HWND drawer = m_optionsDrawer.getHWnd();
+  bool hadFocus = m_optionsDrawer.hasFocus();
+  m_optionsDrawer.hide();
+  if (drawer == 0) {
+    return;
+  }
+  // The keyboard goes back to the remote desktop (or to the password panel
+  // if it asks meanwhile).
+  if (hadFocus && !m_covered) {
+    SetFocus(getFocusHwnd());
   }
 }
 
@@ -1134,6 +1185,15 @@ bool ViewerWindow::onSize(WPARAM wParam, LPARAM lParam)
     SetWindowPos(m_passwordPanel.getHWnd(), HWND_TOP, x, y, w > 0 ? w : 0, h > 0 ? h : 0,
                  SWP_NOACTIVATE);
   }
+  // The options drawer at the right of that area, the session at its left.
+  if (m_optionsDrawer.getHWnd() != 0 && m_optionsDrawer.isShown()) {
+    int h = rc.bottom - rc.top;
+    int w = m_optionsDrawer.preferredWidth(rc.right - rc.left);
+    // Under the password panel when both are up.
+    HWND after = m_passwordPanel.isShown() ? m_passwordPanel.getHWnd() : HWND_TOP;
+    SetWindowPos(m_optionsDrawer.getHWnd(), after, rc.right - w, y, w, h > 0 ? h : 0,
+                 SWP_NOACTIVATE);
+  }
   return true;
 }
 
@@ -1337,6 +1397,11 @@ void ViewerWindow::cancelPasswordPrompt()
 bool ViewerWindow::isPromptingPassword() const
 {
   return m_passwordPanel.isShown();
+}
+
+bool ViewerWindow::panelHasKeyboard() const
+{
+  return m_passwordPanel.isShown() || m_optionsDrawer.hasFocus();
 }
 
 bool ViewerWindow::onPasswordPrompt(WPARAM serial)
