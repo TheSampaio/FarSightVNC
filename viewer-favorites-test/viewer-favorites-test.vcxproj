@@ -303,6 +303,7 @@
     <ClCompile Include="TabStripLayoutTest.cpp" />
     <ClCompile Include="ShellShortcutsTest.cpp" />
     <ClCompile Include="HostAddressTest.cpp" />
+    <ClCompile Include="HostMetadataTest.cpp" />
     
   </ItemGroup>
   <ItemGroup>

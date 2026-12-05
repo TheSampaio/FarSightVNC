@@ -2,6 +2,7 @@
 add_library(client-config-lib STATIC
   ConnectionConfig.cpp
   ConnectionFavorites.cpp
+  HostMetadata.cpp
   ConnectionConfigSM.cpp
   ViewerConfig.cpp
   ViewerSettingsManager.cpp)

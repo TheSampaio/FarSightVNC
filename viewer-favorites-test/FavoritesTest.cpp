@@ -53,6 +53,8 @@ void testTabStripLayout(void (*check)(bool, const char *));
 void testShellShortcuts(void (*check)(bool, const char *));
 // HostAddressTest.cpp.
 void testHostAddress(void (*check)(bool, const char *));
+// HostMetadataTest.cpp.
+void testHostMetadata(void (*check)(bool, const char *));
 
 namespace {
 
@@ -308,6 +310,7 @@ int main()
   testTabStripLayout(check);
   testShellShortcuts(check);
   testHostAddress(check);
+  testHostMetadata(check);
   printf("viewer-favorites-test: %d passed, %d failed\n", g_passed, g_failed);
   return g_failed == 0 ? 0 : 1;
 }

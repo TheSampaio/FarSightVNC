@@ -45,13 +45,17 @@
 // Modified for FarSightVNC on 2026-11-23: the session menu is the session's own menu (the shell copies it into its system menu while the tab is active); a reconnection names the tab.
 // Modified for FarSightVNC on 2026-12-05: the VNC password is asked by a panel inside the session tab (window thread), the connection thread waits for it.
 // Modified for FarSightVNC on 2026-12-05: addresses are shown as "host:port" with one colon (title, tab, password panel, reconnect prompt, connection info).
+// Modified for FarSightVNC on 2026-12-05: the time of a successful outgoing connection is recorded for the Home page (HostMetadata).
 //
 
+#include "client-config-lib/HostMetadata.h"
 #include "config-lib/IniFileSettingsManager.h"
 #include "gui/DpiUtils.h"
 #include "util/Exception.h"
 #include "util/ResourceLoader.h"
 #include "rfb/StandardPixelFormatFactory.h"
+
+#include <time.h>
 
 #include "FsWarningDialog.h"
 #include "NamingDefs.h"
@@ -1415,6 +1419,18 @@ void ViewerWindow::onConnected(RfbOutputGate *output)
   m_conData->setReconnectAttempt(0);
   m_sizeIsChanged = false;
   m_dsktWnd.setConnected();
+
+  // The "last connected" time of the Home cards (FarSightVNC's own key; an
+  // incoming connection has no address of the user's).
+  if (!m_conData->isIncoming()) {
+    StringStorage host;
+    m_conData->getReducedHost(&host);
+    StringStorage address = HostMetadata::canonicalAddress(host.getString(), m_conData->getPort());
+    if (!address.isEmpty()) {
+      HostMetadata().setLastConnected(address.getString(),
+                                      static_cast<unsigned long long>(_time64(0)));
+    }
+  }
 
   // Set output for client-to-server messages in file transfer.
   m_fileTransfer->setOutput(output);
