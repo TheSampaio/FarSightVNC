@@ -5,7 +5,8 @@ add_executable(viewer-security-test
   FileTransferPathTest.cpp
   FileTransferWireTest.cpp
   RfbLimitsTest.cpp
-  FrameBufferRaiiTest.cpp)
+  FrameBufferRaiiTest.cpp
+  PasswordPromptTest.cpp)
 
 fsv_configure_executable(viewer-security-test)
 target_include_directories(viewer-security-test PRIVATE ${FSV_ROOT})

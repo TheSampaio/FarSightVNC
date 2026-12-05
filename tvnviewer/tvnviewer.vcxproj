@@ -373,6 +373,7 @@
     <ClInclude Include="FullScreenToolbarLogic.h" />
     <ClInclude Include="ReconnectDialog.h" />
     <ClInclude Include="ReconnectPolicy.h" />
+    <ClInclude Include="PasswordPromptBroker.h" />
     <ClInclude Include="HelpDialog.h" />
     <ClInclude Include="KeyMap.h" />
     <ClInclude Include="MarkdownRichEdit.h" />

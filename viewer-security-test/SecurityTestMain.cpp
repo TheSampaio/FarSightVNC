@@ -64,6 +64,10 @@ void runRfbLimitsTests(int *passed, int *failed);
 // store and the Tight inflaters, and the DIB section pixel format check.
 void runFrameBufferRaiiTests(int *passed, int *failed);
 
+// PasswordPromptTest.cpp: the password prompt hand-off between the connection
+// and window threads (tvnviewer/PasswordPromptBroker.h).
+void runPasswordPromptTests(int *passed, int *failed);
+
 int main()
 {
   setvbuf(stdout, NULL, _IONBF, 0);
@@ -75,6 +79,7 @@ int main()
   RUN_AREA(runFileTransferWireTests);
   RUN_AREA(runRfbLimitsTests);
   RUN_AREA(runFrameBufferRaiiTests);
+  RUN_AREA(runPasswordPromptTests);
 #undef RUN_AREA
   printf("viewer-security-test: %d passed, %d failed\n", g_passed, g_failed);
   return g_failed == 0 ? 0 : 1;

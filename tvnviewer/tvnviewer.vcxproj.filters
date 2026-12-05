@@ -186,6 +186,9 @@
     <ClInclude Include="UpdateDialog.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="PasswordPromptBroker.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="ReconnectPolicy.h">
       <Filter>Header Files</Filter>
     </ClInclude>
