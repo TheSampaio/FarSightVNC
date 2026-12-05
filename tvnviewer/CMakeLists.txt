@@ -35,6 +35,7 @@ add_executable(tvnviewer WIN32
   ViewerVncAuthHandler.cpp
   ViewerWindow.cpp
   shell/HomePage.cpp
+  shell/PasswordPanel.cpp
   shell/SessionActionStrip.cpp
   shell/SessionTab.cpp
   shell/SessionToolbar.cpp

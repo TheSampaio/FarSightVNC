@@ -38,6 +38,7 @@
 // Modified for FarSightVNC on 2026-11-16: keyboard release toggle (the keys go to the local machine while it is on).
 // Modified for FarSightVNC on 2026-11-17: file transfer policy (ask once per session, allow, never).
 // Modified for FarSightVNC on 2026-11-23: getSessionMenu().
+// Modified for FarSightVNC on 2026-12-05: password panel inside the session tab (PasswordPrompter, WM_USER_PASSWORD_PROMPT).
 //
 
 #ifndef _VIEWER_WINDOW_H_
@@ -50,8 +51,11 @@
 #include "FullScreenToolbar.h"
 #include "NamingDefs.h"
 #include "OptionsDialog.h"
+#include "PasswordPromptBroker.h"
+#include "PasswordPrompter.h"
 #include "ScaleManager.h"
 #include "ViewerMenu.h"
+#include "shell/PasswordPanel.h"
 #include "shell/SessionHost.h"
 #include "shell/SessionToolbar.h"
 #include "log-writer/LogWriter.h"
@@ -65,6 +69,8 @@
 
 class ViewerWindow : public BaseWindow,
                      public CoreEventsAdapter,
+                     public PasswordPrompter,
+                     private PasswordPanelListener,
                      private HookEventListener,
                      private DesktopPointerListener,
                      private DesktopFilePasteListener,
@@ -124,12 +130,27 @@ public:
   // True when the frame is visible (a reconnection reuses a shown frame).
   bool isFrameShown() const;
 
+  //
+  // Password panel of the session tab.
+  //
+  // PasswordPrompter, on the connection thread: posts
+  // WM_USER_PASSWORD_PROMPT and waits for Connect or Cancel on the panel.
+  virtual Answer promptPassword(StringStorage *password);
+  // Any thread: the prompt can no longer be answered (the session stops):
+  // a waiting request and every later one get Cancel.
+  void cancelPasswordPrompt();
+  // Window thread: the panel is shown (its keys are the tab shortcuts of
+  // the shell, not the remote keyboard).
+  bool isPromptingPassword() const;
+
   static const int WM_USER_ERROR = WM_USER + 1;
   static const int WM_USER_STOP = WM_USER + 2;
   static const int WM_USER_DISCONNECT = WM_USER + 3;
   static const int WM_USER_AUTH_ERROR = WM_USER + 4;
   static const int WM_USER_FS_WARNING = WM_USER + 5;
   static const int WM_USER_CONNECTED = WM_USER + 6;
+  // wParam: serial of the password request (PasswordPromptBroker).
+  static const int WM_USER_PASSWORD_PROMPT = WM_USER + 7;
 
 protected:
   static const int TIMER_DESKTOP_STATE = 1;
@@ -143,6 +164,13 @@ protected:
   bool onError();
 
   bool onFsWarning();
+  // Shows the password panel for request serial (window thread).
+  bool onPasswordPrompt(WPARAM serial);
+  // Hides the panel and gives the session area back to the remote desktop.
+  void hidePasswordPanel();
+  // Implementation of PasswordPanelListener.
+  virtual void onPasswordPanelSubmit();
+  virtual void onPasswordPanelCancel();
   // Shows the established session (window thread part of onConnected()).
   bool onSessionShown();
   // Offers to reconnect after an established session dropped
@@ -335,6 +363,12 @@ private:
   virtual LRESULT onHookProc(int code, WPARAM wParam, LPARAM lParam);
   WinHooks m_winHooks;
   bool m_hooksEnabledFirstTime;
+
+  // Password request of the connection thread and the panel that answers
+  // it. m_passwordPanelReady is set once, before the core starts.
+  fsv::PasswordPromptBroker m_passwordPrompt;
+  PasswordPanel m_passwordPanel;
+  bool m_passwordPanelReady;
 
   // Floating toolbar of the full screen mode; it exists only in full screen.
   FullScreenToolbar m_fsToolbar;

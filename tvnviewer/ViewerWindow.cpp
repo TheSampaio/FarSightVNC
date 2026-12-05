@@ -43,6 +43,7 @@
 // Modified for FarSightVNC on 2026-11-16: keyboard release toggle (toolbar, full screen pill and session menu) that hands every key back to the local machine.
 // Modified for FarSightVNC on 2026-11-17: file transfer policy (ask once per session, allow, never).
 // Modified for FarSightVNC on 2026-11-23: the session menu is the session's own menu (the shell copies it into its system menu while the tab is active); a reconnection names the tab.
+// Modified for FarSightVNC on 2026-12-05: the VNC password is asked by a panel inside the session tab (window thread), the connection thread waits for it.
 //
 
 #include "config-lib/IniFileSettingsManager.h"
@@ -91,7 +92,8 @@ ViewerWindow::ViewerWindow(WindowsApplication *application,
   m_fullscreenMonitor(0),
   m_spanMonitors(false),
   m_displayMenu(0),
-  m_fixedDisplayMenuItems(0)
+  m_fixedDisplayMenuItems(0),
+  m_passwordPanelReady(false)
 {
   StringStorage windowClass = WindowNames::TVN_WINDOW_CLASS_NAME;
   StringStorage viewClass = WindowNames::FSV_SESSION_VIEW_CLASS_NAME;
@@ -238,6 +240,9 @@ bool ViewerWindow::onCreate(LPCREATESTRUCT lps)
     m_toolbar.show();
   }
   m_menu.checkedMenuItem(IDS_TB_TOOLBAR, m_bToolBar);
+  // The password prompt of the session (hidden until the core asks). Without
+  // it the classic dialog asks, as before.
+  m_passwordPanelReady = m_passwordPanel.create(getHWnd(), this);
   return true;
 }
 
@@ -364,6 +369,8 @@ bool ViewerWindow::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
     return onFsWarning();
   case WM_USER_CONNECTED:
     return onSessionShown();
+  case WM_USER_PASSWORD_PROMPT:
+    return onPasswordPrompt(wParam);
   case WM_CLOSE:
     return onClose();
   case WM_DESTROY:
@@ -455,6 +462,7 @@ void ViewerWindow::onFrameDisplayChange()
 void ViewerWindow::onFrameDpiChanged(UINT dpi, bool frameMoved)
 {
   m_toolbar.setDpi(dpi);
+  m_passwordPanel.setDpi(dpi);
   if (frameMoved) {
     // The frame is being moved between monitors: keep the size suggested by
     // the system and don't let adjustWindowSize() move it back to the center.
@@ -471,6 +479,10 @@ bool ViewerWindow::isFrameShown() const
 
 HWND ViewerWindow::getFocusHwnd() const
 {
+  // The password field while the panel asks, never the hidden desktop.
+  if (m_passwordPanel.isShown()) {
+    return m_passwordPanel.focusHwnd();
+  }
   return m_dsktWnd.getHWnd();
 }
 
@@ -1045,6 +1057,9 @@ bool ViewerWindow::onClose()
 
 bool ViewerWindow::onDestroy()
 {
+  // The tab or the window goes away while the panel may be up: the core
+  // gets Cancel, exactly like the Cancel button.
+  cancelPasswordPrompt();
   KillTimer(m_hWnd, TIMER_DESKTOP_STATE);
   // Stops the staging thread of a clipboard file paste while the file
   // transfer and the viewer core are still alive.
@@ -1057,6 +1072,8 @@ bool ViewerWindow::onDestroy()
 
 void ViewerWindow::endSession()
 {
+  cancelPasswordPrompt();
+  m_passwordPanel.hide();
   m_dsktWnd.destroyWindow();
   m_host->onSessionEnded(m_requiresReconnect);
 }
@@ -1104,6 +1121,13 @@ bool ViewerWindow::onSize(WPARAM wParam, LPARAM lParam)
       m_dsktWnd.setPosition(x, y);
       m_dsktWnd.setSize(w, h);
     }
+  }
+  // The password panel covers the area of the remote desktop.
+  if (m_passwordPanel.getHWnd() != 0) {
+    int h = rc.bottom - rc.top;
+    int w = rc.right - rc.left;
+    SetWindowPos(m_passwordPanel.getHWnd(), HWND_TOP, x, y, w > 0 ? w : 0, h > 0 ? h : 0,
+                 SWP_NOACTIVATE);
   }
   return true;
 }
@@ -1274,9 +1298,103 @@ bool ViewerWindow::onFsWarning()
 bool ViewerWindow::onFocus(WPARAM wParam)
 {
   if (!m_covered) {
-    SetFocus(m_dsktWnd.getHWnd());
+    SetFocus(getFocusHwnd());
   }
   return true;
+}
+
+PasswordPrompter::Answer ViewerWindow::promptPassword(StringStorage *password)
+{
+  // Connection thread. m_passwordPanelReady and m_hWnd were set by the
+  // window thread before the core started.
+  if (!m_passwordPanelReady) {
+    return PROMPT_UNAVAILABLE;
+  }
+  HWND window = m_hWnd;
+  std::wstring text;
+  fsv::PasswordPromptBroker::Result result = m_passwordPrompt.request(
+    [window](unsigned serial) {
+      return PostMessage(window, WM_USER_PASSWORD_PROMPT, serial, 0) != FALSE;
+    }, &text);
+  if (result != fsv::PasswordPromptBroker::ACCEPTED) {
+    return PROMPT_CANCELED;
+  }
+  password->setString(text.c_str());
+  fsv::wipeText(&text);
+  return PROMPT_ACCEPTED;
+}
+
+void ViewerWindow::cancelPasswordPrompt()
+{
+  m_passwordPrompt.close();
+}
+
+bool ViewerWindow::isPromptingPassword() const
+{
+  return m_passwordPanel.isShown();
+}
+
+bool ViewerWindow::onPasswordPrompt(WPARAM serial)
+{
+  // A request canceled meanwhile (the session stopped) is not shown.
+  if (m_stopped || !m_passwordPrompt.isPending(static_cast<unsigned>(serial)) ||
+      m_dsktWnd.getHWnd() == 0) {
+    return true;
+  }
+  // The first connection of a new window keeps its frame hidden until the
+  // session is established: the panel needs it now.
+  bool frameWasHidden = !isFrameShown();
+  if (frameWasHidden) {
+    showConnecting();
+  }
+  StringStorage host = m_conData->getHost();
+  m_passwordPanel.show(host.getString());
+  onSize(0, 0);
+  // The remote desktop has nothing to show yet; hidden, it can't take the
+  // keyboard either.
+  ShowWindow(m_dsktWnd.getHWnd(), SW_HIDE);
+  // Only the tab shown (not an inactive tab, not under the Settings page)
+  // comes forward and takes the focus, like the classic dialog did.
+  if (IsWindowVisible(m_hWnd) && !m_covered) {
+    HWND root = m_host->rootHwnd();
+    if (GetForegroundWindow() != root) {
+      SetForegroundWindow(root);
+    }
+    if (GetActiveWindow() == root) {
+      SetFocus(m_passwordPanel.focusHwnd());
+    }
+  }
+  return true;
+}
+
+void ViewerWindow::hidePasswordPanel()
+{
+  HWND panel = m_passwordPanel.getHWnd();
+  HWND focus = GetFocus();
+  bool hadFocus = panel != 0 && focus != 0 && (focus == panel || IsChild(panel, focus));
+  m_passwordPanel.hide();
+  HWND desktop = m_dsktWnd.getHWnd();
+  if (desktop != 0 && IsWindow(desktop)) {
+    ShowWindow(desktop, SW_SHOW);
+    if (hadFocus) {
+      SetFocus(desktop);
+    }
+  }
+}
+
+void ViewerWindow::onPasswordPanelSubmit()
+{
+  std::wstring password;
+  m_passwordPanel.takePassword(&password);
+  m_passwordPrompt.answer(password);
+  fsv::wipeText(&password);
+  hidePasswordPanel();
+}
+
+void ViewerWindow::onPasswordPanelCancel()
+{
+  m_passwordPrompt.cancel();
+  hidePasswordPanel();
 }
 
 void ViewerWindow::onBell()

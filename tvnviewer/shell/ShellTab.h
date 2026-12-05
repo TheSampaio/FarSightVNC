@@ -17,6 +17,7 @@
 // 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 //
 // Modified for FarSightVNC on 2026-11-23: a tab keeps its titles and knows whether the user is closing it; isHome(), sessionMenu().
+// Modified for FarSightVNC on 2026-12-05: takesTabShortcuts().
 //
 
 #ifndef _SHELL_TAB_H_
@@ -65,6 +66,10 @@ public:
   // Menu with the commands of the session of the tab (the shell copies it
   // into its system menu while the tab is the active one), or 0.
   virtual HMENU sessionMenu() const { return 0; }
+
+  // Ctrl+T, Ctrl+W and Ctrl+Tab reach the shell (pages); a session sends
+  // every key to the remote computer instead.
+  virtual bool takesTabShortcuts() const { return true; }
 
   // Child window of the shell that shows the tab.
   virtual HWND viewHwnd() const = 0;

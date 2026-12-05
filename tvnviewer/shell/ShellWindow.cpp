@@ -20,6 +20,7 @@
 // Modified for FarSightVNC on 2026-11-22: the tabs are an fsv::shell::TabModel (any number of tabs, active index).
 // Modified for FarSightVNC on 2026-11-23: browser-style tabs (title bar tab strip, per-tab activation, closing and reconnection).
 // Modified for FarSightVNC on 2026-11-23: tab keyboard shortcuts (onShortcutKey()).
+// Modified for FarSightVNC on 2026-12-05: the tab shortcuts also work on a session tab whose password panel is up.
 //
 
 #include "ShellWindow.h"
@@ -1062,7 +1063,7 @@ void ShellWindow::closeActiveTab()
 bool ShellWindow::onShortcutKey(WPARAM key)
 {
   ShellTab *tab = visibleTab();
-  if (tab == 0 || tab->asSession() != 0) {
+  if (tab == 0 || !tab->takesTabShortcuts()) {
     return false;
   }
   fsv::shell::TabShortcut shortcut = fsv::shell::tabShortcutFromKey(

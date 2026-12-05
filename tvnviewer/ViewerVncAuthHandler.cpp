@@ -21,12 +21,16 @@
 // 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 //-------------------------------------------------------------------------
 //
+// Modified for FarSightVNC on 2026-12-05: the password panel of the session tab (PasswordPrompter) replaces the modal dialog when it can be shown; same results.
+//
 
 #include "ViewerVncAuthHandler.h"
 #include "AuthenticationDialog.h"
 
-ViewerVncAuthHandler::ViewerVncAuthHandler(ConnectionData *connectionData)
-: m_connectionData(connectionData)
+ViewerVncAuthHandler::ViewerVncAuthHandler(ConnectionData *connectionData,
+                                           PasswordPrompter *prompter)
+: m_connectionData(connectionData),
+  m_prompter(prompter)
 {
 }
 
@@ -38,13 +42,29 @@ void ViewerVncAuthHandler::getPassword(StringStorage *passString)
 {
   // get password from ConnectionData or User Interface
   if (!m_connectionData->isSetPassword()) {
-    AuthenticationDialog authDialog;
-    StringStorage hostname = m_connectionData->getHost();
-    authDialog.setHostName(&hostname);
-    if (authDialog.showModal()) {
-      m_connectionData->setPlainPassword(authDialog.getPassword());
-    } else {
+    // The panel of the session tab when it can be shown (this thread waits
+    // for the answer of the window thread), else the classic modal dialog.
+    // Connect and Cancel mean the same either way.
+    PasswordPrompter::Answer answer = PasswordPrompter::PROMPT_UNAVAILABLE;
+    if (m_prompter != 0) {
+      StringStorage password;
+      answer = m_prompter->promptPassword(&password);
+      if (answer == PasswordPrompter::PROMPT_ACCEPTED) {
+        m_connectionData->setPlainPassword(&password);
+      }
+    }
+    if (answer == PasswordPrompter::PROMPT_CANCELED) {
       throw AuthCanceledException();
+    }
+    if (answer == PasswordPrompter::PROMPT_UNAVAILABLE) {
+      AuthenticationDialog authDialog;
+      StringStorage hostname = m_connectionData->getHost();
+      authDialog.setHostName(&hostname);
+      if (authDialog.showModal()) {
+        m_connectionData->setPlainPassword(authDialog.getPassword());
+      } else {
+        throw AuthCanceledException();
+      }
     }
   }
   *passString = m_connectionData->getPlainPassword();

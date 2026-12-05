@@ -341,6 +341,7 @@
     <ClCompile Include="UpdateDialog.cpp" />
     <ClCompile Include="ViewerWindow.cpp" />
     <ClCompile Include="shell\HomePage.cpp" />
+    <ClCompile Include="shell\PasswordPanel.cpp" />
     <ClCompile Include="shell\SessionActionStrip.cpp" />
     <ClCompile Include="shell\SessionTab.cpp" />
     <ClCompile Include="shell\SessionToolbar.cpp" />
@@ -373,6 +374,8 @@
     <ClInclude Include="FullScreenToolbarLogic.h" />
     <ClInclude Include="ReconnectDialog.h" />
     <ClInclude Include="ReconnectPolicy.h" />
+    <ClInclude Include="shell\PasswordPanel.h" />
+    <ClInclude Include="PasswordPrompter.h" />
     <ClInclude Include="PasswordPromptBroker.h" />
     <ClInclude Include="HelpDialog.h" />
     <ClInclude Include="KeyMap.h" />
