@@ -22,12 +22,14 @@
 // Modified for FarSightVNC on 2026-11-14: the Local shortcuts note says that only the bare key is local and that Numpad keys depend on Num Lock.
 // Modified for FarSightVNC on 2026-11-16: Add key... takes the key-down through a swallowing keyboard hook (a screenshot tool no longer fires during the capture).
 // Modified for FarSightVNC on 2026-11-17: File transfer policy (ask, allow, never) in Input.
+// Modified for FarSightVNC on 2026-12-05: "Show online status of saved computers" (Home page) in General.
 //
 
 #include "SettingsSections.h"
 
 #include "SettingsForm.h"
 #include "gui/d2d/Theme.h"
+#include "client-config-lib/HostMetadata.h"
 #include "client-config-lib/ViewerConfig.h"
 #include "client-config-lib/ViewerSettingsManager.h"
 #include "file-lib/File.h"
@@ -63,7 +65,10 @@ const wchar_t kFileTransferNote[] =
   L"whenever the remote computer supports them. Never: file transfer is not announced to the "
   L"remote computer, so it is unavailable and the paste of files is off.";
 const wchar_t kDisplaySubtitle[] = L"How the remote screen is drawn.";
-const wchar_t kGeneralSubtitle[] = L"Toolbar, history, listening mode and logging.";
+const wchar_t kGeneralSubtitle[] = L"Toolbar, Home page, history, listening mode and logging.";
+const wchar_t kOnlineStatusNote[] =
+  L"Every minute while the Home page is shown, FarSightVNC checks whether each favorite on the "
+  L"screen accepts connections on its VNC port. The connection is closed at once; nothing is sent.";
 const wchar_t kUpdatesSubtitle[] = L"FarSightVNC can check GitHub for new versions.";
 const wchar_t kAboutSubtitle[] = L"FarSightVNC for Windows, a remote desktop viewer.";
 const wchar_t kLicense[] =
@@ -136,7 +141,8 @@ enum ControlId
   CTL_LOCAL_CLEAR,
   CTL_FT_ASK,
   CTL_FT_ALLOW,
-  CTL_FT_NEVER
+  CTL_FT_NEVER,
+  CTL_ONLINE_STATUS
 };
 
 std::wstring toWide(const TCHAR *text)
@@ -632,6 +638,10 @@ public:
           config->isToolbarShown());
     check(form->checkBox(CTL_WARN_FULLSCREEN, L"Explain how to leave full screen when entering it"),
           config->isPromptOnFullscreenEnabled());
+    form->header(L"Home page");
+    check(form->checkBox(CTL_ONLINE_STATUS, L"Show online status of saved computers"),
+          HostMetadata().isOnlineStatusShown());
+    form->note(kOnlineStatusNote);
     form->header(L"History");
     setNumber(form->numberField(CTL_HISTORY_LIMIT, L"Computers to remember", 0, 1024),
               config->getHistoryLimit());
@@ -658,6 +668,12 @@ public:
         config->showToolbar(isChecked(m_form->control(CTL_SHOW_TOOLBAR)));
         config->promptOnFullscreen(isChecked(m_form->control(CTL_WARN_FULLSCREEN)));
         changed();
+      }
+      break;
+    case CTL_ONLINE_STATUS:
+      // FarSightVNC's own key; the Home page reads it when it is shown again.
+      if (notification == BN_CLICKED) {
+        HostMetadata().setOnlineStatusShown(isChecked(m_form->control(CTL_ONLINE_STATUS)));
       }
       break;
     case CTL_HISTORY_LIMIT:
