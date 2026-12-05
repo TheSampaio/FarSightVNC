@@ -22,6 +22,7 @@
 //-------------------------------------------------------------------------
 //
 // Modified for FarSightVNC on 2026-12-05: the password panel of the session tab (PasswordPrompter) replaces the modal dialog when it can be shown; same results.
+// Modified for FarSightVNC on 2026-12-05: the password dialog shows the address as "host:port".
 //
 
 #include "ViewerVncAuthHandler.h"
@@ -58,7 +59,7 @@ void ViewerVncAuthHandler::getPassword(StringStorage *passString)
     }
     if (answer == PasswordPrompter::PROMPT_UNAVAILABLE) {
       AuthenticationDialog authDialog;
-      StringStorage hostname = m_connectionData->getHost();
+      StringStorage hostname = m_connectionData->getDisplayHost();
       authDialog.setHostName(&hostname);
       if (authDialog.showModal()) {
         m_connectionData->setPlainPassword(authDialog.getPassword());

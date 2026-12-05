@@ -44,6 +44,7 @@
 // Modified for FarSightVNC on 2026-11-17: file transfer policy (ask once per session, allow, never).
 // Modified for FarSightVNC on 2026-11-23: the session menu is the session's own menu (the shell copies it into its system menu while the tab is active); a reconnection names the tab.
 // Modified for FarSightVNC on 2026-12-05: the VNC password is asked by a panel inside the session tab (window thread), the connection thread waits for it.
+// Modified for FarSightVNC on 2026-12-05: addresses are shown as "host:port" with one colon (title, tab, password panel, reconnect prompt, connection info).
 //
 
 #include "config-lib/IniFileSettingsManager.h"
@@ -533,7 +534,7 @@ void ViewerWindow::dialogConnectionOptions()
 
 void ViewerWindow::dialogConnectionInfo()
 {
-  StringStorage host = m_conData->getHost();
+  StringStorage host = m_conData->getDisplayHost();
   std::vector<TCHAR> kbdName;
   kbdName.resize(KL_NAMELENGTH);
   memset(&kbdName[0], 0, sizeof(TCHAR) * KL_NAMELENGTH);
@@ -1347,7 +1348,7 @@ bool ViewerWindow::onPasswordPrompt(WPARAM serial)
   if (frameWasHidden) {
     showConnecting();
   }
-  StringStorage host = m_conData->getHost();
+  StringStorage host = m_conData->getDisplayHost();
   m_passwordPanel.show(host.getString());
   onSize(0, 0);
   // The remote desktop has nothing to show yet; hidden, it can't take the
@@ -1715,7 +1716,7 @@ StringStorage ViewerWindow::formatSessionName() const
 {
   StringStorage desktopName = m_viewerCore->getRemoteDesktopName();
   if (desktopName.isEmpty() && !m_conData->getHost().isEmpty()) {
-    desktopName = m_conData->getHost();
+    desktopName = m_conData->getDisplayHost();
   }
   return desktopName;
 }
