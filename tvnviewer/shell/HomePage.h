@@ -32,10 +32,12 @@
 // Start screen of a shell window, in the style of AnyDesk and RustDesk: a
 // brand panel on the left (the FarSight gradient with a decorative curve, the
 // logo, the Home entry, listening mode, Settings and the version; hidden in a
-// very narrow window) and a
-// content column with the address field (a native borderless EDIT inside a
-// drawn rounded box, for IME and accessibility), the Connect button, the
-// connection options action, a Favorites | Recent segmented control and the
+// very narrow window) and a content column under a header band (a light
+// brand wash with the heading and, when there is room, a vector illustration
+// of a laptop and a monitor joined by a dotted arc) with the address field (a
+// native borderless EDIT inside a drawn rounded box with a monitor icon, for
+// IME and accessibility), the Connect button, the connection options row, a
+// Favorites | Recent tab pair with counts and the
 // hosts of the chosen segment (ConnectionFavorites, ConnectionHistory) as a
 // responsive grid of cards (HomeLayout.h), drawn with ChromeRenderer.
 //
@@ -117,8 +119,14 @@ private:
   void placeEdit();
   void paint();
   void paintSidebar();
+  void paintHeader();
+  // Laptop and monitor with the logo on their screens, joined by a dotted
+  // arc, drawn in m_hero (vector shapes and the application icon).
+  void paintHero();
+  void paintField();
+  void paintConnect();
+  void paintOptionsRow();
   void paintSegments();
-  void paintButton(int item, const wchar_t *label, int iconId, wchar_t glyph);
   // Lucide icon resourceId, or glyph of the system icon font without SVG.
   void paintIcon(int resourceId, wchar_t glyph, const D2D1_RECT_F &box, ThemeColor color,
                  float glyphSize, bool filled = false);
@@ -183,6 +191,10 @@ private:
   bool m_optionsEdited;
 
   // Layout in DIPs, page coordinates.
+  // Header band right of the brand panel, and the illustration in it (empty
+  // when the column is too narrow for it).
+  D2D1_RECT_F m_header;
+  D2D1_RECT_F m_hero;
   D2D1_RECT_F m_heading;
   D2D1_RECT_F m_subtitle;
   D2D1_RECT_F m_field;

@@ -115,27 +115,45 @@ const float kSidebarGlyph = 18.0f;
 // Decorative curve: translucent white shapes in the top right corner.
 const float kSwooshOpacity = 0.07f;
 const float kSwooshLineOpacity = 0.22f;
-// Content column right of the panel.
-const float kContentMaxWidth = 880.0f;
-const float kSideMargin = 40.0f;
-const float kTopMargin = 40.0f;
-const float kHeadingSize = 24.0f;
-const float kHeadingHeight = 32.0f;
-const float kSubtitleHeight = 20.0f;
-const float kFieldHeight = 44.0f;
-const float kFieldRadius = 8.0f;
-const float kFieldPadding = 14.0f;
+/// Content column right of the panel.
+const float kContentMaxWidth = 1000.0f;
+const float kSideMargin = 48.0f;
+// Header band: a light brand wash with the heading and the subtitle
+// vertically centered, and the illustration at the right when it fits.
+const float kHeaderHeight = 188.0f;
+const float kHeaderHeightCompact = 148.0f;
+const float kHeadingSize = 28.0f;
+const float kHeadingHeight = 38.0f;
+const float kSubtitleSize = 15.0f;
+const float kSubtitleHeight = 22.0f;
+const float kHeroWidth = 300.0f;
+const float kHeroHeight = 148.0f;
+const float kHeroGap = 32.0f;
+// Address field (with a monitor icon inside) and the Connect button.
+const float kFieldTopGap = 8.0f;
+const float kFieldHeight = 48.0f;
+const float kFieldRadius = 10.0f;
+const float kFieldPadding = 16.0f;
+const float kFieldIcon = 20.0f;
 const float kFieldFontSize = 15.0f;
-const float kConnectWidth = 120.0f;
-const float kLinkHeight = 32.0f;
-const float kLinkPadding = 8.0f;
-const float kLinkGlyph = 16.0f;
-const float kSectionGap = 24.0f;
-// Segmented control Favorites | Recent.
-const float kSegmentsHeight = 36.0f;
-const float kSegmentsPadding = 4.0f;
-const float kSegmentPadding = 16.0f;
-const float kSegmentCountGap = 6.0f;
+const float kConnectWidth = 140.0f;
+const float kConnectIcon = 18.0f;
+const float kRowGap = 16.0f;
+// Connection options row.
+const float kOptionsHeight = 48.0f;
+const float kOptionsIcon = 18.0f;
+const float kSectionGap = 28.0f;
+// Favorites | Recent tabs: icon, label and a count badge each.
+const float kTabsHeight = 40.0f;
+const float kTabPadding = 14.0f;
+const float kTabIcon = 16.0f;
+const float kTabIconGap = 8.0f;
+const float kTabGap = 6.0f;
+const float kTabRadius = 10.0f;
+const float kBadgeHeight = 20.0f;
+const float kBadgePadding = 7.0f;
+const float kBadgeGap = 8.0f;
+const float kDividerInset = 16.0f;
 // Card grid.
 const float kCardMinWidth = 180.0f;
 const float kCardHeight = 128.0f;
@@ -148,7 +166,7 @@ const float kCardHoverOpacity = 0.5f;
 const float kStarBox = 28.0f;
 const float kStarInset = 10.0f;
 const float kStarGlyph = 16.0f;
-const float kGridTopGap = 16.0f;
+const float kGridTopGap = 20.0f;
 const float kBottomMargin = 24.0f;
 const float kWheelStep = 48.0f;
 // The grid keeps at least one card row; a shorter window clips it instead of
@@ -269,7 +287,7 @@ HomePage::HomePage(HWND shell, HomeActions *actions)
   m_alive(new bool(true))
 {
   D2D1_RECT_F empty = D2D1::RectF();
-  m_heading = m_subtitle = m_field = m_connect = m_options = m_listen = empty;
+  m_header = m_hero = m_heading = m_subtitle = m_field = m_connect = m_options = m_listen = empty;
   m_segments = m_segmentFavorites = m_segmentRecent = m_list = empty;
   m_sidebar = m_logo = m_appName = m_appSubtitle = m_navHome = m_version = m_settings = empty;
   wchar_t version[64];
@@ -783,42 +801,52 @@ void HomePage::layout()
   column = (std::max)(column, 120.0f);
   float left = contentLeft + std::floor((contentWidth - column) / 2.0f);
   float right = left + column;
-  float y = kTopMargin;
 
-  m_heading = D2D1::RectF(left, y, right, y + kHeadingHeight);
-  y += kHeadingHeight + theme.spacingSmall;
-  m_subtitle = D2D1::RectF(left, y, right, y + kSubtitleHeight);
-  y += kSubtitleHeight + kSectionGap;
+  // Header band: the illustration only when it fits beside the heading.
+  float headingWidth = m_chrome.measureText(kHeading, kHeadingSize, DWRITE_FONT_WEIGHT_BOLD);
+  bool hero = column >= headingWidth + kHeroGap + kHeroWidth;
+  float headerHeight = hero ? kHeaderHeight : kHeaderHeightCompact;
+  m_header = D2D1::RectF(contentLeft, 0.0f, width, headerHeight);
+  m_hero = hero ? D2D1::RectF(right - kHeroWidth, (headerHeight - kHeroHeight) / 2.0f + 6.0f,
+                              right, (headerHeight + kHeroHeight) / 2.0f + 6.0f)
+                : D2D1::RectF();
+  float textTop = std::floor((headerHeight - kHeadingHeight - theme.spacingSmall -
+                              kSubtitleHeight) / 2.0f);
+  float textRight = hero ? m_hero.left - kHeroGap : right;
+  m_heading = D2D1::RectF(left, textTop, textRight, textTop + kHeadingHeight);
+  m_subtitle = D2D1::RectF(left, m_heading.bottom + theme.spacingSmall, textRight,
+                           m_heading.bottom + theme.spacingSmall + kSubtitleHeight);
+  float y = headerHeight + kFieldTopGap;
 
   m_connect = D2D1::RectF(right - kConnectWidth, y, right, y + kFieldHeight);
-  m_field = D2D1::RectF(left, y, m_connect.left - theme.spacing, y + kFieldHeight);
-  y += kFieldHeight + theme.spacing;
+  m_field = D2D1::RectF(left, y, m_connect.left - theme.spacing - theme.spacingSmall,
+                        y + kFieldHeight);
+  y += kFieldHeight + kRowGap;
 
-  float optionsWidth = m_chrome.measureText(kOptions, theme.fontSizeBody) +
-                       kLinkGlyph + theme.spacing + 2.0f * kLinkPadding;
-  m_options = D2D1::RectF(left, y, left + optionsWidth, y + kLinkHeight);
-  y += kLinkHeight + kSectionGap;
+  // Connection options: a full-width row (the inline options come later in
+  // this row; today it opens the options dialog).
+  m_options = D2D1::RectF(left, y, right, y + kOptionsHeight);
+  y += kOptionsHeight + kSectionGap;
 
-  // Favorites | Recent: each segment as wide as its label and count.
-  float segmentTop = y + kSegmentsPadding;
-  float segmentBottom = y + kSegmentsHeight - kSegmentsPadding;
-  float x = left + kSegmentsPadding;
+  // Favorites | Recent: each tab as wide as its icon, label and count badge.
+  float x = left;
   const wchar_t *labels[2] = { kFavorites, kRecents };
   size_t counts[2] = { m_favoriteCount, m_recentCount };
   D2D1_RECT_F *segments[2] = { &m_segmentFavorites, &m_segmentRecent };
   for (int i = 0; i < 2; i++) {
     std::wstring count = std::to_wstring(counts[i]);
-    float segmentWidth = m_chrome.measureText(labels[i], theme.fontSizeBody,
-                                              DWRITE_FONT_WEIGHT_SEMI_BOLD) +
-                         kSegmentCountGap +
-                         m_chrome.measureText(count.c_str(), theme.fontSizeSmall) +
-                         2.0f * kSegmentPadding;
-    *segments[i] = D2D1::RectF(x, segmentTop, std::ceil(x + segmentWidth), segmentBottom);
-    x = segments[i]->right;
+    float badge = (std::max)(kBadgeHeight, m_chrome.measureText(count.c_str(), theme.fontSizeSmall,
+                                                                DWRITE_FONT_WEIGHT_SEMI_BOLD) +
+                                             2.0f * kBadgePadding);
+    float tabWidth = kTabPadding + kTabIcon + kTabIconGap +
+                     m_chrome.measureText(labels[i], theme.fontSizeBody,
+                                          DWRITE_FONT_WEIGHT_SEMI_BOLD) +
+                     kBadgeGap + badge + kTabPadding;
+    *segments[i] = D2D1::RectF(x, y, std::ceil(x + tabWidth), y + kTabsHeight);
+    x = segments[i]->right + kTabGap;
   }
-  m_segments = D2D1::RectF(left, y, x + kSegmentsPadding, y + kSegmentsHeight);
-  y += kSegmentsHeight + kGridTopGap;
-
+  m_segments = D2D1::RectF(left, y, right, y + kTabsHeight);
+  y += kTabsHeight + kGridTopGap;
   // The cards scroll inside the grid viewport below the fixed part; their
   // layout is in grid coordinates. The viewport ends at the bottom of the
   // client area at the latest: a short window clips the minimum height, and
@@ -887,7 +915,8 @@ void HomePage::placeEdit()
     SelectObject(dc, old);
     ReleaseDC(m_edit, dc);
   }
-  int left = m_chrome.dipsToPixels(m_field.left + kFieldPadding);
+  // Right of the monitor icon drawn inside the box.
+  int left = m_chrome.dipsToPixels(m_field.left + kFieldPadding + kFieldIcon + 12.0f);
   int right = m_chrome.dipsToPixels(m_field.right - kFieldPadding);
   int top = m_chrome.dipsToPixels(m_field.top);
   int bottom = m_chrome.dipsToPixels(m_field.bottom);
@@ -1325,42 +1354,10 @@ void HomePage::paint()
     return;
   }
   m_chrome.clear(theme.background);
-
-  m_chrome.drawText(kHeading, m_heading, theme.text, kHeadingSize,
-                    DWRITE_FONT_WEIGHT_SEMI_BOLD);
-  m_chrome.drawText(kSubtitle, m_subtitle, theme.mutedText, theme.fontSizeBody);
-
-  // Address field: a rounded box around the borderless EDIT.
-  bool fieldFocused = m_edit != 0 && GetFocus() == m_edit;
-  D2D1_RECT_F field = m_field;
-  m_chrome.fillRoundRect(field, kFieldRadius, theme.field);
-  if (fieldFocused) {
-    m_chrome.drawRoundRect(inflate(field, -1.0f), kFieldRadius - 1.0f, theme.accent, 2.0f);
-  } else {
-    ThemeColor border = m_hover == ITEM_ADDRESS ? theme.disabledText : theme.border;
-    m_chrome.drawRoundRect(inflate(field, -0.5f), kFieldRadius, border, 1.0f);
-  }
-
-  // Connect: the primary button, disabled while the field is empty.
-  bool canConnect = !fieldText().empty();
-  D2D1_RECT_F connectRect = m_connect;
-  ThemeColor connectFill = theme.border;
-  if (canConnect) {
-    connectFill = theme.accent;
-    if (m_pressed == ITEM_CONNECT) {
-      connectFill = theme.accentPressed;
-    } else if (m_hover == ITEM_CONNECT) {
-      connectFill = theme.accentHover;
-    }
-  }
-  m_chrome.fillRoundRect(connectRect, kFieldRadius, connectFill);
-  m_chrome.drawText(kConnect, connectRect, canConnect ? theme.accentText : theme.disabledText,
-                    theme.fontSizeBody, DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_TEXT_ALIGNMENT_CENTER);
-  if (m_focus == ITEM_CONNECT && GetFocus() == m_hwnd && canConnect) {
-    m_chrome.drawRoundRect(inflate(connectRect, 2.5f), kFieldRadius + 2.5f, theme.accent, 2.0f);
-  }
-
-  paintButton(ITEM_OPTIONS, kOptions, IDR_LUCIDE_SLIDERS, kGlyphOptions);
+  paintHeader();
+  paintField();
+  paintConnect();
+  paintOptionsRow();
   paintSegments();
 
   // The cards: scrolled and clipped to the grid viewport.
@@ -1529,17 +1526,189 @@ void HomePage::paintSidebar()
                     theme.brandMutedText, theme.fontSizeSmall + 1.0f);
 }
 
+void HomePage::paintHeader()
+{
+  // A light brand wash fading into the page, the heading and the subtitle,
+  // and the illustration when it fits.
+  const ThemeTokens &theme = currentTheme();
+  m_chrome.fillGradientRect(m_header, theme.headerWash, theme.background);
+  m_chrome.drawText(kHeading, m_heading, theme.text, kHeadingSize, DWRITE_FONT_WEIGHT_BOLD);
+  m_chrome.drawText(kSubtitle, m_subtitle, theme.mutedText, kSubtitleSize);
+  if (m_hero.right > m_hero.left) {
+    paintHero();
+  }
+}
+
+void HomePage::paintHero()
+{
+  // Shapes in a kHeroWidth x kHeroHeight box: a laptop on the left and a
+  // monitor on the right, each showing the logo, joined by a dotted arc.
+  const ThemeTokens &theme = currentTheme();
+  bool dark = Theme::isDark();
+  float x = m_hero.left;
+  float y = m_hero.top;
+  ThemeColor frameTop = dark ? 0x2B4C9B : 0x1E3A8A;
+  ThemeColor frameBottom = dark ? 0x142A66 : 0x0B1F5C;
+  ThemeColor screenTop = 0x5B9BFF;
+  ThemeColor screenBottom = theme.brandGradientTop;
+  ThemeColor metalTop = dark ? 0x3A4D78 : 0xC3D4F6;
+  ThemeColor metalBottom = dark ? 0x2A3A5E : 0x93ADE6;
+  // Soft ground shadow.
+  m_chrome.fillEllipse(D2D1::Point2F(x + 150.0f, y + 143.0f), 150.0f, 5.0f, 0x000000,
+                       dark ? 0.30f : 0.07f);
+
+  // Monitor: frame, screen, neck and foot.
+  D2D1_RECT_F neck = D2D1::RectF(x + 224.0f, y + 110.0f, x + 240.0f, y + 128.0f);
+  m_chrome.fillGradientRoundRect(neck, 0.0f, D2D1::Point2F(neck.left, neck.top),
+                                 D2D1::Point2F(neck.left, neck.bottom), metalBottom, metalTop);
+  D2D1_RECT_F foot = D2D1::RectF(x + 204.0f, y + 126.0f, x + 260.0f, y + 134.0f);
+  m_chrome.fillGradientRoundRect(foot, 3.5f, D2D1::Point2F(foot.left, foot.top),
+                                 D2D1::Point2F(foot.left, foot.bottom), metalTop, metalBottom);
+  D2D1_RECT_F monitor = D2D1::RectF(x + 166.0f, y + 26.0f, x + 298.0f, y + 112.0f);
+  m_chrome.fillShadow(monitor, 9.0f, 0x000000, dark ? 0.35f : 0.12f, 10.0f, 3.0f);
+  m_chrome.fillGradientRoundRect(monitor, 9.0f, D2D1::Point2F(monitor.left, monitor.top),
+                                 D2D1::Point2F(monitor.right, monitor.bottom), frameTop, frameBottom);
+  D2D1_RECT_F monitorScreen = inflate(monitor, -5.0f);
+  m_chrome.fillGradientRoundRect(monitorScreen, 5.0f,
+                                 D2D1::Point2F(monitorScreen.left, monitorScreen.top),
+                                 D2D1::Point2F(monitorScreen.right, monitorScreen.bottom),
+                                 screenTop, screenBottom);
+  float monitorX = (monitorScreen.left + monitorScreen.right) / 2.0f;
+  float monitorY = (monitorScreen.top + monitorScreen.bottom) / 2.0f;
+  m_chrome.drawIconResource(IDI_APPICON, D2D1::RectF(monitorX - 20.0f, monitorY - 20.0f,
+                                                     monitorX + 20.0f, monitorY + 20.0f));
+
+  // Laptop: lid with its screen, then the base in front of it.
+  D2D1_RECT_F lid = D2D1::RectF(x + 12.0f, y + 64.0f, x + 124.0f, y + 134.0f);
+  m_chrome.fillShadow(lid, 8.0f, 0x000000, dark ? 0.35f : 0.12f, 10.0f, 3.0f);
+  m_chrome.fillGradientRoundRect(lid, 8.0f, D2D1::Point2F(lid.left, lid.top),
+                                 D2D1::Point2F(lid.right, lid.bottom), frameTop, frameBottom);
+  D2D1_RECT_F laptopScreen = inflate(lid, -5.0f);
+  m_chrome.fillGradientRoundRect(laptopScreen, 4.0f,
+                                 D2D1::Point2F(laptopScreen.left, laptopScreen.top),
+                                 D2D1::Point2F(laptopScreen.right, laptopScreen.bottom),
+                                 screenTop, screenBottom);
+  float laptopX = (laptopScreen.left + laptopScreen.right) / 2.0f;
+  float laptopY = (laptopScreen.top + laptopScreen.bottom) / 2.0f;
+  m_chrome.drawIconResource(IDI_APPICON, D2D1::RectF(laptopX - 16.0f, laptopY - 16.0f,
+                                                     laptopX + 16.0f, laptopY + 16.0f));
+  D2D1_RECT_F base = D2D1::RectF(x + 0.0f, y + 132.0f, x + 136.0f, y + 142.0f);
+  m_chrome.fillGradientRoundRect(base, 4.0f, D2D1::Point2F(base.left, base.top),
+                                 D2D1::Point2F(base.left, base.bottom), metalTop, metalBottom);
+  m_chrome.fillRoundRect(D2D1::RectF(x + 54.0f, y + 132.0f, x + 82.0f, y + 135.0f), 1.5f,
+                         metalBottom);
+
+  // The connection: a dotted arc from the top of the laptop to the top of
+  // the monitor, with a dot at each end.
+  D2D1_POINT_2F from = D2D1::Point2F(x + 68.0f, y + 54.0f);
+  D2D1_POINT_2F to = D2D1::Point2F(x + 232.0f, y + 16.0f);
+  D2D1_BEZIER_SEGMENT arc[1] = {
+    { D2D1::Point2F(x + 78.0f, y + 4.0f), D2D1::Point2F(x + 196.0f, y - 22.0f), to },
+  };
+  m_chrome.strokePath(from, arc, 1, theme.accent, 2.5f, 0.85f, true);
+  m_chrome.fillEllipse(from, 3.5f, 3.5f, theme.accent);
+  m_chrome.fillEllipse(to, 3.5f, 3.5f, theme.accent);
+}
+
+void HomePage::paintField()
+{
+  // A rounded box around the borderless EDIT, with a monitor icon inside.
+  const ThemeTokens &theme = currentTheme();
+  bool focused = m_edit != 0 && GetFocus() == m_edit;
+  m_chrome.fillRoundRect(m_field, kFieldRadius, theme.field);
+  if (focused) {
+    m_chrome.drawRoundRect(m_field, kFieldRadius, theme.accent, 2.0f);
+  } else {
+    ThemeColor border = m_hover == ITEM_ADDRESS ? theme.disabledText : theme.border;
+    m_chrome.drawRoundRect(m_field, kFieldRadius, border, 1.0f);
+  }
+  float centerY = (m_field.top + m_field.bottom) / 2.0f;
+  D2D1_RECT_F icon = D2D1::RectF(m_field.left + kFieldPadding, centerY - kFieldIcon / 2.0f,
+                                 m_field.left + kFieldPadding + kFieldIcon,
+                                 centerY + kFieldIcon / 2.0f);
+  paintIcon(IDR_LUCIDE_MONITOR, kGlyphHost, icon, focused ? theme.accent : theme.mutedText,
+            kFieldIcon - 2.0f);
+}
+
+void HomePage::paintConnect()
+{
+  // The primary button: the log-in icon and the label, centered; a pale
+  // brand tint while the field is empty.
+  const ThemeTokens &theme = currentTheme();
+  bool canConnect = !fieldText().empty();
+  ThemeColor fill = theme.accentDisabled;
+  ThemeColor text = theme.accentDisabledText;
+  if (canConnect) {
+    fill = theme.accent;
+    text = theme.accentText;
+    if (m_pressed == ITEM_CONNECT) {
+      fill = theme.accentPressed;
+    } else if (m_hover == ITEM_CONNECT) {
+      fill = theme.accentHover;
+    }
+  }
+  m_chrome.fillRoundRect(m_connect, kFieldRadius, fill);
+  float labelWidth = m_chrome.measureText(kConnect, theme.fontSizeBody + 1.0f,
+                                          DWRITE_FONT_WEIGHT_SEMI_BOLD);
+  float groupWidth = kConnectIcon + theme.spacing + labelWidth;
+  float x = std::floor((m_connect.left + m_connect.right - groupWidth) / 2.0f);
+  float centerY = (m_connect.top + m_connect.bottom) / 2.0f;
+  paintIcon(IDR_LUCIDE_LOG_IN, kGlyphHost,
+            D2D1::RectF(x, centerY - kConnectIcon / 2.0f, x + kConnectIcon,
+                        centerY + kConnectIcon / 2.0f),
+            text, kConnectIcon - 2.0f);
+  x += kConnectIcon + theme.spacing;
+  m_chrome.drawText(kConnect, D2D1::RectF(x, m_connect.top, x + labelWidth + 2.0f, m_connect.bottom),
+                    text, theme.fontSizeBody + 1.0f, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+  if (m_focus == ITEM_CONNECT && GetFocus() == m_hwnd && canConnect) {
+    m_chrome.drawRoundRect(inflate(m_connect, 3.0f), kFieldRadius + 3.0f, theme.accent, 2.0f);
+  }
+}
+
+void HomePage::paintOptionsRow()
+{
+  // A full-width row on the surface color: the sliders icon, the label and
+  // a chevron at the right.
+  const ThemeTokens &theme = currentTheme();
+  ThemeColor fill = theme.surface;
+  if (m_pressed == ITEM_OPTIONS) {
+    fill = theme.pressed;
+  } else if (m_hover == ITEM_OPTIONS) {
+    fill = theme.hover;
+  }
+  m_chrome.fillRoundRect(m_options, kFieldRadius, fill);
+  float centerY = (m_options.top + m_options.bottom) / 2.0f;
+  float x = m_options.left + kFieldPadding;
+  paintIcon(IDR_LUCIDE_SLIDERS, kGlyphOptions,
+            D2D1::RectF(x, centerY - kOptionsIcon / 2.0f, x + kOptionsIcon,
+                        centerY + kOptionsIcon / 2.0f),
+            theme.text, kOptionsIcon - 2.0f);
+  float chevronRight = m_options.right - kFieldPadding;
+  paintIcon(IDR_LUCIDE_CHEVRON_DOWN, 0xE70D,
+            D2D1::RectF(chevronRight - kOptionsIcon, centerY - kOptionsIcon / 2.0f, chevronRight,
+                        centerY + kOptionsIcon / 2.0f),
+            theme.mutedText, kOptionsIcon - 4.0f);
+  m_chrome.drawText(kOptions, D2D1::RectF(x + kOptionsIcon + 12.0f, m_options.top,
+                                          chevronRight - kOptionsIcon - theme.spacing,
+                                          m_options.bottom),
+                    theme.text, theme.fontSizeBody, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+  if (m_focus == ITEM_OPTIONS && GetFocus() == m_hwnd) {
+    m_chrome.drawRoundRect(m_options, kFieldRadius, theme.accent, 2.0f);
+  }
+}
+
 void HomePage::paintSegments()
 {
-  // A track in the surface color with the selected segment as a brand-tinted
-  // pill; the count of each list follows its label.
+  // Two tabs, each with its icon, label and count badge; the selected one is
+  // a brand-tinted pill with brand text. A divider runs from the tabs to the
+  // right edge of the column.
   const ThemeTokens &theme = currentTheme();
   bool focused = GetFocus() == m_hwnd;
-  m_chrome.fillRoundRect(m_segments, kFieldRadius, theme.surface);
   const int items[2] = { ITEM_SEGMENT_FAVORITES, ITEM_SEGMENT_RECENT };
   const wchar_t *labels[2] = { kFavorites, kRecents };
+  const int icons[2] = { IDR_LUCIDE_STAR, IDR_LUCIDE_CLOCK };
+  const wchar_t glyphs[2] = { kGlyphNotFavorite, kGlyphHistory };
   size_t counts[2] = { m_favoriteCount, m_recentCount };
-  float radius = kFieldRadius - kSegmentsPadding / 2.0f;
   for (int i = 0; i < 2; i++) {
     D2D1_RECT_F rect = itemRect(items[i]);
     bool selected = (i == 0) == (m_segment == SEGMENT_FAVORITES);
@@ -1550,11 +1719,11 @@ void HomePage::paintSegments()
       } else if (m_hover == items[i]) {
         fill = theme.selectedHover;
       }
-      m_chrome.fillRoundRect(rect, radius, fill);
+      m_chrome.fillRoundRect(rect, kTabRadius, fill);
     } else if (m_pressed == items[i]) {
-      m_chrome.fillRoundRect(rect, radius, theme.pressed);
+      m_chrome.fillRoundRect(rect, kTabRadius, theme.pressed);
     } else if (m_hover == items[i]) {
-      m_chrome.fillRoundRect(rect, radius, theme.hover);
+      m_chrome.fillRoundRect(rect, kTabRadius, theme.surface);
     }
     ThemeColor color = theme.mutedText;
     if (selected) {
@@ -1562,39 +1731,33 @@ void HomePage::paintSegments()
     } else if (m_hover == items[i]) {
       color = theme.text;
     }
+    float centerY = (rect.top + rect.bottom) / 2.0f;
+    float x = rect.left + kTabPadding;
+    paintIcon(icons[i], glyphs[i],
+              D2D1::RectF(x, centerY - kTabIcon / 2.0f, x + kTabIcon, centerY + kTabIcon / 2.0f),
+              color, kTabIcon - 2.0f, selected && i == 0);
+    x += kTabIcon + kTabIconGap;
     float labelWidth = m_chrome.measureText(labels[i], theme.fontSizeBody,
                                             DWRITE_FONT_WEIGHT_SEMI_BOLD);
-    float x = rect.left + kSegmentPadding;
     m_chrome.drawText(labels[i], D2D1::RectF(x, rect.top, x + labelWidth + 1.0f, rect.bottom),
                       color, theme.fontSizeBody, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+    x += labelWidth + kBadgeGap;
     std::wstring count = std::to_wstring(counts[i]);
-    x += labelWidth + kSegmentCountGap;
-    m_chrome.drawText(count.c_str(), D2D1::RectF(x, rect.top + 1.0f, rect.right, rect.bottom),
-                      selected ? theme.selectedText : theme.mutedText, theme.fontSizeSmall);
+    D2D1_RECT_F badge = D2D1::RectF(x, centerY - kBadgeHeight / 2.0f,
+                                    rect.right - kTabPadding, centerY + kBadgeHeight / 2.0f);
+    m_chrome.fillRoundRect(badge, kBadgeHeight / 2.0f, selected ? theme.accent : theme.hover);
+    m_chrome.drawText(count.c_str(), badge, selected ? theme.accentText : theme.mutedText,
+                      theme.fontSizeSmall, DWRITE_FONT_WEIGHT_SEMI_BOLD,
+                      DWRITE_TEXT_ALIGNMENT_CENTER);
     if (m_focus == items[i] && focused) {
-      m_chrome.drawRoundRect(rect, radius, theme.accent, 2.0f);
+      m_chrome.drawRoundRect(rect, kTabRadius, theme.accent, 2.0f);
     }
   }
-}
-
-void HomePage::paintButton(int item, const wchar_t *label, int iconId, wchar_t glyph)
-{
-  // Secondary action: glyph and label, a background only on hover/press.
-  const ThemeTokens &theme = currentTheme();
-  D2D1_RECT_F rect = itemRect(item);
-  if (m_pressed == item) {
-    m_chrome.fillRoundRect(rect, theme.cornerRadius, theme.hover);
-  } else if (m_hover == item) {
-    m_chrome.fillRoundRect(rect, theme.cornerRadius, theme.surface);
-  }
-  D2D1_RECT_F icon = D2D1::RectF(rect.left + kLinkPadding, rect.top,
-                                 rect.left + kLinkPadding + kLinkGlyph, rect.bottom);
-  paintIcon(iconId, glyph, icon, theme.text, kLinkGlyph - 2.0f);
-  m_chrome.drawText(label, D2D1::RectF(icon.right + theme.spacing, rect.top,
-                                       rect.right, rect.bottom),
-                    theme.text, theme.fontSizeBody);
-  if (m_focus == item && GetFocus() == m_hwnd) {
-    m_chrome.drawRoundRect(inflate(rect, -1.0f), theme.cornerRadius - 1.0f, theme.accent, 2.0f);
+  float dividerLeft = m_segmentRecent.right + kDividerInset;
+  float dividerY = std::floor((m_segments.top + m_segments.bottom) / 2.0f) + 0.5f;
+  if (dividerLeft < m_segments.right) {
+    m_chrome.drawLine(D2D1::Point2F(dividerLeft, dividerY),
+                      D2D1::Point2F(m_segments.right, dividerY), theme.border, 1.0f);
   }
 }
 

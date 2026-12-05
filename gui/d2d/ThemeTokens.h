@@ -50,6 +50,9 @@ struct ThemeTokens
   ThemeColor selectedPressed;
   ThemeColor selectedText; // Glyph of a toggle that is on.
   ThemeColor disabledText; // Glyph of a disabled button.
+  ThemeColor accentDisabled;     // Primary button disabled: a pale brand tint, not gray.
+  ThemeColor accentDisabledText; // Its label.
+  ThemeColor headerWash;   // Top of the header band of a page, fading to background.
 
   // FarSight brand: the blues of the logo (assets/images/logo-far-sigh-vnc.png),
   // the same in both palettes. The brand panel of the Home page is a vertical
@@ -105,6 +108,9 @@ inline constexpr ThemeTokens kLightTheme = {
   .selectedPressed = 0xA3C2FF,
   .selectedText   = 0x014FCB,
   .disabledText   = 0xA1A1AA,
+  .accentDisabled     = 0xB3CDF8,
+  .accentDisabledText = 0xFFFFFF,
+  .headerWash     = 0xEAF1FF,
 
   .brandGradientTop    = 0x015BE5,
   .brandGradientBottom = 0x011064,
@@ -153,6 +159,9 @@ inline constexpr ThemeTokens kDarkTheme = {
   .selectedPressed = 0x1A4AA8,
   .selectedText   = 0x9CC2FF,
   .disabledText   = 0x52525B,
+  .accentDisabled     = 0x1B3A6E,
+  .accentDisabledText = 0x8FA9D6,
+  .headerWash     = 0x14203A,
 
   .brandGradientTop    = 0x015BE5,
   .brandGradientBottom = 0x011064,
