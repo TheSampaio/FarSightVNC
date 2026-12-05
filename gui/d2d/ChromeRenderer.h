@@ -20,6 +20,7 @@
 // Modified for FarSightVNC on 2026-11-12: drawIconResource() draws an ICON resource of the executable.
 // Modified for FarSightVNC on 2026-12-05: fillGradientRect() and filled SVG icons (brand panel of the Home page).
 // Modified for FarSightVNC on 2026-12-05: gradient round rects, ellipses, Bezier paths (dotted strokes), lines, soft shadows and stroke opacity (Home page v2).
+// Modified for FarSightVNC on 2026-12-05: drawParagraph() takes a text alignment (centered paragraphs of the in-tab panels).
 //
 
 #ifndef _CHROME_RENDERER_H_
@@ -121,7 +122,8 @@ public:
   // Text wrapped on as many lines as needed inside rect, from its top, not
   // trimmed (notes and descriptions of the pages).
   void drawParagraph(const wchar_t *text, const D2D1_RECT_F &rect, ThemeColor color,
-                     float fontSize, DWRITE_FONT_WEIGHT weight = DWRITE_FONT_WEIGHT_NORMAL);
+                     float fontSize, DWRITE_FONT_WEIGHT weight = DWRITE_FONT_WEIGHT_NORMAL,
+                     DWRITE_TEXT_ALIGNMENT alignment = DWRITE_TEXT_ALIGNMENT_LEADING);
   // Draws a short text placeholder of an icon centered in box: the fallback
   // of drawSvgIcon() and drawIconGlyph().
   void drawGlyph(const wchar_t *glyph, const D2D1_RECT_F &box, ThemeColor color);

@@ -20,6 +20,7 @@
 // Modified for FarSightVNC on 2026-11-12: drawIconResource() draws an ICON resource of the executable.
 // Modified for FarSightVNC on 2026-12-05: fillGradientRect() and filled SVG icons (brand panel of the Home page).
 // Modified for FarSightVNC on 2026-12-05: gradient round rects, ellipses, Bezier paths (dotted strokes), lines, soft shadows and stroke opacity (Home page v2).
+// Modified for FarSightVNC on 2026-12-05: drawParagraph() takes a text alignment (centered paragraphs of the in-tab panels).
 //
 
 #include "ChromeRenderer.h"
@@ -707,13 +708,16 @@ IDWriteTextLayout *ChromeRenderer::createParagraphLayout(const wchar_t *text, fl
 }
 
 void ChromeRenderer::drawParagraph(const wchar_t *text, const D2D1_RECT_F &rect, ThemeColor color,
-                                   float fontSize, DWRITE_FONT_WEIGHT weight)
+                                   float fontSize, DWRITE_FONT_WEIGHT weight,
+                                   DWRITE_TEXT_ALIGNMENT alignment)
 {
   IDWriteTextLayout *layout = createParagraphLayout(text, rect.right - rect.left,
                                                     rect.bottom - rect.top, fontSize, weight);
   if (layout == 0) {
     return;
   }
+  // Each line aligned in the width of rect (centered text of the panels).
+  layout->SetTextAlignment(alignment);
   m_target->DrawTextLayout(D2D1::Point2F(rect.left, rect.top), layout, brush(color),
                            D2D1_DRAW_TEXT_OPTIONS_CLIP);
   layout->Release();
