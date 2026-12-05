@@ -24,3 +24,10 @@ resources (`tvnviewer/tvnviewer.rc`) and drawn with Direct2D
 | `icons/lock.svg` | `lock` (password panel of a session tab) |
 | `icons/eye.svg` | `eye` ("Show password" toggle of the password panel) |
 | `icons/eye-off.svg` | `eye-off` ("Hide password" toggle of the password panel) |
+| `icons/house.svg` | `house` (Home entry of the Home brand panel) |
+| `icons/info.svg` | `info` (version line of the Home brand panel) |
+| `icons/log-in.svg` | `log-in` (Connect button of the Home page) |
+| `icons/chevron-down.svg` | `chevron-down` ("Connection options" row of the Home page) |
+| `icons/clock.svg` | `clock` (Recent tab and last-connected chip of the Home page) |
+| `icons/ellipsis-vertical.svg` | `ellipsis-vertical` (menu button of a host card) |
+| `icons/tag.svg` | `tag` (label chip of a host card) |
