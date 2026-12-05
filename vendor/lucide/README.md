@@ -21,3 +21,6 @@ resources (`tvnviewer/tvnviewer.rc`) and drawn with Direct2D
 | `icons/sliders-horizontal.svg` | `sliders-horizontal` ("Connection options" link of the Home page) |
 | `icons/radio.svg` | `radio` (listening mode of the Home brand panel) |
 | `icons/history.svg` | `history` (empty Recent list of the Home page) |
+| `icons/lock.svg` | `lock` (password panel of a session tab) |
+| `icons/eye.svg` | `eye` ("Show password" toggle of the password panel) |
+| `icons/eye-off.svg` | `eye-off` ("Hide password" toggle of the password panel) |
