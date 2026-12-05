@@ -55,6 +55,8 @@ struct ThemeTokens
   ThemeColor headerWash;   // Top of the header band of a page, fading to background.
   ThemeColor success;      // "Online": text and dot.
   ThemeColor successSurface; // Background of an "Online" chip.
+  ThemeColor danger;       // Error text (wrong password) and error icons.
+  ThemeColor dangerSurface; // Tile behind an error icon.
   float cardShadowOpacity; // Soft shadow under the cards of a page.
 
   // FarSight brand: the blues of the logo (assets/images/logo-far-sigh-vnc.png),
@@ -116,6 +118,8 @@ inline constexpr ThemeTokens kLightTheme = {
   .headerWash     = 0xEAF1FF,
   .success        = 0x15803D,
   .successSurface = 0xDCFCE7,
+  .danger         = 0xDC2626,
+  .dangerSurface  = 0xFEE2E2,
   .cardShadowOpacity = 0.10f,
 
   .brandGradientTop    = 0x015BE5,
@@ -170,6 +174,8 @@ inline constexpr ThemeTokens kDarkTheme = {
   .headerWash     = 0x14203A,
   .success        = 0x4ADE80,
   .successSurface = 0x12321F,
+  .danger         = 0xF87171,
+  .dangerSurface  = 0x3B1C1C,
   .cardShadowOpacity = 0.45f,
 
   .brandGradientTop    = 0x015BE5,
