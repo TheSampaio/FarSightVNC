@@ -305,6 +305,7 @@
     <ClCompile Include="HostAddressTest.cpp" />
     <ClCompile Include="HostMetadataTest.cpp" />
     <ClCompile Include="OnlineProbeTest.cpp" />
+    <ClCompile Include="HomeCardTextTest.cpp" />
     
   </ItemGroup>
   <ItemGroup>

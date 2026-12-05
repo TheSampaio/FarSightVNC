@@ -18,6 +18,7 @@
 //
 
 #include "HomePage.h"
+#include "HomeCardText.h"
 #include "HomeLayout.h"
 #include "HostAddress.h"
 #include "SettingsSections.h"
@@ -25,6 +26,7 @@
 #include "gui/d2d/Theme.h"
 
 #include "client-config-lib/ConnectionConfigSM.h"
+#include "client-config-lib/HostMetadata.h"
 #include "client-config-lib/ViewerConfig.h"
 #include "gui/DpiUtils.h"
 #include "../ConnectionData.h"
@@ -35,6 +37,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <ctime>
 #include <cwchar>
 
 namespace {
@@ -65,6 +68,11 @@ const wchar_t kMenuConnect[] = L"Connect";
 const wchar_t kMenuAddFavorite[] = L"Add to favorites";
 const wchar_t kMenuRemoveFavorite[] = L"Remove from favorites";
 const wchar_t kMenuRemoveRecent[] = L"Remove from history";
+const wchar_t kMenuEditLabel[] = L"Edit label\x2026";
+const wchar_t kLabelCue[] = L"Label";
+const wchar_t kChipRecent[] = L"Recent";
+const wchar_t kChipOnline[] = L"Online";
+const wchar_t kChipOffline[] = L"Offline";
 
 // System icon font glyphs: the fallback of the Lucide icons (no SVG before
 // Windows 10 1703).
@@ -155,20 +163,33 @@ const float kBadgePadding = 7.0f;
 const float kBadgeGap = 8.0f;
 const float kDividerInset = 16.0f;
 // Card grid.
-const float kCardMinWidth = 180.0f;
-const float kCardHeight = 128.0f;
-const float kCardGap = 16.0f;
-const float kCardRadius = 10.0f;
-const float kCardPadding = 16.0f;
-const float kCardIcon = 40.0f;
-const float kCardGlyph = 20.0f;
-const float kCardHoverOpacity = 0.5f;
-const float kStarBox = 28.0f;
-const float kStarInset = 10.0f;
-const float kStarGlyph = 16.0f;
+const float kCardMinWidth = 280.0f;
+const float kCardHeight = 176.0f;
+const float kCardGap = 20.0f;
+const float kCardRadius = 12.0f;
+const float kCardPadding = 18.0f;
+const float kCardIcon = 44.0f;
+const float kCardIconRadius = 10.0f;
+const float kCardGlyph = 22.0f;
+const float kCardNameSize = 15.0f;
+const float kCardShadowBlur = 14.0f;
+const float kCardShadowOffset = 4.0f;
+const float kStarBox = 32.0f;
+const float kStarInset = 12.0f;
+const float kStarGlyph = 18.0f;
+// Menu button at the right of the chip row.
+const float kMenuBox = 30.0f;
+const float kMenuGlyph = 18.0f;
+// Chips: a pill with an optional icon or status dot.
+const float kChipHeight = 26.0f;
+const float kChipPadding = 10.0f;
+const float kChipGap = 8.0f;
+const float kChipIcon = 13.0f;
+const float kChipDot = 7.0f;
+const float kLabelFontSize = 13.0f;
 const float kGridTopGap = 20.0f;
 const float kBottomMargin = 24.0f;
-const float kWheelStep = 48.0f;
+const float kWheelStep = 60.0f;
 // The grid keeps at least one card row; a shorter window clips it instead of
 // moving the fixed part.
 const float kListMinHeight = kCardHeight;
@@ -186,8 +207,15 @@ enum MenuCommand
 {
   MENU_CONNECT = 1,
   MENU_FAVORITE,
+  MENU_EDIT_LABEL,
   MENU_REMOVE_RECENT
 };
+
+// Results of the online probes (OnlineProbe), and the timer that checks
+// whether a round is due (the rounds themselves are kProbeIntervalMs apart).
+const UINT kProbeMessage = WM_APP + 1;
+const UINT_PTR kProbeTimer = 1;
+const UINT kProbeTimerMs = 5000;
 
 COLORREF toColorRef(ThemeColor color)
 {
@@ -265,6 +293,9 @@ HomePage::HomePage(HWND shell, HomeActions *actions)
   m_edit(0),
   m_editBaseProc(0),
   m_editFont(0),
+  m_labelEdit(0),
+  m_labelEditBaseProc(0),
+  m_labelFont(0),
   m_fieldBrush(CreateSolidBrush(toColorRef(currentTheme().field))),
   m_actions(actions),
   m_segment(SEGMENT_FAVORITES),
@@ -277,14 +308,15 @@ HomePage::HomePage(HWND shell, HomeActions *actions)
   m_listContent(0.0f),
   m_scroll(0.0f),
   m_hover(ITEM_NONE),
-  m_hoverStar(false),
+  m_hoverPart(PART_BODY),
   m_pressed(ITEM_NONE),
-  m_pressedStar(false),
+  m_pressedPart(PART_BODY),
   m_focus(ITEM_ADDRESS),
   m_hostFocus(0),
   m_trackingMouse(false),
   m_connecting(false),
-  m_alive(new bool(true))
+  m_alive(new bool(true)),
+  m_showStatus(true)
 {
   D2D1_RECT_F empty = D2D1::RectF();
   m_header = m_hero = m_heading = m_subtitle = m_field = m_connect = m_options = m_listen = empty;
@@ -304,6 +336,8 @@ HomePage::HomePage(HWND shell, HomeActions *actions)
     return;
   }
   m_chrome.attach(m_hwnd, DpiUtils::getDpiForWindow(m_hwnd));
+  m_probe.reset(new OnlineProbe(m_hwnd, kProbeMessage));
+  SetTimer(m_hwnd, kProbeTimer, kProbeTimerMs, 0);
   createEdit();
   loadHosts();
   layout();
@@ -312,8 +346,16 @@ HomePage::HomePage(HWND shell, HomeActions *actions)
 HomePage::~HomePage()
 {
   *m_alive = false;
+  if (m_probe) {
+    // The probes still running drop their results.
+    m_probe->detach();
+  }
   if (m_hwnd != 0) {
+    KillTimer(m_hwnd, kProbeTimer);
     DestroyWindow(m_hwnd);
+  }
+  if (m_labelFont != 0) {
+    DeleteObject(m_labelFont);
   }
   if (m_editFont != 0) {
     DeleteObject(m_editFont);
@@ -391,6 +433,7 @@ LRESULT CALLBACK HomePage::windowProc(HWND hwnd, UINT message, WPARAM wParam, LP
     SetWindowLongPtr(hwnd, GWLP_USERDATA, 0);
     page->m_hwnd = 0;
     page->m_edit = 0;
+    page->m_labelEdit = 0;
     return DefWindowProc(hwnd, message, wParam, lParam);
   }
   return page->onMessage(message, wParam, lParam);
@@ -427,6 +470,24 @@ LRESULT HomePage::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
     m_chrome.resize(LOWORD(lParam), HIWORD(lParam));
     layout();
     return 0;
+  case WM_SHOWWINDOW:
+    if (wParam) {
+      // Shown again (its tab became the active one): the status is checked
+      // once the window is visible.
+      PostMessage(m_hwnd, WM_TIMER, kProbeTimer, 1);
+    }
+    break;
+  case WM_TIMER:
+    if (wParam == kProbeTimer) {
+      // lParam 1: posted when the page was shown.
+      updateOnlineStatus(lParam == 1 ? fsv::shell::ProbeTrigger::Shown
+                                     : fsv::shell::ProbeTrigger::Timer);
+      return 0;
+    }
+    break;
+  case kProbeMessage:
+    onProbeResult(reinterpret_cast<OnlineProbeResult *>(lParam));
+    return 0;
   case WM_ERASEBKGND:
     return 1;
   case WM_PAINT:
@@ -440,6 +501,13 @@ LRESULT HomePage::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
     return reinterpret_cast<LRESULT>(m_fieldBrush);
   }
   case WM_COMMAND:
+    if (reinterpret_cast<HWND>(lParam) == m_labelEdit && m_labelEdit != 0) {
+      if (HIWORD(wParam) == EN_KILLFOCUS) {
+        // Leaving the label field saves it.
+        endLabelEdit(true);
+      }
+      return 0;
+    }
     if (reinterpret_cast<HWND>(lParam) == m_edit && m_edit != 0) {
       switch (HIWORD(wParam)) {
       case EN_CHANGE:
@@ -503,9 +571,9 @@ LRESULT HomePage::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
       track.dwHoverTime = 0;
       m_trackingMouse = !!TrackMouseEvent(&track);
     }
-    bool onStar = false;
-    int item = hitTest(lParam, &onStar);
-    setHover(item, onStar);
+    int part = PART_BODY;
+    int item = hitTest(lParam, &part);
+    setHover(item, part);
     return 0;
   }
   case WM_MOUSELEAVE:
@@ -515,8 +583,8 @@ LRESULT HomePage::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
   case WM_LBUTTONDOWN:
   case WM_LBUTTONDBLCLK:
   {
-    bool onStar = false;
-    int item = hitTest(lParam, &onStar);
+    int part = PART_BODY;
+    int item = hitTest(lParam, &part);
     if (item == ITEM_ADDRESS) {
       // The box around the field.
       if (m_edit != 0) {
@@ -524,7 +592,7 @@ LRESULT HomePage::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
       }
       return 0;
     }
-    if (message == WM_LBUTTONDBLCLK && item >= ITEM_FIRST_HOST && !onStar) {
+    if (message == WM_LBUTTONDBLCLK && item >= ITEM_FIRST_HOST && part == PART_BODY) {
       // A double click on a card connects.
       m_hostFocus = item - ITEM_FIRST_HOST;
       activate(item);
@@ -532,7 +600,7 @@ LRESULT HomePage::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
     }
     if (item != ITEM_NONE) {
       m_pressed = item;
-      m_pressedStar = onStar;
+      m_pressedPart = part;
       SetCapture(m_hwnd);
       invalidate();
     }
@@ -541,23 +609,26 @@ LRESULT HomePage::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
   case WM_LBUTTONUP:
   {
     int pressed = m_pressed;
-    bool pressedStar = m_pressedStar;
+    int pressedPart = m_pressedPart;
     if (pressed == ITEM_NONE) {
       return 0;
     }
     m_pressed = ITEM_NONE;
-    m_pressedStar = false;
+    m_pressedPart = PART_BODY;
     ReleaseCapture();
     invalidate();
-    bool onStar = false;
-    if (hitTest(lParam, &onStar) != pressed || onStar != pressedStar) {
+    int part = PART_BODY;
+    if (hitTest(lParam, &part) != pressed || part != pressedPart) {
       return 0;
     }
     if (pressed >= ITEM_FIRST_HOST) {
       // A click selects the card (a double click connects); on the star it
-      // adds or removes the favorite.
-      if (pressedStar) {
+      // adds or removes the favorite, on the menu button it opens the menu.
+      if (pressedPart == PART_STAR) {
         toggleFavorite(pressed - ITEM_FIRST_HOST);
+      } else if (pressedPart == PART_MENU) {
+        m_hostFocus = pressed - ITEM_FIRST_HOST;
+        showHostMenu(pressed - ITEM_FIRST_HOST, 0);
       } else {
         setFocusItem(pressed);
       }
@@ -569,7 +640,7 @@ LRESULT HomePage::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
   case WM_CAPTURECHANGED:
     if (m_pressed != ITEM_NONE) {
       m_pressed = ITEM_NONE;
-      m_pressedStar = false;
+      m_pressedPart = PART_BODY;
       invalidate();
     }
     return 0;
@@ -725,6 +796,9 @@ void HomePage::loadHosts()
     }
   }
 
+  // Labels and last connection times (FarSightVNC's own key).
+  HostMetadata metadata;
+  m_showStatus = metadata.isOnlineStatusShown();
   m_hosts.clear();
   for (size_t i = 0; i < hosts.size(); i++) {
     HostRow row;
@@ -742,7 +816,18 @@ void HomePage::loadHosts()
     if (row.name.empty()) {
       row.name = row.host;
     }
-    row.address = row.name + L":" + std::to_wstring(data.getPort());
+    row.port = data.getPort();
+    row.address = row.name + L":" + std::to_wstring(row.port);
+    row.tunneled = row.host.find(L'/') != std::wstring::npos;
+    StringStorage key = HostMetadata::canonicalAddress(reduced.getString(), row.port);
+    row.key = toWide(key.getString());
+    StringStorage label;
+    if (!key.isEmpty() && metadata.getLabel(key.getString(), &label)) {
+      row.label = toWide(label.getString());
+    }
+    row.lastConnected = 0;
+    row.hasLastConnected = !key.isEmpty() &&
+                           metadata.getLastConnected(key.getString(), &row.lastConnected);
     m_hosts.push_back(row);
   }
   if (m_hostFocus >= m_hosts.size()) {
@@ -756,9 +841,9 @@ void HomePage::loadHosts()
     }
   }
   m_hover = ITEM_NONE;
-  m_hoverStar = false;
+  m_hoverPart = PART_BODY;
   m_pressed = ITEM_NONE;
-  m_pressedStar = false;
+  m_pressedPart = PART_BODY;
 }
 
 void HomePage::refresh()
@@ -766,8 +851,11 @@ void HomePage::refresh()
   if (m_hwnd == 0) {
     return;
   }
+  // A label being edited is saved before the cards are rebuilt.
+  endLabelEdit(true);
   loadHosts();
   layout();
+  updateOnlineStatus(fsv::shell::ProbeTrigger::Shown);
 }
 
 void HomePage::setDpi(UINT dpi)
@@ -861,7 +949,10 @@ void HomePage::layout()
   placeEdit();
   // Keeps the scroll offset inside the new content.
   m_scroll = fsv::shell::clampScroll(m_scroll, m_listContent, viewport);
+  placeLabelEdit();
   invalidate();
+  // Cards that came on screen get their first status.
+  updateOnlineStatus(fsv::shell::ProbeTrigger::Timer);
 }
 
 void HomePage::layoutSidebar(float width, float height)
@@ -933,7 +1024,10 @@ void HomePage::scrollTo(float offset)
     return;
   }
   m_scroll = offset;
+  placeLabelEdit();
   invalidate();
+  // Cards scrolled into view get their first status.
+  updateOnlineStatus(fsv::shell::ProbeTrigger::Timer);
 }
 
 D2D1_RECT_F HomePage::itemRect(int item) const
@@ -983,6 +1077,22 @@ D2D1_RECT_F HomePage::starRect(size_t index) const
                      card.right - kStarInset, card.top + kStarInset + kStarBox);
 }
 
+D2D1_RECT_F HomePage::chipRowRect(size_t index) const
+{
+  D2D1_RECT_F card = hostRect(index);
+  float bottom = card.bottom - kCardPadding;
+  return D2D1::RectF(card.left + kCardPadding, bottom - kChipHeight, card.right - kCardPadding,
+                     bottom);
+}
+
+D2D1_RECT_F HomePage::menuRect(size_t index) const
+{
+  D2D1_RECT_F row = chipRowRect(index);
+  float centerY = (row.top + row.bottom) / 2.0f;
+  float right = row.right + (kCardPadding - kStarInset);
+  return D2D1::RectF(right - kMenuBox, centerY - kMenuBox / 2.0f, right, centerY + kMenuBox / 2.0f);
+}
+
 bool HomePage::isFocusable(int item) const
 {
   switch (item) {
@@ -1002,12 +1112,12 @@ bool HomePage::isFocusable(int item) const
   }
 }
 
-int HomePage::hitTest(LPARAM lParam, bool *onStar) const
+int HomePage::hitTest(LPARAM lParam, int *part) const
 {
   float x = m_chrome.pixelsToDips(static_cast<short>(LOWORD(lParam)));
   float y = m_chrome.pixelsToDips(static_cast<short>(HIWORD(lParam)));
-  if (onStar != 0) {
-    *onStar = false;
+  if (part != 0) {
+    *part = PART_BODY;
   }
   const int fixed[] = { ITEM_ADDRESS, ITEM_OPTIONS, ITEM_SEGMENT_FAVORITES, ITEM_SEGMENT_RECENT,
                         ITEM_LISTEN, ITEM_SETTINGS };
@@ -1030,17 +1140,21 @@ int HomePage::hitTest(LPARAM lParam, bool *onStar) const
   if (index < 0) {
     return ITEM_NONE;
   }
-  if (onStar != 0) {
-    *onStar = contains(starRect(index), x, y);
+  if (part != 0) {
+    if (contains(starRect(index), x, y)) {
+      *part = PART_STAR;
+    } else if (contains(menuRect(index), x, y)) {
+      *part = PART_MENU;
+    }
   }
   return ITEM_FIRST_HOST + index;
 }
 
-void HomePage::setHover(int item, bool onStar)
+void HomePage::setHover(int item, int part)
 {
-  if (item != m_hover || onStar != m_hoverStar) {
+  if (item != m_hover || part != m_hoverPart) {
     m_hover = item;
-    m_hoverStar = onStar;
+    m_hoverPart = part;
     invalidate();
   }
 }
@@ -1116,6 +1230,7 @@ void HomePage::selectSegment(Segment segment, bool focus)
   int item = segment == SEGMENT_FAVORITES ? ITEM_SEGMENT_FAVORITES : ITEM_SEGMENT_RECENT;
   m_segmentChosen = true;
   if (segment != m_segment) {
+    endLabelEdit(true);
     m_segment = segment;
     m_hostFocus = 0;
     m_scroll = 0.0f;
@@ -1124,6 +1239,7 @@ void HomePage::selectSegment(Segment segment, bool focus)
     }
     loadHosts();
     layout();
+    updateOnlineStatus(fsv::shell::ProbeTrigger::Timer);
   }
   if (focus) {
     setFocusItem(item);
@@ -1263,19 +1379,20 @@ void HomePage::showHostMenu(size_t index, const POINT *screenPoint)
   std::wstring host = row.host;
   bool favorite = row.favorite;
   POINT point;
+  UINT align = TPM_LEFTALIGN;
   if (screenPoint != 0) {
     point = *screenPoint;
   } else {
-    // Keyboard: below the icon of the card, which is scrolled into view
-    // first; the point stays inside the grid viewport, never over the fixed
-    // part above it.
+    // The menu button or the keyboard: below the menu button of the card,
+    // right aligned with it; the card is scrolled into view first and the
+    // point stays inside the grid viewport, never over the fixed part.
     ensureVisible(ITEM_FIRST_HOST + static_cast<int>(index));
-    D2D1_RECT_F rect = hostRect(index);
-    float bottom = rect.top + kCardPadding + kCardIcon;
-    bottom = (std::max)(m_list.top, (std::min)(bottom, m_list.bottom));
-    point.x = m_chrome.dipsToPixels(rect.left + kCardPadding);
+    D2D1_RECT_F button = menuRect(index);
+    float bottom = (std::max)(m_list.top, (std::min)(button.bottom + 2.0f, m_list.bottom));
+    point.x = m_chrome.dipsToPixels(button.right);
     point.y = m_chrome.dipsToPixels(bottom);
     ClientToScreen(m_hwnd, &point);
+    align = TPM_RIGHTALIGN;
   }
 
   HMENU menu = CreatePopupMenu();
@@ -1286,13 +1403,16 @@ void HomePage::showHostMenu(size_t index, const POINT *screenPoint)
   SetMenuDefaultItem(menu, MENU_CONNECT, FALSE);
   AppendMenuW(menu, MF_SEPARATOR, 0, 0);
   AppendMenuW(menu, MF_STRING, MENU_FAVORITE, favorite ? kMenuRemoveFavorite : kMenuAddFavorite);
+  if (favorite && !row.key.empty()) {
+    AppendMenuW(menu, MF_STRING, MENU_EDIT_LABEL, kMenuEditLabel);
+  }
   if (row.inHistory) {
     AppendMenuW(menu, MF_STRING, MENU_REMOVE_RECENT, kMenuRemoveRecent);
   }
   setFocusItem(ITEM_FIRST_HOST + static_cast<int>(index));
 
   std::shared_ptr<bool> alive = m_alive;
-  int command = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY,
+  int command = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY | align,
                                point.x, point.y, 0, m_hwnd, 0);
   DestroyMenu(menu);
   if (!*alive) {
@@ -1306,6 +1426,9 @@ void HomePage::showHostMenu(size_t index, const POINT *screenPoint)
   case MENU_FAVORITE:
     toggleFavorite(index);
     return;
+  case MENU_EDIT_LABEL:
+    beginLabelEdit(index);
+    return;
   case MENU_REMOVE_RECENT:
   {
     StringStorage hostName = toStorage(host);
@@ -1317,6 +1440,202 @@ void HomePage::showHostMenu(size_t index, const POINT *screenPoint)
     return;
   }
   }
+}
+
+LRESULT CALLBACK HomePage::labelEditProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
+{
+  HomePage *page = reinterpret_cast<HomePage *>(GetWindowLongPtr(hwnd, GWLP_USERDATA));
+  WNDPROC baseProc = page->m_labelEditBaseProc;
+  switch (message) {
+  case WM_KEYDOWN:
+    if (wParam == VK_RETURN || wParam == VK_TAB) {
+      page->endLabelEdit(true);
+      return 0;
+    }
+    if (wParam == VK_ESCAPE) {
+      page->endLabelEdit(false);
+      return 0;
+    }
+    break;
+  case WM_CHAR:
+    // Handled on WM_KEYDOWN: no beep.
+    if (wParam == L'\r' || wParam == L'\t' || wParam == 0x1B) {
+      return 0;
+    }
+    break;
+  }
+  return CallWindowProc(baseProc, hwnd, message, wParam, lParam);
+}
+
+void HomePage::beginLabelEdit(size_t index)
+{
+  if (index >= m_hosts.size() || m_hosts[index].key.empty()) {
+    return;
+  }
+  endLabelEdit(true);
+  ensureVisible(ITEM_FIRST_HOST + static_cast<int>(index));
+  m_labelEdit = CreateWindowExW(0, L"EDIT", m_hosts[index].label.c_str(),
+                                WS_CHILD | ES_AUTOHSCROLL, 0, 0, 0, 0, m_hwnd, 0,
+                                GetModuleHandle(0), 0);
+  if (m_labelEdit == 0) {
+    return;
+  }
+  m_labelKey = m_hosts[index].key;
+  SetWindowLongPtr(m_labelEdit, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(this));
+  m_labelEditBaseProc = reinterpret_cast<WNDPROC>(
+    SetWindowLongPtr(m_labelEdit, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(labelEditProc)));
+  SendMessage(m_labelEdit, EM_LIMITTEXT, 64, 0);
+  SendMessage(m_labelEdit, EM_SETCUEBANNER, TRUE, reinterpret_cast<LPARAM>(kLabelCue));
+  if (m_labelFont != 0) {
+    DeleteObject(m_labelFont);
+  }
+  m_labelFont = CreateFontW(-m_chrome.dipsToPixels(kLabelFontSize), 0, 0, 0, FW_NORMAL, FALSE, FALSE,
+                            FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+                            CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE,
+                            currentTheme().fontFamily);
+  SendMessage(m_labelEdit, WM_SETFONT, reinterpret_cast<WPARAM>(m_labelFont), FALSE);
+  SendMessage(m_labelEdit, EM_SETMARGINS, EC_LEFTMARGIN | EC_RIGHTMARGIN, 0);
+  Theme::applyControlTheme(m_labelEdit);
+  m_focus = ITEM_FIRST_HOST + static_cast<int>(index);
+  m_hostFocus = index;
+  placeLabelEdit();
+  SetFocus(m_labelEdit);
+  SendMessage(m_labelEdit, EM_SETSEL, 0, -1);
+  invalidate();
+}
+
+void HomePage::placeLabelEdit()
+{
+  if (m_labelEdit == 0) {
+    return;
+  }
+  size_t index = m_hosts.size();
+  for (size_t i = 0; i < m_hosts.size(); i++) {
+    if (m_hosts[i].key == m_labelKey) {
+      index = i;
+      break;
+    }
+  }
+  D2D1_RECT_F card = index < m_hosts.size() ? hostRect(index) : D2D1::RectF();
+  if (index >= m_hosts.size() || card.top < m_list.top || card.bottom > m_list.bottom) {
+    // Scrolled (partly) out of the grid viewport: hidden until it is back.
+    ShowWindow(m_labelEdit, SW_HIDE);
+    return;
+  }
+  D2D1_RECT_F row = chipRowRect(index);
+  float right = menuRect(index).left - kChipGap;
+  int lineHeight = m_chrome.dipsToPixels(kLabelFontSize) + 4;
+  HDC dc = GetDC(m_labelEdit);
+  if (dc != 0) {
+    HGDIOBJ old = SelectObject(dc, m_labelFont);
+    TEXTMETRIC metrics;
+    if (GetTextMetrics(dc, &metrics)) {
+      lineHeight = metrics.tmHeight;
+    }
+    SelectObject(dc, old);
+    ReleaseDC(m_labelEdit, dc);
+  }
+  int left = m_chrome.dipsToPixels(row.left + kChipPadding);
+  int width = (std::max)(0, m_chrome.dipsToPixels(right - kChipPadding) - left);
+  int top = m_chrome.dipsToPixels(row.top);
+  int height = m_chrome.dipsToPixels(row.bottom) - top;
+  SetWindowPos(m_labelEdit, HWND_TOP, left, top + (height - lineHeight - 2) / 2, width,
+               lineHeight + 2, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+}
+
+void HomePage::endLabelEdit(bool save)
+{
+  if (m_labelEdit == 0) {
+    return;
+  }
+  // Cleared first: destroying the field sends EN_KILLFOCUS, which calls this
+  // again.
+  HWND edit = m_labelEdit;
+  m_labelEdit = 0;
+  bool hadFocus = GetFocus() == edit;
+  std::wstring text;
+  int length = GetWindowTextLengthW(edit);
+  if (length > 0) {
+    text.resize(length + 1);
+    length = GetWindowTextW(edit, &text[0], length + 1);
+    text.resize(length > 0 ? length : 0);
+  }
+  if (hadFocus) {
+    // The focus goes back to the page before the field disappears.
+    SetFocus(m_hwnd);
+  }
+  DestroyWindow(edit);
+  size_t first = text.find_first_not_of(L" \t");
+  size_t last = text.find_last_not_of(L" \t");
+  text = first == std::wstring::npos ? std::wstring() : text.substr(first, last - first + 1);
+  if (save) {
+    StringStorage key = toStorage(m_labelKey);
+    StringStorage label = toStorage(text);
+    HostMetadata().setLabel(key.getString(), label.getString());
+    for (size_t i = 0; i < m_hosts.size(); i++) {
+      if (m_hosts[i].key == m_labelKey) {
+        m_hosts[i].label = text;
+      }
+    }
+  }
+  m_labelKey.clear();
+  invalidate();
+}
+
+void HomePage::updateOnlineStatus(fsv::shell::ProbeTrigger trigger)
+{
+  if (m_hwnd == 0 || !m_probe) {
+    return;
+  }
+  // Only the favorites show a status, and only while the setting is on and
+  // the page is on screen.
+  HWND root = GetAncestor(m_hwnd, GA_ROOT);
+  bool visible = IsWindowVisible(m_hwnd) && (root == 0 || !IsIconic(root));
+  bool enabled = m_showStatus && m_segment == SEGMENT_FAVORITES;
+  std::vector<std::wstring> onScreen;
+  for (size_t i = 0; i < m_hosts.size(); i++) {
+    D2D1_RECT_F rect = hostRect(i);
+    if (!m_hosts[i].key.empty() && !m_hosts[i].tunneled && rect.bottom > m_list.top &&
+        rect.top < m_list.bottom) {
+      onScreen.push_back(m_hosts[i].key);
+    }
+  }
+  std::vector<std::wstring> wanted;
+  unsigned int now = GetTickCount();
+  if (fsv::shell::probeRoundDue(m_rounds, enabled, visible, trigger, now)) {
+    m_rounds.started = true;
+    m_rounds.lastRound = now;
+    wanted = onScreen;
+  } else if (enabled && visible) {
+    // Between rounds: the first probe of cards that have no status yet
+    // (scrolled into view, added).
+    for (size_t i = 0; i < onScreen.size(); i++) {
+      if (m_online.count(onScreen[i]) == 0) {
+        wanted.push_back(onScreen[i]);
+      }
+    }
+  }
+  std::vector<std::wstring> targets = fsv::shell::probeTargets(wanted, m_probing);
+  for (size_t t = 0; t < targets.size(); t++) {
+    for (size_t i = 0; i < m_hosts.size(); i++) {
+      if (m_hosts[i].key == targets[t]) {
+        m_probing.insert(targets[t]);
+        m_probe->probe(targets[t], m_hosts[i].name, m_hosts[i].port);
+        break;
+      }
+    }
+  }
+}
+
+void HomePage::onProbeResult(OnlineProbeResult *result)
+{
+  std::unique_ptr<OnlineProbeResult> owned(result);
+  if (result == 0) {
+    return;
+  }
+  m_probing.erase(result->address);
+  m_online[result->address] = result->online;
+  invalidate();
 }
 
 void HomePage::onThemeChanged()
@@ -1768,28 +2087,30 @@ void HomePage::paintHost(size_t index)
   int item = ITEM_FIRST_HOST + static_cast<int>(index);
   D2D1_RECT_F rect = hostRect(index);
   bool hovered = m_hover == item;
-  bool pressed = m_pressed == item && !m_pressedStar;
-  bool focused = m_focus == item && GetFocus() == m_hwnd;
+  bool pressed = m_pressed == item && m_pressedPart == PART_BODY;
+  bool focused = m_focus == item && (GetFocus() == m_hwnd ||
+                                     (m_labelEdit != 0 && GetFocus() == m_labelEdit));
 
-  // The card: the field color with a border; a hover tint, a stronger one
-  // when pressed, and the accent ring when it has the focus.
+  // The card: a soft shadow (stronger when hovered), the field color, a
+  // faint border; a tint when pressed and the accent ring with the focus.
+  m_chrome.fillShadow(rect, kCardRadius, 0x000000,
+                      theme.cardShadowOpacity * (hovered ? 1.6f : 1.0f), kCardShadowBlur,
+                      kCardShadowOffset);
   m_chrome.fillRoundRect(rect, kCardRadius, theme.field);
   if (pressed) {
-    m_chrome.fillRoundRect(rect, kCardRadius, theme.hover);
-  } else if (hovered && !m_hoverStar) {
-    m_chrome.fillRoundRect(rect, kCardRadius, theme.hover, kCardHoverOpacity);
+    m_chrome.fillRoundRect(rect, kCardRadius, theme.hover, 0.6f);
   }
   if (focused) {
     m_chrome.drawRoundRect(rect, kCardRadius, theme.accent, 2.0f);
   } else {
-    m_chrome.drawRoundRect(rect, kCardRadius, hovered ? theme.disabledText : theme.border, 1.0f);
+    m_chrome.drawRoundRect(rect, kCardRadius, hovered ? theme.selectedHover : theme.border, 1.0f);
   }
 
   // Monitor icon on a brand-tinted tile.
   D2D1_RECT_F icon = D2D1::RectF(rect.left + kCardPadding, rect.top + kCardPadding,
                                  rect.left + kCardPadding + kCardIcon,
                                  rect.top + kCardPadding + kCardIcon);
-  m_chrome.fillRoundRect(icon, kFieldRadius, theme.selected);
+  m_chrome.fillRoundRect(icon, kCardIconRadius, theme.selected);
   float glyphInset = (kCardIcon - kCardGlyph) / 2.0f;
   paintIcon(IDR_LUCIDE_MONITOR, kGlyphHost, inflate(icon, -glyphInset), theme.selectedText,
             kCardGlyph - 2.0f);
@@ -1797,8 +2118,8 @@ void HomePage::paintHost(size_t index)
   // Star: filled on a favorite, an outline on the hovered card.
   if (row.favorite || hovered) {
     D2D1_RECT_F star = starRect(index);
-    bool starHovered = hovered && m_hoverStar;
-    if (m_pressed == item && m_pressedStar) {
+    bool starHovered = hovered && m_hoverPart == PART_STAR;
+    if (m_pressed == item && m_pressedPart == PART_STAR) {
       m_chrome.fillRoundRect(star, kStarBox / 2.0f, theme.pressed);
     } else if (starHovered) {
       m_chrome.fillRoundRect(star, kStarBox / 2.0f, theme.hover);
@@ -1816,12 +2137,107 @@ void HomePage::paintHost(size_t index)
 
   float textLeft = rect.left + kCardPadding;
   float textRight = rect.right - kCardPadding;
-  float nameTop = icon.bottom + 16.0f;
-  m_chrome.drawText(row.name.c_str(), D2D1::RectF(textLeft, nameTop, textRight, nameTop + 20.0f),
-                    theme.text, theme.fontSizeBody, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+  float nameTop = icon.bottom + 12.0f;
+  m_chrome.drawText(row.name.c_str(), D2D1::RectF(textLeft, nameTop, textRight, nameTop + 22.0f),
+                    theme.text, kCardNameSize, DWRITE_FONT_WEIGHT_BOLD);
   m_chrome.drawText(row.address.c_str(),
-                    D2D1::RectF(textLeft, nameTop + 20.0f, textRight, nameTop + 38.0f),
-                    theme.mutedText, theme.fontSizeSmall);
+                    D2D1::RectF(textLeft, nameTop + 22.0f, textRight, nameTop + 42.0f),
+                    theme.mutedText, theme.fontSizeSmall + 1.0f);
+
+  // Chips (or the label field being edited) and the menu button.
+  D2D1_RECT_F button = menuRect(index);
+  D2D1_RECT_F chips = chipRowRect(index);
+  chips.right = button.left - kChipGap;
+  if (m_labelEdit != 0 && row.key == m_labelKey) {
+    m_chrome.fillRoundRect(chips, kChipHeight / 2.0f, theme.field);
+    m_chrome.drawRoundRect(chips, kChipHeight / 2.0f, theme.accent, 1.5f);
+  } else {
+    paintChips(index, chips);
+  }
+  bool buttonHovered = hovered && m_hoverPart == PART_MENU;
+  if (m_pressed == item && m_pressedPart == PART_MENU) {
+    m_chrome.fillRoundRect(button, kMenuBox / 2.0f, theme.pressed);
+  } else if (buttonHovered) {
+    m_chrome.fillRoundRect(button, kMenuBox / 2.0f, theme.hover);
+  }
+  float menuInset = (kMenuBox - kMenuGlyph) / 2.0f;
+  paintIcon(IDR_LUCIDE_ELLIPSIS, 0xE712, inflate(button, -menuInset),
+            buttonHovered ? theme.text : theme.mutedText, kMenuGlyph - 2.0f);
+}
+
+void HomePage::paintChips(size_t index, const D2D1_RECT_F &row)
+{
+  // Favorites: the label and the online status (nothing while unknown or
+  // with the setting off). Recent: "Recent" and the time of the last
+  // connection.
+  const ThemeTokens &theme = currentTheme();
+  const HostRow &host = m_hosts[index];
+  const ThemeColor noDot = 0xFFFFFFFF;
+  // Neutral chips: the surface color, one step lighter than the card in the
+  // dark theme (where the card is the surface color).
+  ThemeColor neutral = Theme::isDark() ? theme.hover : theme.surface;
+  float x = row.left;
+  if (m_segment == SEGMENT_FAVORITES) {
+    if (!host.label.empty()) {
+      x = paintChip(x, row.right, row, host.label.c_str(), theme.selected, theme.selectedText,
+                    IDR_LUCIDE_TAG, noDot);
+    }
+    std::map<std::wstring, bool>::const_iterator status = m_online.find(host.key);
+    if (m_showStatus && !host.key.empty() && status != m_online.end()) {
+      if (status->second) {
+        paintChip(x, row.right, row, kChipOnline, theme.successSurface, theme.success, 0,
+                  theme.success);
+      } else {
+        paintChip(x, row.right, row, kChipOffline, neutral, theme.mutedText, 0,
+                  theme.disabledText);
+      }
+    }
+    return;
+  }
+  x = paintChip(x, row.right, row, kChipRecent, neutral, theme.mutedText, 0, noDot);
+  if (host.hasLastConnected) {
+    std::wstring when = fsv::shell::relativeTimeText(static_cast<unsigned long long>(_time64(0)),
+                                                     host.lastConnected);
+    paintChip(x, row.right, row, when.c_str(), neutral, theme.mutedText, IDR_LUCIDE_CLOCK,
+              noDot);
+  }
+}
+
+float HomePage::paintChip(float x, float right, const D2D1_RECT_F &row, const wchar_t *text,
+                          ThemeColor fill, ThemeColor color, int iconId, ThemeColor dot)
+{
+  const ThemeTokens &theme = currentTheme();
+  bool hasDot = dot != 0xFFFFFFFF;
+  float textWidth = m_chrome.measureText(text, theme.fontSizeSmall, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+  float lead = iconId != 0 ? kChipIcon + 5.0f : (hasDot ? kChipDot + 6.0f : 0.0f);
+  float width = std::ceil(kChipPadding + lead + textWidth + kChipPadding);
+  if (x > row.left) {
+    x += kChipGap;
+  }
+  if (x + width > right) {
+    // A long label is cut with an ellipsis when it is the first chip.
+    if (x > row.left || right - x < 2.0f * kChipPadding + lead + 24.0f) {
+      return x > row.left ? x - kChipGap : x;
+    }
+    width = right - x;
+  }
+  D2D1_RECT_F chip = D2D1::RectF(x, row.top, x + width, row.bottom);
+  m_chrome.fillRoundRect(chip, kChipHeight / 2.0f, fill);
+  float centerY = (row.top + row.bottom) / 2.0f;
+  float contentX = x + kChipPadding;
+  if (iconId != 0) {
+    paintIcon(iconId, kGlyphHistory,
+              D2D1::RectF(contentX, centerY - kChipIcon / 2.0f, contentX + kChipIcon,
+                          centerY + kChipIcon / 2.0f),
+              color, kChipIcon - 2.0f);
+  } else if (hasDot) {
+    m_chrome.fillEllipse(D2D1::Point2F(contentX + kChipDot / 2.0f, centerY), kChipDot / 2.0f,
+                         kChipDot / 2.0f, dot);
+  }
+  m_chrome.drawText(text, D2D1::RectF(contentX + lead, row.top, chip.right - kChipPadding + 2.0f,
+                                      row.bottom),
+                    color, theme.fontSizeSmall, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+  return chip.right;
 }
 
 void HomePage::paintEmptyState()

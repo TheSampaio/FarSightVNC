@@ -53,6 +53,9 @@ struct ThemeTokens
   ThemeColor accentDisabled;     // Primary button disabled: a pale brand tint, not gray.
   ThemeColor accentDisabledText; // Its label.
   ThemeColor headerWash;   // Top of the header band of a page, fading to background.
+  ThemeColor success;      // "Online": text and dot.
+  ThemeColor successSurface; // Background of an "Online" chip.
+  float cardShadowOpacity; // Soft shadow under the cards of a page.
 
   // FarSight brand: the blues of the logo (assets/images/logo-far-sigh-vnc.png),
   // the same in both palettes. The brand panel of the Home page is a vertical
@@ -111,6 +114,9 @@ inline constexpr ThemeTokens kLightTheme = {
   .accentDisabled     = 0xB3CDF8,
   .accentDisabledText = 0xFFFFFF,
   .headerWash     = 0xEAF1FF,
+  .success        = 0x15803D,
+  .successSurface = 0xDCFCE7,
+  .cardShadowOpacity = 0.10f,
 
   .brandGradientTop    = 0x015BE5,
   .brandGradientBottom = 0x011064,
@@ -162,6 +168,9 @@ inline constexpr ThemeTokens kDarkTheme = {
   .accentDisabled     = 0x1B3A6E,
   .accentDisabledText = 0x8FA9D6,
   .headerWash     = 0x14203A,
+  .success        = 0x4ADE80,
+  .successSurface = 0x12321F,
+  .cardShadowOpacity = 0.45f,
 
   .brandGradientTop    = 0x015BE5,
   .brandGradientBottom = 0x011064,

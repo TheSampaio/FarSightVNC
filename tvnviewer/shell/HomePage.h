@@ -21,11 +21,15 @@
 #define _HOME_PAGE_H_
 
 #include "HomeActions.h"
+#include "OnlineProbe.h"
+#include "OnlineProbeSchedule.h"
 #include "client-config-lib/ConnectionConfig.h"
 #include "client-config-lib/ConnectionFavorites.h"
 #include "gui/d2d/ChromeRenderer.h"
 
+#include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -39,11 +43,18 @@
 // IME and accessibility), the Connect button, the connection options row, a
 // Favorites | Recent tab pair with counts and the
 // hosts of the chosen segment (ConnectionFavorites, ConnectionHistory) as a
-// responsive grid of cards (HomeLayout.h), drawn with ChromeRenderer.
+// responsive grid of cards (HomeLayout.h), drawn with ChromeRenderer. A
+// card shows a monitor tile, the name, "host:port", a star and a menu button
+// (the menu of the host), and chips: on Favorites the label of the computer
+// and its online status (OnlineProbe, while the setting is on), on Recent the
+// time of the last connection (HostMetadata keeps both in FarSightVNC's own
+// key).
 //
 // Mouse: a click on a card selects it, a double click connects; the star of
 // a card (shown on a favorite and on the hovered card) adds or removes the
-// favorite; the right button opens the menu of a host.
+// favorite; the menu button and the right button open the menu of a host,
+// where "Edit label..." edits the label of a favorite in place, inside the
+// card (Enter or leaving the field saves it, Esc cancels).
 //
 // Keyboard: Tab and Shift+Tab move between the field, the buttons, the
 // segmented control (one tab stop), the card grid (one tab stop) and the
@@ -93,11 +104,28 @@ private:
     SEGMENT_RECENT
   };
 
+  // Parts of a card under the pointer.
+  enum CardPart
+  {
+    PART_BODY,
+    PART_STAR,
+    PART_MENU
+  };
+
   struct HostRow
   {
     std::wstring host;     // As saved and connected to.
     std::wstring name;     // Host without the port.
-    std::wstring address;  // Host and port.
+    std::wstring address;  // "host:port", as shown.
+    // HostMetadata::canonicalAddress(): the key of its label, last
+    // connection and online status; empty when the host cannot be parsed.
+    std::wstring key;
+    int port;
+    // An SSH path ("gw/host"): never probed directly.
+    bool tunneled;
+    std::wstring label;
+    bool hasLastConnected;
+    unsigned long long lastConnected;
     bool favorite;
     bool inHistory;
   };
@@ -105,6 +133,7 @@ private:
   static bool registerClass();
   static LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam);
   static LRESULT CALLBACK editProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam);
+  static LRESULT CALLBACK labelEditProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam);
   LRESULT onMessage(UINT message, WPARAM wParam, LPARAM lParam);
   // Keys of the page and of the field; true when handled.
   bool onKey(WPARAM key, bool fromEdit);
@@ -131,6 +160,12 @@ private:
   void paintIcon(int resourceId, wchar_t glyph, const D2D1_RECT_F &box, ThemeColor color,
                  float glyphSize, bool filled = false);
   void paintHost(size_t index);
+  // Chips of the card at the bottom left, from left to right until right.
+  void paintChips(size_t index, const D2D1_RECT_F &row);
+  // One chip at x on the row; returns its right edge, or x when it does not
+  // fit before right (then nothing is drawn).
+  float paintChip(float x, float right, const D2D1_RECT_F &row, const wchar_t *text,
+                  ThemeColor fill, ThemeColor color, int iconId, ThemeColor dot);
   void paintEmptyState();
 
   // Rectangle of a fixed item in DIPs, page coordinates.
@@ -140,13 +175,15 @@ private:
   D2D1_RECT_F cardGridRect(size_t index) const;
   // Rectangle of a card in page coordinates, as painted (scroll applied).
   D2D1_RECT_F hostRect(size_t index) const;
-  // Favorite toggle of a card, page coordinates.
+  // Favorite toggle, menu button and chip row of a card, page coordinates.
   D2D1_RECT_F starRect(size_t index) const;
+  D2D1_RECT_F menuRect(size_t index) const;
+  D2D1_RECT_F chipRowRect(size_t index) const;
   bool isFocusable(int item) const;
-  // Item under a client point in pixels; *onStar (optional) tells whether the
-  // point is on the star of the card.
-  int hitTest(LPARAM lParam, bool *onStar = 0) const;
-  void setHover(int item, bool onStar);
+  // Item under a client point in pixels; *part (optional) receives the
+  // CardPart of a card under it.
+  int hitTest(LPARAM lParam, int *part = 0) const;
+  void setHover(int item, int part);
   void setFocusItem(int item);
   void moveFocus(bool forward);
   // Arrow keys in the grid (HomeLayout.h gridMove()).
@@ -161,6 +198,15 @@ private:
   void showHostMenu(size_t index, const POINT *screenPoint);
   // Adds the host to the favorites or removes it, then reloads the page.
   void toggleFavorite(size_t index);
+  // In-place label editor of a favorite card (a native EDIT over its chip
+  // row); endLabelEdit() saves the text (save) or drops it.
+  void beginLabelEdit(size_t index);
+  void endLabelEdit(bool save);
+  void placeLabelEdit();
+  // Starts the online probes that are due (OnlineProbeSchedule.h), and the
+  // first probe of any card on screen without a status yet.
+  void updateOnlineStatus(fsv::shell::ProbeTrigger trigger);
+  void onProbeResult(OnlineProbeResult *result);
   std::wstring fieldText() const;
   // Theme::changedMessage(): the GDI brush and the native field follow the
   // new palette, the drawn part is painted again.
@@ -172,6 +218,11 @@ private:
   HWND m_edit;
   WNDPROC m_editBaseProc;
   HFONT m_editFont;
+  // Label editor (0 when not editing), the card it edits and its font.
+  HWND m_labelEdit;
+  WNDPROC m_labelEditBaseProc;
+  HFONT m_labelFont;
+  std::wstring m_labelKey;
   HBRUSH m_fieldBrush;
   HomeActions *m_actions;
   ChromeRenderer m_chrome;
@@ -225,10 +276,10 @@ private:
   float m_scroll;
 
   int m_hover;
-  // The pointer is on the star of the hovered card.
-  bool m_hoverStar;
+  // CardPart of the hovered card under the pointer.
+  int m_hoverPart;
   int m_pressed;
-  bool m_pressedStar;
+  int m_pressedPart;
   int m_focus;
   // Host that has the tab stop of the grid.
   size_t m_hostFocus;
@@ -237,6 +288,15 @@ private:
   bool m_connecting;
   // Cleared by the destructor: the menu of a host runs a modal loop.
   std::shared_ptr<bool> m_alive;
+
+  // Online status of the favorites ("Show online status of saved
+  // computers"): the results by HostRow::key (absent: unknown), the probes
+  // still running and the rounds.
+  bool m_showStatus;
+  std::unique_ptr<OnlineProbe> m_probe;
+  std::map<std::wstring, bool> m_online;
+  std::set<std::wstring> m_probing;
+  fsv::shell::ProbeRounds m_rounds;
 };
 
 #endif

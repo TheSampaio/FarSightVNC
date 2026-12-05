@@ -7,7 +7,8 @@ add_executable(viewer-favorites-test
   ShellShortcutsTest.cpp
   HostAddressTest.cpp
   HostMetadataTest.cpp
-  OnlineProbeTest.cpp)
+  OnlineProbeTest.cpp
+  HomeCardTextTest.cpp)
 
 fsv_configure_executable(viewer-favorites-test)
 target_include_directories(viewer-favorites-test PRIVATE ${FSV_ROOT})
