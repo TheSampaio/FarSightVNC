@@ -31,3 +31,7 @@ resources (`tvnviewer/tvnviewer.rc`) and drawn with Direct2D
 | `icons/clock.svg` | `clock` (Recent tab and last-connected chip of the Home page) |
 | `icons/ellipsis-vertical.svg` | `ellipsis-vertical` (menu button of a host card) |
 | `icons/tag.svg` | `tag` (label chip of a host card) |
+| `icons/chevron-up.svg` | `chevron-up` (expanded "Connection options" row of the Home page) |
+| `icons/refresh-cw.svg` | `refresh-cw` (reconnect panel of a session tab) |
+| `icons/wifi-off.svg` | `wifi-off` (connection lost state of the reconnect panel) |
+| `icons/circle-alert.svg` | `circle-alert` (authentication error panel of a session tab) |
