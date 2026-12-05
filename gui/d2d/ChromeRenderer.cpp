@@ -19,6 +19,7 @@
 // Modified for FarSightVNC on 2026-11-12: drawSvgIcon() draws the embedded Lucide SVG icons (SvgIconCache).
 // Modified for FarSightVNC on 2026-11-12: drawIconResource() draws an ICON resource of the executable.
 // Modified for FarSightVNC on 2026-12-05: fillGradientRect() and filled SVG icons (brand panel of the Home page).
+// Modified for FarSightVNC on 2026-12-05: gradient round rects, ellipses, Bezier paths (dotted strokes), lines, soft shadows and stroke opacity (Home page v2).
 //
 
 #include "ChromeRenderer.h"
@@ -166,6 +167,7 @@ ChromeRenderer::ChromeRenderer()
   m_layeredBitmap(0),
   m_layeredOldBitmap(0),
   m_brush(0),
+  m_dotStyle(0),
   m_svgSupport(-1),
   m_svgIcons(new SvgIconCache)
 {
@@ -183,6 +185,7 @@ ChromeRenderer::~ChromeRenderer()
     safeRelease(m_formats[i].format);
   }
   safeRelease(m_ellipsis);
+  safeRelease(m_dotStyle);
 }
 
 ID2D1Factory *ChromeRenderer::getD2DFactory()
@@ -480,7 +483,7 @@ void ChromeRenderer::popClip()
 }
 
 void ChromeRenderer::drawRoundRect(const D2D1_RECT_F &rect, float radius, ThemeColor color,
-                                   float strokeWidth)
+                                   float strokeWidth, float opacity)
 {
   // The stroke is centered on the outline: inset it by half its width so
   // that it stays inside rect.
@@ -488,7 +491,124 @@ void ChromeRenderer::drawRoundRect(const D2D1_RECT_F &rect, float radius, ThemeC
   D2D1_RECT_F inner = D2D1::RectF(rect.left + inset, rect.top + inset,
                                   rect.right - inset, rect.bottom - inset);
   m_target->DrawRoundedRectangle(D2D1::RoundedRect(inner, radius, radius),
-                                 brush(color), strokeWidth);
+                                 brush(color, opacity), strokeWidth);
+}
+
+void ChromeRenderer::fillGradientRoundRect(const D2D1_RECT_F &rect, float radius,
+                                           D2D1_POINT_2F start, D2D1_POINT_2F end,
+                                           ThemeColor from, ThemeColor to, float fromOpacity,
+                                           float toOpacity)
+{
+  D2D1_GRADIENT_STOP stops[2];
+  stops[0].position = 0.0f;
+  stops[0].color = toColor(from);
+  stops[0].color.a = fromOpacity;
+  stops[1].position = 1.0f;
+  stops[1].color = toColor(to);
+  stops[1].color.a = toOpacity;
+  D2D1_ROUNDED_RECT shape = D2D1::RoundedRect(rect, radius, radius);
+  ID2D1GradientStopCollection *collection = 0;
+  ID2D1LinearGradientBrush *gradient = 0;
+  if (SUCCEEDED(m_target->CreateGradientStopCollection(stops, 2, &collection)) &&
+      SUCCEEDED(m_target->CreateLinearGradientBrush(
+        D2D1::LinearGradientBrushProperties(start, end), collection, &gradient))) {
+    m_target->FillRoundedRectangle(shape, gradient);
+  } else {
+    // Without a gradient brush: the first color alone.
+    m_target->FillRoundedRectangle(shape, brush(from, fromOpacity));
+  }
+  safeRelease(gradient);
+  safeRelease(collection);
+}
+
+void ChromeRenderer::fillEllipse(D2D1_POINT_2F center, float radiusX, float radiusY,
+                                 ThemeColor color, float opacity)
+{
+  m_target->FillEllipse(D2D1::Ellipse(center, radiusX, radiusY), brush(color, opacity));
+}
+
+void ChromeRenderer::drawLine(D2D1_POINT_2F from, D2D1_POINT_2F to, ThemeColor color,
+                              float strokeWidth, float opacity)
+{
+  m_target->DrawLine(from, to, brush(color, opacity), strokeWidth);
+}
+
+ID2D1PathGeometry *ChromeRenderer::createPath(D2D1_POINT_2F start,
+                                              const D2D1_BEZIER_SEGMENT *segments, size_t count,
+                                              bool closed)
+{
+  ID2D1Factory *factory = getD2DFactory();
+  ID2D1PathGeometry *path = 0;
+  if (factory == 0 || FAILED(factory->CreatePathGeometry(&path))) {
+    return 0;
+  }
+  ID2D1GeometrySink *sink = 0;
+  if (FAILED(path->Open(&sink))) {
+    path->Release();
+    return 0;
+  }
+  sink->BeginFigure(start, closed ? D2D1_FIGURE_BEGIN_FILLED : D2D1_FIGURE_BEGIN_HOLLOW);
+  sink->AddBeziers(segments, static_cast<UINT32>(count));
+  sink->EndFigure(closed ? D2D1_FIGURE_END_CLOSED : D2D1_FIGURE_END_OPEN);
+  HRESULT result = sink->Close();
+  sink->Release();
+  if (FAILED(result)) {
+    path->Release();
+    return 0;
+  }
+  return path;
+}
+
+void ChromeRenderer::fillPath(D2D1_POINT_2F start, const D2D1_BEZIER_SEGMENT *segments,
+                              size_t count, ThemeColor color, float opacity)
+{
+  ID2D1PathGeometry *path = createPath(start, segments, count, true);
+  if (path != 0) {
+    m_target->FillGeometry(path, brush(color, opacity));
+    path->Release();
+  }
+}
+
+void ChromeRenderer::strokePath(D2D1_POINT_2F start, const D2D1_BEZIER_SEGMENT *segments,
+                                size_t count, ThemeColor color, float strokeWidth, float opacity,
+                                bool dotted)
+{
+  ID2D1StrokeStyle *style = 0;
+  if (dotted) {
+    if (m_dotStyle == 0 && getD2DFactory() != 0) {
+      // A zero-length dash with round caps is a round dot; the gap is in
+      // stroke widths.
+      float dashes[2] = { 0.0f, 2.5f };
+      getD2DFactory()->CreateStrokeStyle(
+        D2D1::StrokeStyleProperties(D2D1_CAP_STYLE_ROUND, D2D1_CAP_STYLE_ROUND,
+                                    D2D1_CAP_STYLE_ROUND, D2D1_LINE_JOIN_ROUND, 10.0f,
+                                    D2D1_DASH_STYLE_CUSTOM, 0.0f),
+        dashes, 2, &m_dotStyle);
+    }
+    style = m_dotStyle;
+  }
+  ID2D1PathGeometry *path = createPath(start, segments, count, false);
+  if (path != 0) {
+    m_target->DrawGeometry(path, brush(color, opacity), strokeWidth, style);
+    path->Release();
+  }
+}
+
+void ChromeRenderer::fillShadow(const D2D1_RECT_F &rect, float radius, ThemeColor color,
+                                float opacity, float blur, float offsetY)
+{
+  // Concentric rounded rects, each a little larger and fainter: the sum
+  // approximates a blurred edge without an effect (works on every target).
+  const int steps = 6;
+  float step = blur / static_cast<float>(steps);
+  for (int i = steps; i >= 1; i--) {
+    float grow = step * static_cast<float>(i) - blur / 2.0f;
+    D2D1_RECT_F ring = D2D1::RectF(rect.left - grow, rect.top - grow + offsetY,
+                                   rect.right + grow, rect.bottom + grow + offsetY);
+    float ringRadius = radius + (grow > 0.0f ? grow : 0.0f);
+    m_target->FillRoundedRectangle(D2D1::RoundedRect(ring, ringRadius, ringRadius),
+                                   brush(color, opacity / static_cast<float>(steps)));
+  }
 }
 
 IDWriteTextFormat *ChromeRenderer::getTextFormat(float fontSize, DWRITE_FONT_WEIGHT weight)

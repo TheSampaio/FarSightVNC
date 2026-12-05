@@ -19,6 +19,7 @@
 // Modified for FarSightVNC on 2026-11-12: drawSvgIcon() draws the embedded Lucide SVG icons (SvgIconCache).
 // Modified for FarSightVNC on 2026-11-12: drawIconResource() draws an ICON resource of the executable.
 // Modified for FarSightVNC on 2026-12-05: fillGradientRect() and filled SVG icons (brand panel of the Home page).
+// Modified for FarSightVNC on 2026-12-05: gradient round rects, ellipses, Bezier paths (dotted strokes), lines, soft shadows and stroke opacity (Home page v2).
 //
 
 #ifndef _CHROME_RENDERER_H_
@@ -83,10 +84,31 @@ public:
   void fillRoundRect(const D2D1_RECT_F &rect, float radius, ThemeColor color,
                      float opacity = 1.0f);
   void drawRoundRect(const D2D1_RECT_F &rect, float radius, ThemeColor color,
-                     float strokeWidth = 1.0f);
+                     float strokeWidth = 1.0f, float opacity = 1.0f);
   // Fills rect with a vertical linear gradient from top (its top edge) to
   // bottom (its bottom edge).
   void fillGradientRect(const D2D1_RECT_F &rect, ThemeColor top, ThemeColor bottom);
+  // Fills a rounded rect (radius 0: a rect) with a linear gradient from
+  // start (color from at fromOpacity) to end (color to at toOpacity).
+  void fillGradientRoundRect(const D2D1_RECT_F &rect, float radius, D2D1_POINT_2F start,
+                             D2D1_POINT_2F end, ThemeColor from, ThemeColor to,
+                             float fromOpacity = 1.0f, float toOpacity = 1.0f);
+  void fillEllipse(D2D1_POINT_2F center, float radiusX, float radiusY, ThemeColor color,
+                   float opacity = 1.0f);
+  void drawLine(D2D1_POINT_2F from, D2D1_POINT_2F to, ThemeColor color, float strokeWidth = 1.0f,
+                float opacity = 1.0f);
+  // A path of cubic Bezier segments from start: fillPath() closes and fills
+  // it, strokePath() draws its outline (dotted: round dots spaced by the
+  // stroke width, for a connection line).
+  void fillPath(D2D1_POINT_2F start, const D2D1_BEZIER_SEGMENT *segments, size_t count,
+                ThemeColor color, float opacity = 1.0f);
+  void strokePath(D2D1_POINT_2F start, const D2D1_BEZIER_SEGMENT *segments, size_t count,
+                  ThemeColor color, float strokeWidth, float opacity = 1.0f, bool dotted = false);
+  // Soft shadow under a rounded rect: rings of color growing by blur DIPs
+  // around rect moved down by offsetY, fading out, opacity in total at the
+  // center. Drawn before the shape it belongs to.
+  void fillShadow(const D2D1_RECT_F &rect, float radius, ThemeColor color, float opacity,
+                  float blur, float offsetY);
   // Restricts the next draw calls to rect (axis-aligned, pixel edges, no
   // antialiasing) until the matching popClip(); pairs nest. Only between
   // beginDraw() and endDraw().
@@ -154,6 +176,10 @@ private:
   bool createTarget();
   void discardTarget();
   ID2D1SolidColorBrush *brush(ThemeColor color, float opacity = 1.0f);
+  // Path geometry of the Bezier segments (closed or open); the caller
+  // releases it. 0 on failure.
+  ID2D1PathGeometry *createPath(D2D1_POINT_2F start, const D2D1_BEZIER_SEGMENT *segments,
+                                size_t count, bool closed);
   bool prepareLayeredBitmap();
   void releaseLayeredBitmap();
   // Bitmap of an ICON resource at pixelSize, from the cache or loaded now;
@@ -198,6 +224,9 @@ private:
   SIZE m_layeredSize;     // Size of the window.
   SIZE m_layeredBitmapSize;
   ID2D1SolidColorBrush *m_brush;
+  // Round-dot stroke of strokePath() (a factory resource: kept across
+  // targets), created on first use.
+  ID2D1StrokeStyle *m_dotStyle;
   // -1: not checked yet for the current target.
   int m_svgSupport;
   // Parsed SVG icons of the current target (released with it).
