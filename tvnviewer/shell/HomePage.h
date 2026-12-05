@@ -30,8 +30,9 @@
 #include <vector>
 
 // Start screen of a shell window, in the style of AnyDesk and RustDesk: a
-// brand panel on the left (the FarSight gradient with the logo, listening
-// mode, the version and Settings; hidden in a very narrow window) and a
+// brand panel on the left (the FarSight gradient with a decorative curve, the
+// logo, the Home entry, listening mode, Settings and the version; hidden in a
+// very narrow window) and a
 // content column with the address field (a native borderless EDIT inside a
 // drawn rounded box, for IME and accessibility), the Connect button, the
 // connection options action, a Favorites | Recent segmented control and the
@@ -195,6 +196,8 @@ private:
   D2D1_RECT_F m_logo;
   D2D1_RECT_F m_appName;
   D2D1_RECT_F m_appSubtitle;
+  // "Home" entry of the panel, always selected (the page shown).
+  D2D1_RECT_F m_navHome;
   D2D1_RECT_F m_listen;
   D2D1_RECT_F m_version;
   D2D1_RECT_F m_settings;

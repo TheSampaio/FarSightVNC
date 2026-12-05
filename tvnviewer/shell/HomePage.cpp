@@ -53,6 +53,7 @@ const wchar_t kListen[] = L"Listening mode";
 const wchar_t kListenOff[] = L"Off";
 const wchar_t kListenOnFormat[] = L"On \x00B7 port %d";
 const wchar_t kSettings[] = L"Settings";
+const wchar_t kNavHome[] = L"Home";
 const wchar_t kVersionFormat[] = L"Version %s";
 const wchar_t kFavorites[] = L"Favorites";
 const wchar_t kRecents[] = L"Recent";
@@ -74,32 +75,46 @@ const wchar_t kGlyphSettings = 0xE713;    // Setting
 const wchar_t kGlyphFavorite = 0xE735;    // FavoriteStarFill
 const wchar_t kGlyphNotFavorite = 0xE734; // FavoriteStar
 const wchar_t kGlyphHistory = 0xE81C;     // History
+const wchar_t kGlyphHome = 0xE80F;        // Home
+const wchar_t kGlyphInfo = 0xE946;        // Info
 
 // Layout in DIPs.
 // Brand panel on the left (hidden in a window narrower than
-// kSidebarMinWindow, where the content needs the room): the logo, the name,
-// listening mode, the version and Settings.
-const float kSidebarWidth = 232.0f;
+// kSidebarMinWindow, where the content needs the room): a decorative curve
+// in its top right corner, the logo, the name, the Home entry, listening
+// mode, and at the bottom Settings and the version under a divider.
+const float kSidebarWidth = 248.0f;
 const float kSidebarMinWindow = 560.0f;
 const float kSidebarPadding = 24.0f;
 const float kSidebarTop = 32.0f;
-const float kLogoSize = 48.0f;
-const float kAppNameSize = 20.0f;
-const float kAppNameHeight = 28.0f;
+const float kLogoSize = 60.0f;
+const float kAppNameSize = 22.0f;
+const float kAppNameHeight = 30.0f;
 const float kAppSubtitleHeight = 20.0f;
 const float kSidebarItemInset = 12.0f;
-const float kListenTop = 176.0f;
-const float kListenHeight = 64.0f;
-const float kListenRadius = 10.0f;
-const float kListenFillOpacity = 0.10f;
+const float kNavTop = 188.0f;
+const float kNavHeight = 44.0f;
+const float kNavRadius = 10.0f;
+// Fill of the selected entry: white over the gradient.
+const float kNavSelectedOpacity = 0.16f;
+const float kListenGap = 16.0f;
+const float kListenHeight = 68.0f;
+const float kListenRadius = 12.0f;
+const float kListenFillOpacity = 0.08f;
+const float kListenBorderOpacity = 0.20f;
 const float kSwitchWidth = 36.0f;
 const float kSwitchHeight = 20.0f;
 const float kSwitchKnob = 14.0f;
 const float kSwitchOffOpacity = 0.30f;
 const float kSidebarButtonHeight = 40.0f;
-const float kSidebarBottom = 16.0f;
-const float kVersionHeight = 20.0f;
+const float kSidebarBottom = 12.0f;
+const float kVersionHeight = 36.0f;
+const float kDividerGap = 12.0f;
+const float kDividerOpacity = 0.18f;
 const float kSidebarGlyph = 18.0f;
+// Decorative curve: translucent white shapes in the top right corner.
+const float kSwooshOpacity = 0.07f;
+const float kSwooshLineOpacity = 0.22f;
 // Content column right of the panel.
 const float kContentMaxWidth = 880.0f;
 const float kSideMargin = 40.0f;
@@ -256,7 +271,7 @@ HomePage::HomePage(HWND shell, HomeActions *actions)
   D2D1_RECT_F empty = D2D1::RectF();
   m_heading = m_subtitle = m_field = m_connect = m_options = m_listen = empty;
   m_segments = m_segmentFavorites = m_segmentRecent = m_list = empty;
-  m_sidebar = m_logo = m_appName = m_appSubtitle = m_version = m_settings = empty;
+  m_sidebar = m_logo = m_appName = m_appSubtitle = m_navHome = m_version = m_settings = empty;
   wchar_t version[64];
   swprintf_s(version, kVersionFormat, SettingsSections::productVersion().c_str());
   m_versionText = version;
@@ -824,7 +839,8 @@ void HomePage::layout()
 void HomePage::layoutSidebar(float width, float height)
 {
   D2D1_RECT_F empty = D2D1::RectF();
-  m_sidebar = m_logo = m_appName = m_appSubtitle = m_listen = m_version = m_settings = empty;
+  m_sidebar = m_logo = m_appName = m_appSubtitle = m_navHome = m_listen = m_version =
+    m_settings = empty;
   if (width < kSidebarMinWindow) {
     return;
   }
@@ -833,22 +849,25 @@ void HomePage::layoutSidebar(float width, float height)
   float right = kSidebarWidth - kSidebarPadding;
   float y = kSidebarTop;
   m_logo = D2D1::RectF(left, y, left + kLogoSize, y + kLogoSize);
-  y += kLogoSize + 12.0f;
+  y += kLogoSize + 14.0f;
   m_appName = D2D1::RectF(left, y, right, y + kAppNameHeight);
   y += kAppNameHeight;
   m_appSubtitle = D2D1::RectF(left, y, right, y + kAppSubtitleHeight);
-  m_listen = D2D1::RectF(kSidebarItemInset, kListenTop, kSidebarWidth - kSidebarItemInset,
-                         kListenTop + kListenHeight);
+  m_navHome = D2D1::RectF(kSidebarItemInset, kNavTop, kSidebarWidth - kSidebarItemInset,
+                          kNavTop + kNavHeight);
+  y = m_navHome.bottom + kListenGap;
+  m_listen = D2D1::RectF(kSidebarItemInset, y, kSidebarWidth - kSidebarItemInset,
+                         y + kListenHeight);
 
-  // Settings at the bottom, the version above it; in a short window they
+  // The version at the bottom, Settings above it; in a short window they
   // stop below the listening block (and are clipped by the window edge).
-  float spacing = currentTheme().spacingSmall;
-  float bottom = (std::max)(height - kSidebarBottom,
-                            m_listen.bottom + kSectionGap + kVersionHeight + kSidebarButtonHeight);
-  m_settings = D2D1::RectF(kSidebarItemInset, bottom - kSidebarButtonHeight,
-                           kSidebarWidth - kSidebarItemInset, bottom);
-  m_version = D2D1::RectF(left, m_settings.top - kVersionHeight - spacing, right,
-                          m_settings.top - spacing);
+  float bottom = (std::max)(height - kSidebarBottom, m_listen.bottom + kSectionGap +
+                                                         kDividerGap + kSidebarButtonHeight +
+                                                         kVersionHeight);
+  m_version = D2D1::RectF(kSidebarItemInset, bottom - kVersionHeight,
+                          kSidebarWidth - kSidebarItemInset, bottom);
+  m_settings = D2D1::RectF(kSidebarItemInset, m_version.top - kSidebarButtonHeight,
+                           kSidebarWidth - kSidebarItemInset, m_version.top);
 }
 
 void HomePage::placeEdit()
@@ -1390,15 +1409,44 @@ void HomePage::paintSidebar()
   bool focused = GetFocus() == m_hwnd;
   m_chrome.fillGradientRect(m_sidebar, theme.brandGradientTop, theme.brandGradientBottom);
 
+  // Decorative curve in the top right corner: a translucent crescent with a
+  // brighter line along its inner edge, clipped to the panel.
+  m_chrome.pushClip(m_sidebar);
+  float w = m_sidebar.right;
+  m_chrome.fillEllipse(D2D1::Point2F(w + 6.0f, 18.0f), 112.0f, 96.0f, theme.brandText,
+                       kSwooshOpacity);
+  D2D1_BEZIER_SEGMENT crescent[2] = {
+    { D2D1::Point2F(w * 0.52f, 70.0f), D2D1::Point2F(w * 0.78f, 150.0f), D2D1::Point2F(w, 178.0f) },
+    { D2D1::Point2F(w * 0.86f, 120.0f), D2D1::Point2F(w * 0.70f, 40.0f), D2D1::Point2F(w * 0.56f, 0.0f) },
+  };
+  m_chrome.fillPath(D2D1::Point2F(w * 0.30f, 0.0f), crescent, 2, theme.brandText, kSwooshOpacity);
+  D2D1_BEZIER_SEGMENT line[1] = {
+    { D2D1::Point2F(w * 0.56f, 64.0f), D2D1::Point2F(w * 0.80f, 140.0f), D2D1::Point2F(w + 2.0f, 166.0f) },
+  };
+  m_chrome.strokePath(D2D1::Point2F(w * 0.34f, 0.0f), line, 1, theme.brandText, 1.5f,
+                      kSwooshLineOpacity);
+  m_chrome.popClip();
+
   if (!m_chrome.drawIconResource(IDI_APPICON, m_logo)) {
     m_chrome.fillRoundRect(m_logo, kFieldRadius, theme.brandText, kListenFillOpacity);
   }
-  m_chrome.drawText(kAppName, m_appName, theme.brandText, kAppNameSize,
-                    DWRITE_FONT_WEIGHT_SEMI_BOLD);
-  m_chrome.drawText(kAppSubtitle, m_appSubtitle, theme.brandMutedText, theme.fontSizeBody - 1.0f);
+  m_chrome.drawText(kAppName, m_appName, theme.brandText, kAppNameSize, DWRITE_FONT_WEIGHT_BOLD);
+  m_chrome.drawText(kAppSubtitle, m_appSubtitle, theme.brandMutedText, theme.fontSizeBody);
 
-  // Listening mode: one button with a switch, translucent white over the
-  // gradient (stronger when hovered or pressed).
+  // Home: the page shown, as the selected entry (a lighter pill).
+  m_chrome.fillRoundRect(m_navHome, kNavRadius, theme.brandHover, kNavSelectedOpacity);
+  float navY = (m_navHome.top + m_navHome.bottom) / 2.0f;
+  float navLeft = m_navHome.left + kSidebarPadding - kSidebarItemInset;
+  paintIcon(IDR_LUCIDE_HOUSE, kGlyphHome,
+            D2D1::RectF(navLeft, navY - kSidebarGlyph / 2.0f, navLeft + kSidebarGlyph,
+                        navY + kSidebarGlyph / 2.0f),
+            theme.brandText, kSidebarGlyph - 2.0f);
+  m_chrome.drawText(kNavHome, D2D1::RectF(navLeft + kSidebarGlyph + 12.0f, m_navHome.top,
+                                          m_navHome.right, m_navHome.bottom),
+                    theme.brandText, theme.fontSizeBody, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+
+  // Listening mode: a card with a switch, translucent white over the
+  // gradient with a faint border (stronger when hovered or pressed).
   bool listening = m_actions->isListening();
   float fill = kListenFillOpacity;
   if (m_pressed == ITEM_LISTEN) {
@@ -1407,6 +1455,7 @@ void HomePage::paintSidebar()
     fill += theme.brandHoverOpacity;
   }
   m_chrome.fillRoundRect(m_listen, kListenRadius, theme.brandHover, fill);
+  m_chrome.drawRoundRect(m_listen, kListenRadius, theme.brandText, 1.0f, kListenBorderOpacity);
   float centerY = (m_listen.top + m_listen.bottom) / 2.0f;
   float iconLeft = m_listen.left + 14.0f;
   paintIcon(IDR_LUCIDE_RADIO, kGlyphListen,
@@ -1445,14 +1494,15 @@ void HomePage::paintSidebar()
     m_chrome.drawRoundRect(m_listen, kListenRadius, theme.brandText, 2.0f);
   }
 
-  // Version and Settings at the bottom.
-  m_chrome.drawText(m_versionText.c_str(), m_version, theme.brandMutedText, theme.fontSizeSmall);
+  // A divider, Settings and the version at the bottom.
+  float dividerY = m_settings.top - kDividerGap + 0.5f;
+  m_chrome.drawLine(D2D1::Point2F(m_settings.left, dividerY),
+                    D2D1::Point2F(m_settings.right, dividerY), theme.brandText, 1.0f,
+                    kDividerOpacity);
   if (m_pressed == ITEM_SETTINGS) {
-    m_chrome.fillRoundRect(m_settings, theme.cornerRadius, theme.brandHover,
-                           theme.brandPressedOpacity);
+    m_chrome.fillRoundRect(m_settings, kNavRadius, theme.brandHover, theme.brandPressedOpacity);
   } else if (m_hover == ITEM_SETTINGS) {
-    m_chrome.fillRoundRect(m_settings, theme.cornerRadius, theme.brandHover,
-                           theme.brandHoverOpacity);
+    m_chrome.fillRoundRect(m_settings, kNavRadius, theme.brandHover, theme.brandHoverOpacity);
   }
   float settingsY = (m_settings.top + m_settings.bottom) / 2.0f;
   float settingsLeft = m_settings.left + kSidebarPadding - kSidebarItemInset;
@@ -1464,8 +1514,19 @@ void HomePage::paintSidebar()
                                            m_settings.right, m_settings.bottom),
                     theme.brandText, theme.fontSizeBody);
   if (m_focus == ITEM_SETTINGS && focused) {
-    m_chrome.drawRoundRect(m_settings, theme.cornerRadius, theme.brandText, 2.0f);
+    m_chrome.drawRoundRect(m_settings, kNavRadius, theme.brandText, 2.0f);
   }
+  float versionY = (m_version.top + m_version.bottom) / 2.0f;
+  float infoSize = kSidebarGlyph - 2.0f;
+  float infoLeft = settingsLeft + (kSidebarGlyph - infoSize) / 2.0f;
+  paintIcon(IDR_LUCIDE_INFO, kGlyphInfo,
+            D2D1::RectF(infoLeft, versionY - infoSize / 2.0f, infoLeft + infoSize,
+                        versionY + infoSize / 2.0f),
+            theme.brandMutedText, infoSize - 2.0f);
+  m_chrome.drawText(m_versionText.c_str(),
+                    D2D1::RectF(settingsLeft + kSidebarGlyph + 12.0f, m_version.top,
+                                m_version.right, m_version.bottom),
+                    theme.brandMutedText, theme.fontSizeSmall + 1.0f);
 }
 
 void HomePage::paintSegments()
