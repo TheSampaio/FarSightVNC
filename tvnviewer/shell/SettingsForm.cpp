@@ -246,6 +246,39 @@ bool SettingsForm::moveInRadioGroup(HWND radio, WPARAM key)
   return true;
 }
 
+bool SettingsForm::paintDisabledLabel(HWND label)
+{
+  wchar_t className[16] = L"";
+  GetClassNameW(label, className, 16);
+  if (_wcsicmp(className, L"STATIC") != 0) {
+    return false;
+  }
+  PAINTSTRUCT ps;
+  HDC dc = BeginPaint(label, &ps);
+  if (dc == 0) {
+    return true;
+  }
+  RECT client;
+  GetClientRect(label, &client);
+  FillRect(dc, &client, m_background);
+  wchar_t text[128] = L"";
+  GetWindowTextW(label, text, 128);
+  LONG style = GetWindowLong(label, GWL_STYLE);
+  UINT format = DT_NOPREFIX | DT_SINGLELINE | DT_VCENTER;
+  if ((style & SS_TYPEMASK) == SS_RIGHT) {
+    format |= DT_RIGHT;
+  } else if ((style & SS_TYPEMASK) == SS_CENTER) {
+    format |= DT_CENTER;
+  }
+  HGDIOBJ oldFont = SelectObject(dc, m_font);
+  SetBkMode(dc, TRANSPARENT);
+  SetTextColor(dc, toColorRef(currentTheme().disabledText));
+  DrawTextW(dc, text, -1, &client, format);
+  SelectObject(dc, oldFont);
+  EndPaint(label, &ps);
+  return true;
+}
+
 void SettingsForm::clear()
 {
   // The controls go first: their notifications must not reach old rows.
@@ -327,6 +360,16 @@ LRESULT CALLBACK SettingsForm::controlProc(HWND hwnd, UINT message, WPARAM wPara
     if (form->m_embedded && (wParam == L'\t' || wParam == L'\r' || wParam == 0x1B)) {
       return 0;
     }
+    break;
+  case WM_PAINT:
+    // A disabled label (the captions of a track bar that is off) would be
+    // drawn embossed, with a white shadow that shows on a dark background.
+    if (!IsWindowEnabled(hwnd) && form->paintDisabledLabel(hwnd)) {
+      return 0;
+    }
+    break;
+  case WM_ENABLE:
+    InvalidateRect(hwnd, 0, TRUE);
     break;
   case WM_SETFOCUS:
     // Tab may reach a control below the visible part of the form.

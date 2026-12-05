@@ -164,6 +164,9 @@ private:
   // Arrow keys on a radio button of an embedded form: the previous or next
   // button of its group is checked and focused. Returns true when handled.
   bool moveInRadioGroup(HWND radio, WPARAM key);
+  // Paints a disabled STATIC label flat in the disabled text color.
+  // Returns false for any other control.
+  bool paintDisabledLabel(HWND label);
 
   HWND m_hwnd;
   SettingsFormListener *m_listener;
