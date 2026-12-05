@@ -8,6 +8,7 @@
 // Modified for FarSightVNC on 2026-11-11: IDs of the removed login dialog, its logo bitmap and licensing URL removed.
 // Modified for FarSightVNC on 2026-11-12: IDR_LUCIDE_PLUS, the Lucide "plus" icon (RCDATA).
 // Modified for FarSightVNC on 2026-11-22: IDR_LUCIDE_X, the Lucide "x" icon (RCDATA), close button of a tab.
+// Modified for FarSightVNC on 2026-12-05: IDR_LUCIDE_MONITOR to IDR_LUCIDE_HISTORY, Lucide icons of the Home page (RCDATA).
 // Modified for FarSightVNC on 2026-11-20: IDs of the password dialog heading, host line and Show password (IDC_EHOST removed).
 // Modified for FarSightVNC on 2026-11-20: IDs of the themed reconnect dialog (the buttons keep the ids of the task dialog).
 //
@@ -81,6 +82,12 @@
 #define IDD_UPDATE_DIALOG               235
 #define IDR_LUCIDE_PLUS                 236
 #define IDR_LUCIDE_X                    239
+#define IDR_LUCIDE_MONITOR              240
+#define IDR_LUCIDE_STAR                 241
+#define IDR_LUCIDE_SETTINGS             242
+#define IDR_LUCIDE_SLIDERS              243
+#define IDR_LUCIDE_RADIO                244
+#define IDR_LUCIDE_HISTORY              245
 #define IDD_RECONNECT                   238
 #define IDC_LABEL                       1001
 #define IDC_FILENAME_EDIT               1002
@@ -193,7 +200,7 @@
 // 
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
-#define _APS_NEXT_RESOURCE_VALUE        240
+#define _APS_NEXT_RESOURCE_VALUE        246
 #define _APS_NEXT_COMMAND_VALUE         40010
 #define _APS_NEXT_CONTROL_VALUE         1131
 #define _APS_NEXT_SYMED_VALUE           101

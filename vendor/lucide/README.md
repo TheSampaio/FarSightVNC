@@ -15,3 +15,9 @@ resources (`tvnviewer/tvnviewer.rc`) and drawn with Direct2D
 | File | Icon |
 |------|------|
 | `icons/plus.svg` | `plus` (new connection button of the title bar) |
+| `icons/monitor.svg` | `monitor` (host cards and empty state of the Home page) |
+| `icons/star.svg` | `star` (favorite toggle of a host card, empty Favorites) |
+| `icons/settings.svg` | `settings` (Settings entry of the Home brand panel) |
+| `icons/sliders-horizontal.svg` | `sliders-horizontal` ("Connection options" link of the Home page) |
+| `icons/radio.svg` | `radio` (listening mode of the Home brand panel) |
+| `icons/history.svg` | `history` (empty Recent list of the Home page) |
