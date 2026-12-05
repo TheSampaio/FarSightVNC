@@ -47,6 +47,7 @@
 // Modified for FarSightVNC on 2026-12-05: addresses are shown as "host:port" with one colon (title, tab, password panel, reconnect prompt, connection info).
 // Modified for FarSightVNC on 2026-12-05: the time of a successful outgoing connection is recorded for the Home page (HostMetadata).
 // Modified for FarSightVNC on 2026-12-05: the connection options of the session open in a drawer inside the tab (the dialog is the fallback).
+// Modified for FarSightVNC on 2026-12-05: connecting and the reconnect prompt are a panel inside the tab that covers the session area (the dialog is the fallback).
 //
 
 #include "client-config-lib/HostMetadata.h"
@@ -64,6 +65,26 @@
 #include "ReconnectPolicy.h"
 #include "TvnViewer.h"
 #include "ViewerWindow.h"
+
+#include <stdio.h>
+
+namespace {
+
+// Buttons of the status panel.
+enum StatusButton
+{
+  STATUS_BUTTON_CANCEL = 1,
+  STATUS_BUTTON_RECONNECT_NOW,
+  STATUS_BUTTON_STOP_RETRYING,
+  STATUS_BUTTON_CLOSE
+};
+
+// System icon font glyphs: the fallback of the Lucide icons.
+const wchar_t kGlyphMonitor = 0xE7F4;  // TVMonitor
+const wchar_t kGlyphRefresh = 0xE72C;  // Refresh
+const wchar_t kGlyphNoWifi = 0xEB5E;   // WifiWarning4
+
+}
 
 ViewerWindow::ViewerWindow(WindowsApplication *application,
                            ConnectionData *conData,
@@ -100,7 +121,13 @@ ViewerWindow::ViewerWindow(WindowsApplication *application,
   m_displayMenu(0),
   m_fixedDisplayMenuItems(0),
   m_passwordPanelReady(false),
-  m_optionsDrawerReady(false)
+  m_optionsDrawerReady(false),
+  m_statusPanelReady(false),
+  m_statusMode(STATUS_NONE),
+  m_reconnectAttemptsMade(0),
+  m_reconnectMaxAttempts(0),
+  m_reconnectAutoRetry(false),
+  m_reconnectShownSeconds(0)
 {
   StringStorage windowClass = WindowNames::TVN_WINDOW_CLASS_NAME;
   StringStorage viewClass = WindowNames::FSV_SESSION_VIEW_CLASS_NAME;
@@ -253,6 +280,9 @@ bool ViewerWindow::onCreate(LPCREATESTRUCT lps)
   // The connection options of the session; without the drawer the modal
   // dialog opens, as before.
   m_optionsDrawerReady = m_optionsDrawer.create(getHWnd(), this);
+  // Connecting and the reconnect prompt; without the panel the reconnect
+  // dialog asks, as before.
+  m_statusPanelReady = m_statusPanel.create(getHWnd(), this);
   return true;
 }
 
@@ -381,6 +411,8 @@ bool ViewerWindow::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
     return onSessionShown();
   case WM_USER_PASSWORD_PROMPT:
     return onPasswordPrompt(wParam);
+  case WM_USER_STATUS_ACTION:
+    return onStatusAction(wParam);
   case WM_CLOSE:
     return onClose();
   case WM_DESTROY:
@@ -474,6 +506,7 @@ void ViewerWindow::onFrameDpiChanged(UINT dpi, bool frameMoved)
   m_toolbar.setDpi(dpi);
   m_passwordPanel.setDpi(dpi);
   m_optionsDrawer.setDpi(dpi);
+  m_statusPanel.setDpi(dpi);
   if (frameMoved) {
     // The frame is being moved between monitors: keep the size suggested by
     // the system and don't let adjustWindowSize() move it back to the center.
@@ -493,6 +526,10 @@ HWND ViewerWindow::getFocusHwnd() const
   // The password field while the panel asks, never the hidden desktop.
   if (m_passwordPanel.isShown()) {
     return m_passwordPanel.focusHwnd();
+  }
+  // Connecting, the reconnect prompt.
+  if (m_statusPanel.isShown()) {
+    return m_statusPanel.focusHwnd();
   }
   // The options drawer while it is open.
   if (m_optionsDrawer.isShown()) {
@@ -1130,6 +1167,8 @@ void ViewerWindow::endSession()
 {
   cancelPasswordPrompt();
   m_passwordPanel.hide();
+  m_statusPanel.hide();
+  m_statusMode = STATUS_NONE;
   m_dsktWnd.destroyWindow();
   m_host->onSessionEnded(m_requiresReconnect);
 }
@@ -1178,7 +1217,14 @@ bool ViewerWindow::onSize(WPARAM wParam, LPARAM lParam)
       m_dsktWnd.setSize(w, h);
     }
   }
-  // The password panel covers the area of the remote desktop.
+  // The status panel and the password panel cover the area of the remote
+  // desktop (the password panel on top).
+  if (m_statusPanel.getHWnd() != 0) {
+    int h = rc.bottom - rc.top;
+    int w = rc.right - rc.left;
+    SetWindowPos(m_statusPanel.getHWnd(), HWND_TOP, x, y, w > 0 ? w : 0, h > 0 ? h : 0,
+                 SWP_NOACTIVATE);
+  }
   if (m_passwordPanel.getHWnd() != 0) {
     int h = rc.bottom - rc.top;
     int w = rc.right - rc.left;
@@ -1189,8 +1235,13 @@ bool ViewerWindow::onSize(WPARAM wParam, LPARAM lParam)
   if (m_optionsDrawer.getHWnd() != 0 && m_optionsDrawer.isShown()) {
     int h = rc.bottom - rc.top;
     int w = m_optionsDrawer.preferredWidth(rc.right - rc.left);
-    // Under the password panel when both are up.
-    HWND after = m_passwordPanel.isShown() ? m_passwordPanel.getHWnd() : HWND_TOP;
+    // Under the panels that cover the area when they are up.
+    HWND after = HWND_TOP;
+    if (m_passwordPanel.isShown()) {
+      after = m_passwordPanel.getHWnd();
+    } else if (m_statusPanel.isShown()) {
+      after = m_statusPanel.getHWnd();
+    }
     SetWindowPos(m_optionsDrawer.getHWnd(), after, rc.right - w, y, w, h > 0 ? h : 0,
                  SWP_NOACTIVATE);
   }
@@ -1212,6 +1263,199 @@ void ViewerWindow::showConnecting()
 {
   m_connectionState = STATE_CONNECTING;
   showWindow();
+  // The session area has no picture yet: the panel covers it (nothing of
+  // another tab shows through) and Cancel ends the attempt.
+  showConnectingPanel();
+}
+
+void ViewerWindow::showStatusPanel(const SessionStatusPanel::Content &content, StatusMode mode,
+                                   bool bringForward)
+{
+  m_statusMode = mode;
+  // The drawer of a session that is gone or not there yet has nothing to
+  // apply to.
+  if (m_optionsDrawer.isShown()) {
+    m_optionsDrawer.hide();
+  }
+  m_statusPanel.show(content);
+  onSize(0, 0);
+  // The remote desktop has nothing to show; hidden, it can't take the
+  // keyboard either.
+  if (m_dsktWnd.getHWnd() != 0) {
+    ShowWindow(m_dsktWnd.getHWnd(), SW_HIDE);
+  }
+  // Only the tab shown (not an inactive tab, not under the Settings page)
+  // takes the focus.
+  if (IsWindowVisible(m_hWnd) && !m_covered && !m_passwordPanel.isShown()) {
+    HWND root = m_host->rootHwnd();
+    if (bringForward && GetForegroundWindow() != root) {
+      SetForegroundWindow(root);
+    }
+    if (GetActiveWindow() == root) {
+      SetFocus(m_statusPanel.focusHwnd());
+    }
+  }
+}
+
+void ViewerWindow::hideStatusPanel()
+{
+  HWND panel = m_statusPanel.getHWnd();
+  HWND focus = GetFocus();
+  bool hadFocus = panel != 0 && focus != 0 && (focus == panel || IsChild(panel, focus));
+  m_statusPanel.hide();
+  m_statusMode = STATUS_NONE;
+  HWND desktop = m_dsktWnd.getHWnd();
+  if (desktop != 0 && IsWindow(desktop) && !m_passwordPanel.isShown()) {
+    ShowWindow(desktop, SW_SHOW);
+    if (hadFocus) {
+      SetFocus(desktop);
+    }
+  }
+}
+
+void ViewerWindow::showConnectingPanel()
+{
+  if (!m_statusPanelReady || m_isConnected || m_stopped || m_passwordPanel.isShown()) {
+    return;
+  }
+  unsigned int attempt = m_conData->getReconnectAttempt();
+  SessionStatusPanel::Content content;
+  content.icon = attempt > 0 ? IDR_LUCIDE_REFRESH_CW : IDR_LUCIDE_MONITOR;
+  content.glyph = attempt > 0 ? kGlyphRefresh : kGlyphMonitor;
+  content.danger = false;
+  content.title = attempt > 0 ? L"Reconnecting\x2026" : L"Connecting\x2026";
+  StringStorage host = m_conData->getDisplayHost();
+  content.host = host.getString();
+  if (attempt > 0) {
+    ReconnectPolicy policy;
+    wchar_t line[96];
+    if (attempt <= policy.getMaxAttempts()) {
+      swprintf_s(line, L"Attempt %u of %u.", attempt, policy.getMaxAttempts());
+    } else {
+      swprintf_s(line, L"Attempt %u.", attempt);
+    }
+    content.detail = line;
+  }
+  SessionStatusPanel::Button cancel = { STATUS_BUTTON_CANCEL, L"Cancel", false };
+  content.buttons.push_back(cancel);
+  content.focusId = STATUS_BUTTON_CANCEL;
+  content.escapeId = STATUS_BUTTON_CANCEL;
+  showStatusPanel(content, STATUS_CONNECTING, false);
+}
+
+std::wstring ViewerWindow::reconnectNote(unsigned int secondsLeft) const
+{
+  if (!m_reconnectAutoRetry) {
+    return L"No automatic attempts are left.";
+  }
+  if (m_reconnectPrompt && m_reconnectPrompt->isCounting()) {
+    wchar_t line[160];
+    swprintf_s(line, L"Reconnecting automatically in %u s (attempt %u of %u).",
+               secondsLeft, m_reconnectAttemptsMade + 1, m_reconnectMaxAttempts);
+    return line;
+  }
+  return L"Automatic reconnection stopped.";
+}
+
+std::vector<SessionStatusPanel::Button> ViewerWindow::reconnectButtons() const
+{
+  // As the dialog: Reconnect (focused first), Stop retrying while the
+  // countdown runs, Close.
+  std::vector<SessionStatusPanel::Button> buttons;
+  SessionStatusPanel::Button reconnect = { STATUS_BUTTON_RECONNECT_NOW, L"Reconnect now", true };
+  buttons.push_back(reconnect);
+  if (m_reconnectPrompt && m_reconnectPrompt->isCounting()) {
+    SessionStatusPanel::Button stop = { STATUS_BUTTON_STOP_RETRYING, L"Stop retrying", false };
+    buttons.push_back(stop);
+  }
+  SessionStatusPanel::Button close = { STATUS_BUTTON_CLOSE, L"Close", false };
+  buttons.push_back(close);
+  return buttons;
+}
+
+void ViewerWindow::postStatusAction(StatusAction action)
+{
+  PostMessage(m_hWnd, WM_USER_STATUS_ACTION, action, 0);
+}
+
+bool ViewerWindow::onStatusAction(WPARAM action)
+{
+  if (m_stopped) {
+    return true;
+  }
+  switch (action) {
+  case ACTION_RECONNECT:
+  {
+    // Same host, options and in-memory password, as the dialog did.
+    ConnectionData connectionData(*m_conData);
+    connectionData.setReconnectAttempt(m_reconnectAttemptsMade + 1);
+    postReconnect(connectionData);
+    endSession();
+    break;
+  }
+  case ACTION_END:
+    endSession();
+    break;
+  }
+  return true;
+}
+
+void ViewerWindow::onStatusPanelButton(int id)
+{
+  switch (m_statusMode) {
+  case STATUS_CONNECTING:
+    // Cancel: like closing the attempt; the tab becomes Home.
+    if (id == STATUS_BUTTON_CANCEL) {
+      m_statusPanel.update(std::wstring(), std::vector<SessionStatusPanel::Button>(), -1);
+      postStatusAction(ACTION_END);
+    }
+    break;
+  case STATUS_RECONNECT:
+    if (!m_reconnectPrompt) {
+      break;
+    }
+    switch (id) {
+    case STATUS_BUTTON_RECONNECT_NOW:
+      if (m_reconnectPrompt->reconnectNow() == ReconnectPromptState::DECISION_RECONNECT) {
+        m_statusPanel.setTicking(false);
+        postStatusAction(ACTION_RECONNECT);
+      }
+      break;
+    case STATUS_BUTTON_CLOSE:
+      if (m_reconnectPrompt->close() == ReconnectPromptState::DECISION_CLOSE) {
+        m_statusPanel.setTicking(false);
+        postStatusAction(ACTION_END);
+      }
+      break;
+    case STATUS_BUTTON_STOP_RETRYING:
+      // The countdown stops; the prompt stays.
+      m_reconnectPrompt->stop();
+      m_statusPanel.setTicking(false);
+      m_statusPanel.update(reconnectNote(0), reconnectButtons(), STATUS_BUTTON_CLOSE);
+      break;
+    }
+    break;
+  default:
+    break;
+  }
+}
+
+void ViewerWindow::onStatusPanelTick()
+{
+  if (m_statusMode != STATUS_RECONNECT || !m_reconnectPrompt) {
+    return;
+  }
+  DWORD now = GetTickCount();
+  if (m_reconnectPrompt->tick(now) == ReconnectPromptState::DECISION_RECONNECT) {
+    m_statusPanel.setTicking(false);
+    postStatusAction(ACTION_RECONNECT);
+    return;
+  }
+  unsigned int left = m_reconnectPrompt->secondsLeft(now);
+  if (left != m_reconnectShownSeconds) {
+    m_reconnectShownSeconds = left;
+    m_statusPanel.update(reconnectNote(left), reconnectButtons(), STATUS_BUTTON_CLOSE);
+  }
 }
 
 void ViewerWindow::setConnectionState(ConnectionState state)
@@ -1273,6 +1517,40 @@ bool ViewerWindow::offerReconnect(bool sessionWasEstablished, const StringStorag
   } else {
     instruction.format(_T("Reconnection attempt %u failed."), attemptsMade);
   }
+  if (m_statusPanelReady && m_statusPanel.getHWnd() != 0) {
+    // The prompt inside the tab: the decision comes later from the panel
+    // (onStatusPanelButton(), onStatusPanelTick()), the session view stays
+    // until then.
+    unsigned int delayMs = autoRetry ? policy.delayBeforeAttemptMs(attemptsMade) : 0;
+    m_reconnectPrompt.reset(new ReconnectPromptState(delayMs, GetTickCount()));
+    m_reconnectAttemptsMade = attemptsMade;
+    m_reconnectMaxAttempts = policy.getMaxAttempts();
+    m_reconnectAutoRetry = autoRetry;
+    m_reconnectShownSeconds = m_reconnectPrompt->secondsLeft(GetTickCount());
+
+    SessionStatusPanel::Content content;
+    content.icon = sessionWasEstablished ? IDR_LUCIDE_WIFI_OFF : IDR_LUCIDE_REFRESH_CW;
+    content.glyph = sessionWasEstablished ? kGlyphNoWifi : kGlyphRefresh;
+    content.danger = false;
+    if (sessionWasEstablished) {
+      content.title = L"Connection lost";
+    } else {
+      wchar_t title[96];
+      swprintf_s(title, L"Reconnection attempt %u failed", attemptsMade);
+      content.title = title;
+    }
+    StringStorage host = m_conData->getDisplayHost();
+    content.host = host.getString();
+    content.detail = reason->getString();
+    content.note = reconnectNote(m_reconnectShownSeconds);
+    content.buttons = reconnectButtons();
+    content.focusId = STATUS_BUTTON_RECONNECT_NOW;
+    content.escapeId = STATUS_BUTTON_CLOSE;
+    showStatusPanel(content, STATUS_RECONNECT, true);
+    m_statusPanel.setTicking(m_reconnectPrompt->isCounting());
+    return true;
+  }
+
   StringStorage details = *reason;
   if (!autoRetry) {
     details.appendString(_T("\n\nNo automatic attempts are left."));
@@ -1401,7 +1679,7 @@ bool ViewerWindow::isPromptingPassword() const
 
 bool ViewerWindow::panelHasKeyboard() const
 {
-  return m_passwordPanel.isShown() || m_optionsDrawer.hasFocus();
+  return m_passwordPanel.isShown() || m_statusPanel.isShown() || m_optionsDrawer.hasFocus();
 }
 
 bool ViewerWindow::onPasswordPrompt(WPARAM serial)
@@ -1418,6 +1696,11 @@ bool ViewerWindow::onPasswordPrompt(WPARAM serial)
     showConnecting();
   }
   StringStorage host = m_conData->getDisplayHost();
+  // The password panel takes the place of the connecting panel for a
+  // while (hidePasswordPanel() shows it again).
+  if (m_statusPanel.isShown()) {
+    m_statusPanel.hide();
+  }
   m_passwordPanel.show(host.getString());
   onSize(0, 0);
   // The remote desktop has nothing to show yet; hidden, it can't take the
@@ -1443,6 +1726,12 @@ void ViewerWindow::hidePasswordPanel()
   HWND focus = GetFocus();
   bool hadFocus = panel != 0 && focus != 0 && (focus == panel || IsChild(panel, focus));
   m_passwordPanel.hide();
+  // Still connecting (the password is being checked): the connecting panel
+  // covers the area again.
+  if (m_statusMode == STATUS_CONNECTING && !m_isConnected && !m_stopped) {
+    showConnectingPanel();
+    return;
+  }
   HWND desktop = m_dsktWnd.getHWnd();
   if (desktop != 0 && IsWindow(desktop)) {
     ShowWindow(desktop, SW_SHOW);
@@ -1529,6 +1818,10 @@ bool ViewerWindow::onSessionShown()
 {
   if (m_stopped || !m_isConnected) {
     return true;
+  }
+  // The picture comes: the connecting panel goes.
+  if (m_statusMode == STATUS_CONNECTING) {
+    hideStatusPanel();
   }
   // Start viewer window and applying settings.
   showWindow();
