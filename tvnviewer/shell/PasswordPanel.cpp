@@ -19,6 +19,7 @@
 
 #include "PasswordPanel.h"
 
+#include "PanelChrome.h"
 #include "gui/DpiUtils.h"
 #include "gui/d2d/Theme.h"
 #include "../resource.h"
@@ -68,6 +69,9 @@ const float kToggleGlyph = 18.0f;
 const float kButtonsGap = 28.0f;
 const float kButtonHeight = 40.0f;
 const float kButtonGap = 8.0f;
+// Error line under the field after a wrong password.
+const float kErrorGap = 8.0f;
+const float kErrorHeight = 20.0f;
 const float kCardHeight = kCardPadding + kIconTile + kIconGap + kTitleHeight + kTitleGap +
                           kHostHeight + kHostGap + kFieldHeight + kButtonsGap + kButtonHeight +
                           kCardPadding;
@@ -77,28 +81,13 @@ COLORREF toColorRef(ThemeColor color)
   return RGB((color >> 16) & 0xFF, (color >> 8) & 0xFF, color & 0xFF);
 }
 
-D2D1_RECT_F inflate(const D2D1_RECT_F &rect, float amount)
-{
-  return D2D1::RectF(rect.left - amount, rect.top - amount,
-                     rect.right + amount, rect.bottom + amount);
-}
+using PanelChrome::backdropColor;
+using PanelChrome::cardColor;
+using PanelChrome::inflate;
 
 bool contains(const D2D1_RECT_F &rect, float x, float y)
 {
   return x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom;
-}
-
-// Background around the card: one step below the card in both palettes, so
-// the card stands out (light: zinc-100 under white; dark: the page color
-// under the raised surface).
-ThemeColor backdropColor(const ThemeTokens &theme)
-{
-  return Theme::isDark() ? theme.background : theme.surface;
-}
-
-ThemeColor cardColor(const ThemeTokens &theme)
-{
-  return Theme::isDark() ? theme.surface : theme.background;
 }
 
 }
@@ -119,7 +108,7 @@ PasswordPanel::PasswordPanel()
   m_trackingMouse(false)
 {
   D2D1_RECT_F empty = D2D1::RectF();
-  m_card = m_icon = m_title = m_host = m_field = m_toggle = m_connect = m_cancel = empty;
+  m_card = m_icon = m_title = m_host = m_field = m_errorLine = m_toggle = m_connect = m_cancel = empty;
 }
 
 PasswordPanel::~PasswordPanel()
@@ -288,6 +277,13 @@ LRESULT PasswordPanel::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
         m_focus = ITEM_FIELD;
         invalidate();
         break;
+      case EN_CHANGE:
+        // Typing a new password clears the error of the last one.
+        if (!m_error.empty() && GetWindowTextLengthW(m_edit) > 0) {
+          m_error.clear();
+          layout();
+        }
+        break;
       case EN_KILLFOCUS:
         invalidate();
         break;
@@ -432,6 +428,7 @@ void PasswordPanel::show(const std::wstring &host)
     return;
   }
   m_hostLine = std::wstring(kHostFormatBefore) + host + kHostFormatAfter;
+  m_error.clear();
   wipeField();
   setRevealed(false);
   m_focus = ITEM_FIELD;
@@ -452,6 +449,14 @@ void PasswordPanel::hide()
   wipeField();
   setRevealed(false);
   ShowWindow(m_hwnd, SW_HIDE);
+}
+
+void PasswordPanel::setError(const std::wstring &error)
+{
+  // The field first: its EN_CHANGE must not clear the new error.
+  wipeField();
+  m_error = error;
+  layout();
 }
 
 void PasswordPanel::takePassword(std::wstring *password)
@@ -521,11 +526,12 @@ void PasswordPanel::layout()
   // margin and clips the rest.
   float cardWidth = (std::min)(kCardWidth, (std::max)(width - 2.0f * kCardMargin, 280.0f));
   float left = (std::max)(kCardMargin, (width - cardWidth) / 2.0f);
-  float top = (std::max)(kCardMargin, (height - kCardHeight) / 2.0f);
+  float cardHeight = kCardHeight + (m_error.empty() ? 0.0f : kErrorGap + kErrorHeight);
+  float top = (std::max)(kCardMargin, (height - cardHeight) / 2.0f);
   // Whole pixels for crisp edges.
   left = m_chrome.pixelsToDips(m_chrome.dipsToPixels(left));
   top = m_chrome.pixelsToDips(m_chrome.dipsToPixels(top));
-  m_card = D2D1::RectF(left, top, left + cardWidth, top + kCardHeight);
+  m_card = D2D1::RectF(left, top, left + cardWidth, top + cardHeight);
 
   float contentLeft = m_card.left + kCardPadding;
   float contentRight = m_card.right - kCardPadding;
@@ -541,7 +547,13 @@ void PasswordPanel::layout()
   float toggleTop = m_field.top + (kFieldHeight - kToggleBox) / 2.0f;
   m_toggle = D2D1::RectF(m_field.right - kToggleInset - kToggleBox, toggleTop,
                          m_field.right - kToggleInset, toggleTop + kToggleBox);
-  y = m_field.bottom + kButtonsGap;
+  y = m_field.bottom;
+  m_errorLine = D2D1::RectF();
+  if (!m_error.empty()) {
+    m_errorLine = D2D1::RectF(contentLeft, y + kErrorGap, contentRight, y + kErrorGap + kErrorHeight);
+    y = m_errorLine.bottom;
+  }
+  y += kButtonsGap;
   // Connect, then Cancel (the order of the classic dialog), sharing the row.
   float buttonWidth = (contentRight - contentLeft - kButtonGap) / 2.0f;
   m_connect = D2D1::RectF(contentLeft, y, contentLeft + buttonWidth, y + kButtonHeight);
@@ -728,7 +740,13 @@ void PasswordPanel::paint()
   // Password field: a rounded box around the borderless EDIT.
   bool fieldFocused = m_edit != 0 && GetFocus() == m_edit;
   m_chrome.fillRoundRect(m_field, kFieldRadius, theme.field);
-  if (fieldFocused) {
+  if (!m_error.empty()) {
+    // The wrong password: the field and the line under it in the danger
+    // color.
+    m_chrome.drawRoundRect(inflate(m_field, -1.0f), kFieldRadius - 1.0f, theme.danger, 2.0f);
+    m_chrome.drawText(m_error.c_str(), m_errorLine, theme.danger, theme.fontSizeBody,
+                      DWRITE_FONT_WEIGHT_SEMI_BOLD);
+  } else if (fieldFocused) {
     m_chrome.drawRoundRect(inflate(m_field, -1.0f), kFieldRadius - 1.0f, theme.accent, 2.0f);
   } else {
     ThemeColor border = m_hover == ITEM_FIELD ? theme.disabledText : theme.border;
@@ -760,33 +778,7 @@ void PasswordPanel::paint()
 
 void PasswordPanel::paintButton(int item, const wchar_t *label, bool primary)
 {
-  const ThemeTokens &theme = currentTheme();
-  D2D1_RECT_F rect = itemRect(item);
   bool focused = GetFocus() == m_hwnd && m_focus == item;
-  if (primary) {
-    ThemeColor fill = theme.accent;
-    if (m_pressed == item) {
-      fill = theme.accentPressed;
-    } else if (m_hover == item) {
-      fill = theme.accentHover;
-    }
-    m_chrome.fillRoundRect(rect, kFieldRadius, fill);
-    m_chrome.drawText(label, rect, theme.accentText, theme.fontSizeBody,
-                      DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_TEXT_ALIGNMENT_CENTER);
-  } else {
-    // Secondary: the card color with a border, tinted on hover/press.
-    ThemeColor fill = cardColor(theme);
-    if (m_pressed == item) {
-      fill = theme.pressed;
-    } else if (m_hover == item) {
-      fill = theme.hover;
-    }
-    m_chrome.fillRoundRect(rect, kFieldRadius, fill);
-    m_chrome.drawRoundRect(inflate(rect, -0.5f), kFieldRadius, theme.border, 1.0f);
-    m_chrome.drawText(label, rect, theme.text, theme.fontSizeBody,
-                      DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_TEXT_ALIGNMENT_CENTER);
-  }
-  if (focused) {
-    m_chrome.drawRoundRect(inflate(rect, 2.5f), kFieldRadius + 2.5f, theme.accent, 2.0f);
-  }
+  PanelChrome::paintButton(&m_chrome, itemRect(item), label, primary, m_hover == item,
+                           m_pressed == item, focused);
 }

@@ -40,7 +40,9 @@ public:
 // title, the host, a native password field (IME, accessibility, ES_PASSWORD)
 // with a show/hide toggle, Connect and Cancel. Enter connects, Esc cancels,
 // Tab moves between the field, the toggle and the buttons. Drawn with
-// Direct2D in the theme of the viewer (Light/Dark, live switch).
+// Direct2D in the theme of the viewer (Light/Dark, live switch). After a
+// wrong password the panel shows the error in the danger color under the
+// empty field (setError()); typing clears it.
 //
 // A child window of the session view, hidden until show(). It only shows and
 // reads the field; the session view decides what an answer means.
@@ -65,6 +67,9 @@ public:
   void show(const std::wstring &host);
   // Hides the panel and wipes the field.
   void hide();
+  // Error line under the field of the panel shown (empty: none); the field
+  // is emptied for the next try.
+  void setError(const std::wstring &error);
   // Moves the text of the field into *password and wipes the field.
   void takePassword(std::wstring *password);
 
@@ -122,6 +127,7 @@ private:
   ChromeRenderer m_chrome;
 
   std::wstring m_hostLine;
+  std::wstring m_error;
   bool m_shown;
   bool m_revealed;
 
@@ -131,6 +137,7 @@ private:
   D2D1_RECT_F m_title;
   D2D1_RECT_F m_host;
   D2D1_RECT_F m_field;
+  D2D1_RECT_F m_errorLine;
   D2D1_RECT_F m_toggle;
   D2D1_RECT_F m_connect;
   D2D1_RECT_F m_cancel;

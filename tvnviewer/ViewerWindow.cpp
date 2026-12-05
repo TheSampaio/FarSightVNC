@@ -48,6 +48,7 @@
 // Modified for FarSightVNC on 2026-12-05: the time of a successful outgoing connection is recorded for the Home page (HostMetadata).
 // Modified for FarSightVNC on 2026-12-05: the connection options of the session open in a drawer inside the tab (the dialog is the fallback).
 // Modified for FarSightVNC on 2026-12-05: connecting and the reconnect prompt are a panel inside the tab that covers the session area (the dialog is the fallback).
+// Modified for FarSightVNC on 2026-12-05: a wrong password is shown in the password panel and other authentication errors in the status panel (the message box is the fallback).
 //
 
 #include "client-config-lib/HostMetadata.h"
@@ -76,13 +77,17 @@ enum StatusButton
   STATUS_BUTTON_CANCEL = 1,
   STATUS_BUTTON_RECONNECT_NOW,
   STATUS_BUTTON_STOP_RETRYING,
-  STATUS_BUTTON_CLOSE
+  STATUS_BUTTON_CLOSE,
+  STATUS_BUTTON_RETRY
 };
 
 // System icon font glyphs: the fallback of the Lucide icons.
 const wchar_t kGlyphMonitor = 0xE7F4;  // TVMonitor
 const wchar_t kGlyphRefresh = 0xE72C;  // Refresh
 const wchar_t kGlyphNoWifi = 0xEB5E;   // WifiWarning4
+const wchar_t kGlyphError = 0xE783;    // Error
+
+const wchar_t kWrongPassword[] = L"Wrong password. Try again.";
 
 }
 
@@ -127,7 +132,8 @@ ViewerWindow::ViewerWindow(WindowsApplication *application,
   m_reconnectAttemptsMade(0),
   m_reconnectMaxAttempts(0),
   m_reconnectAutoRetry(false),
-  m_reconnectShownSeconds(0)
+  m_reconnectShownSeconds(0),
+  m_passwordRetry(false)
 {
   StringStorage windowClass = WindowNames::TVN_WINDOW_CLASS_NAME;
   StringStorage viewClass = WindowNames::FSV_SESSION_VIEW_CLASS_NAME;
@@ -1153,6 +1159,7 @@ bool ViewerWindow::onDestroy()
   // The tab or the window goes away while the panel may be up: the core
   // gets Cancel, exactly like the Cancel button.
   cancelPasswordPrompt();
+  fsv::wipeText(&m_retryPassword);
   KillTimer(m_hWnd, TIMER_DESKTOP_STATE);
   // Stops the staging thread of a clipboard file paste while the file
   // transfer and the viewer core are still alive.
@@ -1396,6 +1403,30 @@ bool ViewerWindow::onStatusAction(WPARAM action)
   case ACTION_END:
     endSession();
     break;
+  case ACTION_RETRY_PASSWORD:
+  {
+    StringStorage text(m_retryPassword.c_str());
+    fsv::wipeText(&m_retryPassword);
+    ConnectionData connectionData(*m_conData);
+    connectionData.resetPassword();
+    connectionData.setPlainPassword(&text);
+    connectionData.setReconnectAttempt(0);
+    text.setString(_T(""));
+    postReconnect(connectionData);
+    endSession();
+    break;
+  }
+  case ACTION_RETRY_AUTH:
+    // What Retry of the error message did: a new connection that asks the
+    // password again (an incoming connection only ends).
+    if (!m_conData->isIncoming()) {
+      ConnectionData connectionData(*m_conData);
+      connectionData.resetPassword();
+      connectionData.setReconnectAttempt(0);
+      postReconnect(connectionData);
+    }
+    endSession();
+    break;
   }
   return true;
 }
@@ -1435,9 +1466,79 @@ void ViewerWindow::onStatusPanelButton(int id)
       break;
     }
     break;
+  case STATUS_AUTH_ERROR:
+    if (id == STATUS_BUTTON_RETRY) {
+      m_statusPanel.update(std::wstring(), std::vector<SessionStatusPanel::Button>(), -1);
+      postStatusAction(ACTION_RETRY_AUTH);
+    } else if (id == STATUS_BUTTON_CANCEL || id == STATUS_BUTTON_CLOSE) {
+      m_statusPanel.update(std::wstring(), std::vector<SessionStatusPanel::Button>(), -1);
+      postStatusAction(ACTION_END);
+    }
+    break;
   default:
     break;
   }
+}
+
+void ViewerWindow::showPasswordRetry()
+{
+  m_passwordRetry = true;
+  if (!isFrameShown()) {
+    // A password of the command line, wrong, before the frame was shown.
+    showWindow();
+  }
+  if (m_statusPanel.isShown()) {
+    m_statusPanel.hide();
+  }
+  m_statusMode = STATUS_NONE;
+  StringStorage host = m_conData->getDisplayHost();
+  m_passwordPanel.show(host.getString());
+  m_passwordPanel.setError(kWrongPassword);
+  onSize(0, 0);
+  if (m_dsktWnd.getHWnd() != 0) {
+    ShowWindow(m_dsktWnd.getHWnd(), SW_HIDE);
+  }
+  // Like the password prompt: only the tab shown comes forward.
+  if (IsWindowVisible(m_hWnd) && !m_covered) {
+    HWND root = m_host->rootHwnd();
+    if (GetForegroundWindow() != root) {
+      SetForegroundWindow(root);
+    }
+    if (GetActiveWindow() == root) {
+      SetFocus(m_passwordPanel.focusHwnd());
+    }
+  }
+}
+
+void ViewerWindow::showAuthErrorPanel()
+{
+  if (!isFrameShown()) {
+    showWindow();
+  }
+  SessionStatusPanel::Content content;
+  content.icon = IDR_LUCIDE_CIRCLE_ALERT;
+  content.glyph = kGlyphError;
+  content.danger = true;
+  content.title = L"Authentication failed";
+  StringStorage host = m_conData->getDisplayHost();
+  content.host = host.getString();
+  content.detail = m_error.getMessage();
+  if (m_conData->isIncoming()) {
+    // Nothing to retry: the remote computer connected to this one.
+    SessionStatusPanel::Button close = { STATUS_BUTTON_CLOSE, L"Close", true };
+    content.buttons.push_back(close);
+    content.focusId = STATUS_BUTTON_CLOSE;
+    content.escapeId = STATUS_BUTTON_CLOSE;
+  } else {
+    // Retry and Cancel, as the message box.
+    SessionStatusPanel::Button retry = { STATUS_BUTTON_RETRY, L"Retry", true };
+    SessionStatusPanel::Button cancel = { STATUS_BUTTON_CANCEL, L"Cancel", false };
+    content.buttons.push_back(retry);
+    content.buttons.push_back(cancel);
+    content.focusId = STATUS_BUTTON_RETRY;
+    content.escapeId = STATUS_BUTTON_CANCEL;
+  }
+  showStatusPanel(content, STATUS_AUTH_ERROR, true);
 }
 
 void ViewerWindow::onStatusPanelTick()
@@ -1590,6 +1691,20 @@ bool ViewerWindow::onDisconnect()
 bool ViewerWindow::onAuthError(WPARAM wParam)
 {
   // If authentication is canceled, then do quiet exit, else show error-message.
+  if (wParam != AuthException::AUTH_CANCELED && !m_stopped) {
+    // Inside the tab: a rejected password (one was given, the server said
+    // no) in the password panel, any other error in the status panel. The
+    // session ends later, from the panel.
+    if (wParam == AuthException::AUTH_ERROR && m_conData->isSetPassword() &&
+        !m_conData->isIncoming() && m_passwordPanelReady && m_passwordPanel.getHWnd() != 0) {
+      showPasswordRetry();
+      return true;
+    }
+    if (m_statusPanelReady && m_statusPanel.getHWnd() != 0) {
+      showAuthErrorPanel();
+      return true;
+    }
+  }
   if (wParam != AuthException::AUTH_CANCELED) {
     StringStorage error = m_error.getMessage();
     int result = MessageBox(0,
@@ -1743,6 +1858,18 @@ void ViewerWindow::hidePasswordPanel()
 
 void ViewerWindow::onPasswordPanelSubmit()
 {
+  if (m_passwordRetry) {
+    // After a wrong password: a new connection with the new one (Retry of
+    // the former message box, which asked the password again), and this
+    // session ends.
+    // Carried out from a posted message, like the other decisions: the new
+    // connection is asked for in the same message that ends this session.
+    m_passwordRetry = false;
+    fsv::wipeText(&m_retryPassword);
+    m_passwordPanel.takePassword(&m_retryPassword);
+    postStatusAction(ACTION_RETRY_PASSWORD);
+    return;
+  }
   std::wstring password;
   m_passwordPanel.takePassword(&password);
   m_passwordPrompt.answer(password);
@@ -1752,6 +1879,12 @@ void ViewerWindow::onPasswordPanelSubmit()
 
 void ViewerWindow::onPasswordPanelCancel()
 {
+  if (m_passwordRetry) {
+    // Cancel of the former message box: the session ends.
+    m_passwordRetry = false;
+    postStatusAction(ACTION_END);
+    return;
+  }
   m_passwordPrompt.cancel();
   hidePasswordPanel();
 }

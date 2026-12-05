@@ -41,6 +41,7 @@
 // Modified for FarSightVNC on 2026-12-05: password panel inside the session tab (PasswordPrompter, WM_USER_PASSWORD_PROMPT).
 // Modified for FarSightVNC on 2026-12-05: connection options of the session in a drawer inside the tab (OptionsDrawer).
 // Modified for FarSightVNC on 2026-12-05: connecting and reconnect prompt as a panel inside the tab (SessionStatusPanel).
+// Modified for FarSightVNC on 2026-12-05: authentication errors inside the tab (wrong password in the password panel).
 //
 
 #ifndef _VIEWER_WINDOW_H_
@@ -198,7 +199,9 @@ protected:
   {
     STATUS_NONE,
     STATUS_CONNECTING,
-    STATUS_RECONNECT
+    STATUS_RECONNECT,
+    // An authentication error other than a wrong password: Retry, Cancel.
+    STATUS_AUTH_ERROR
   };
   // Decisions of the status panel (WM_USER_STATUS_ACTION).
   enum StatusAction
@@ -206,7 +209,13 @@ protected:
     // The session ends (Cancel, Close): the tab becomes Home.
     ACTION_END = 1,
     // The session ends and the next reconnection attempt starts.
-    ACTION_RECONNECT
+    ACTION_RECONNECT,
+    // The session ends and a new connection asks the password again (Retry
+    // after an authentication error).
+    ACTION_RETRY_AUTH,
+    // The session ends and a new connection uses the password typed after
+    // a wrong one (m_retryPassword).
+    ACTION_RETRY_PASSWORD
   };
   // Shows content over the session area (the remote desktop is hidden and
   // gets no key); bringForward: the frame comes forward, as the dialog did.
@@ -221,6 +230,12 @@ protected:
   std::vector<SessionStatusPanel::Button> reconnectButtons() const;
   void postStatusAction(StatusAction action);
   bool onStatusAction(WPARAM action);
+  // A wrong password: the password panel again with the error, for a new
+  // connection (Connect) or the end of the session (Cancel).
+  void showPasswordRetry();
+  // Any other authentication error: the status panel with Retry and Cancel
+  // (Close only for an incoming connection).
+  void showAuthErrorPanel();
   // Implementation of SessionStatusPanelListener.
   virtual void onStatusPanelButton(int id);
   virtual void onStatusPanelTick();
@@ -438,6 +453,12 @@ private:
   unsigned int m_reconnectMaxAttempts;
   bool m_reconnectAutoRetry;
   unsigned int m_reconnectShownSeconds;
+  // The password panel answers a wrong password (a new connection), not a
+  // request of the connection thread.
+  bool m_passwordRetry;
+  // The password typed after a wrong one, until ACTION_RETRY_PASSWORD uses
+  // and wipes it.
+  std::wstring m_retryPassword;
 
   // Floating toolbar of the full screen mode; it exists only in full screen.
   FullScreenToolbar m_fsToolbar;
