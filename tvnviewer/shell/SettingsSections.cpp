@@ -23,10 +23,12 @@
 // Modified for FarSightVNC on 2026-11-16: Add key... takes the key-down through a swallowing keyboard hook (a screenshot tool no longer fires during the capture).
 // Modified for FarSightVNC on 2026-11-17: File transfer policy (ask, allow, never) in Input.
 // Modified for FarSightVNC on 2026-12-05: "Show online status of saved computers" (Home page) in General.
+// Modified for FarSightVNC on 2026-12-05: the connection option rows come from ConnectionOptionRows, shared with the in-window panels.
 //
 
 #include "SettingsSections.h"
 
+#include "ConnectionOptionRows.h"
 #include "SettingsForm.h"
 #include "gui/d2d/Theme.h"
 #include "client-config-lib/HostMetadata.h"
@@ -524,42 +526,21 @@ private:
   void buildConnection(SettingsForm *form)
   {
     form->setHeading(SettingsSections::title(m_id), kConnectionSubtitle);
-    form->header(L"Encoding");
-    form->comboBox(IDC_CUSEENC, L"Preferred encoding", 160.0f);
-    form->checkBox(IDC_CEIGHTBIT, L"256 colors (less traffic)");
-    form->checkBox(IDC_CCOMPRLVL, L"Custom compression level");
-    form->trackBar(IDC_SCOMP, IDC_SFAST, L"Fast", IDC_SBEST, L"Best", IDC_SQUALITY, 1);
-    form->checkBox(IDC_CJPEG, L"Allow JPEG, with image quality");
-    form->trackBar(IDC_SJPEG, IDC_SPOOR, L"Poor", IDC_SBEST2, L"Best", IDC_SQUALITY2, 1);
-    form->checkBox(IDC_CCOPYRECT, L"Allow CopyRect encoding");
-    form->header(L"Session");
-    form->checkBox(IDC_CSHAREDSES, L"Request a shared session (other viewers stay connected)");
-    form->checkBox(IDC_CFULLSCR, L"Start in full screen");
-    form->checkBox(IDC_CDEICONFY, L"Restore the window on a remote bell");
-    form->header(L"Remote cursor");
-    form->radio(IDC_RTRACK, L"Track the remote cursor locally", true);
-    form->radio(IDC_RCURSOR, L"Let the remote computer draw the cursor", false);
-    form->radio(IDC_RNCURSOR, L"Don't show the remote cursor", false);
-    form->header(L"Local cursor shape");
-    form->radio(IDC_RDOT, L"Normal dot", true);
-    form->radio(IDC_RSMALLDOT, L"Small dot", false);
-    form->radio(IDC_RARROW, L"Arrow", false);
-    form->radio(IDC_RNLOCAL, L"No local cursor", false);
+    ConnectionOptionRows::addEncoding(form);
+    ConnectionOptionRows::addSession(form);
+    ConnectionOptionRows::addCursors(form);
   }
 
   void buildInput(SettingsForm *form)
   {
     form->setHeading(SettingsSections::title(m_id), kInputSubtitle);
-    form->header(L"Restrictions");
-    form->checkBox(IDC_CVIEWONLY, L"View only (keyboard and mouse are not sent)");
-    form->checkBox(IDC_CDISCLIP, L"Disable clipboard transfer");
+    ConnectionOptionRows::addRestrictions(form);
     form->header(L"File transfer");
     form->radio(CTL_FT_ASK, L"Ask once per session before using it (recommended)", true);
     form->radio(CTL_FT_ALLOW, L"Allow, without asking", false);
     form->radio(CTL_FT_NEVER, L"Never (not offered to the remote computer)", false);
     form->note(kFileTransferNote);
-    form->header(L"Mouse");
-    form->checkBox(IDC_CSWAPMOUSE, L"Swap the right and middle buttons");
+    ConnectionOptionRows::addMouse(form);
     m_localKeys.build(form);
   }
 

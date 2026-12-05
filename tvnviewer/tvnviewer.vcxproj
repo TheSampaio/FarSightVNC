@@ -343,6 +343,7 @@
     <ClCompile Include="shell\HomePage.cpp" />
     <ClCompile Include="shell\OnlineProbe.cpp" />
     <ClCompile Include="shell\PasswordPanel.cpp" />
+    <ClCompile Include="shell\ConnectionOptionRows.cpp" />
     <ClCompile Include="shell\SessionActionStrip.cpp" />
     <ClCompile Include="shell\SessionTab.cpp" />
     <ClCompile Include="shell\SessionToolbar.cpp" />
@@ -376,6 +377,7 @@
     <ClInclude Include="ReconnectDialog.h" />
     <ClInclude Include="ReconnectPolicy.h" />
     <ClInclude Include="shell\PasswordPanel.h" />
+    <ClInclude Include="shell\ConnectionOptionRows.h" />
     <ClInclude Include="PasswordPrompter.h" />
     <ClInclude Include="PasswordPromptBroker.h" />
     <ClInclude Include="HelpDialog.h" />
