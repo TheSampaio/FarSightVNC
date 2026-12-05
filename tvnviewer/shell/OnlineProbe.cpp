@@ -75,18 +75,17 @@ bool OnlineProbe::connects(const std::wstring &host, int port)
   if (host.empty() || port < 1 || port > 65535) {
     return false;
   }
-  WSADATA data;
-  if (WSAStartup(MAKEWORD(2, 2), &data) != 0) {
-    return false;
-  }
   // Host names of the parser are ASCII (rfb/HostPath.cpp).
   std::string name;
   for (wchar_t c : host) {
     if (c > 0x7F) {
-      WSACleanup();
       return false;
     }
     name += static_cast<char>(c);
+  }
+  WSADATA data;
+  if (WSAStartup(MAKEWORD(2, 2), &data) != 0) {
+    return false;
   }
   DWORD start = GetTickCount();
   addrinfo hints;
@@ -98,41 +97,74 @@ bool OnlineProbe::connects(const std::wstring &host, int port)
   addrinfo *addresses = 0;
   bool online = false;
   if (getaddrinfo(name.c_str(), service.c_str(), &hints, &addresses) == 0) {
-    for (addrinfo *entry = addresses; entry != 0 && !online; entry = entry->ai_next) {
-      DWORD elapsed = GetTickCount() - start;
-      if (elapsed >= fsv::shell::kProbeTimeoutMs) {
-        break;
-      }
+    // Every address of the name at once ("localhost" gives ::1 and
+    // 127.0.0.1): Windows retries a refused connect for about a second, so
+    // trying them one after the other could spend the whole timeout on the
+    // first one.
+    const size_t maxSockets = 8;
+    SOCKET sockets[maxSockets];
+    size_t count = 0;
+    for (addrinfo *entry = addresses; entry != 0 && count < maxSockets && !online;
+         entry = entry->ai_next) {
       SOCKET s = socket(entry->ai_family, entry->ai_socktype, entry->ai_protocol);
       if (s == INVALID_SOCKET) {
         continue;
       }
       u_long nonBlocking = 1;
-      if (ioctlsocket(s, FIONBIO, &nonBlocking) == 0) {
-        int result = connect(s, entry->ai_addr, static_cast<int>(entry->ai_addrlen));
-        if (result == 0) {
-          online = true;
-        } else if (WSAGetLastError() == WSAEWOULDBLOCK) {
-          fd_set writable;
-          fd_set failed;
-          FD_ZERO(&writable);
-          FD_ZERO(&failed);
-          FD_SET(s, &writable);
-          FD_SET(s, &failed);
-          DWORD left = fsv::shell::kProbeTimeoutMs - elapsed;
-          timeval timeout;
-          timeout.tv_sec = static_cast<long>(left / 1000);
-          timeout.tv_usec = static_cast<long>((left % 1000) * 1000);
-          if (select(0, 0, &writable, &failed, &timeout) > 0 && FD_ISSET(s, &writable)) {
-            int error = 0;
-            int length = sizeof(error);
-            online = getsockopt(s, SOL_SOCKET, SO_ERROR, reinterpret_cast<char *>(&error),
-                                &length) == 0 && error == 0;
+      if (ioctlsocket(s, FIONBIO, &nonBlocking) != 0) {
+        closesocket(s);
+        continue;
+      }
+      if (connect(s, entry->ai_addr, static_cast<int>(entry->ai_addrlen)) == 0) {
+        online = true;
+      } else if (WSAGetLastError() != WSAEWOULDBLOCK) {
+        closesocket(s);
+        continue;
+      }
+      sockets[count++] = s;
+    }
+    while (!online && count > 0) {
+      DWORD elapsed = GetTickCount() - start;
+      if (elapsed >= fsv::shell::kProbeTimeoutMs) {
+        break;
+      }
+      DWORD left = fsv::shell::kProbeTimeoutMs - elapsed;
+      fd_set writable;
+      fd_set failed;
+      FD_ZERO(&writable);
+      FD_ZERO(&failed);
+      for (size_t i = 0; i < count; i++) {
+        FD_SET(sockets[i], &writable);
+        FD_SET(sockets[i], &failed);
+      }
+      timeval timeout;
+      timeout.tv_sec = static_cast<long>(left / 1000);
+      timeout.tv_usec = static_cast<long>((left % 1000) * 1000);
+      if (select(0, 0, &writable, &failed, &timeout) <= 0) {
+        break;
+      }
+      // A refused or failed address drops out; one established is enough.
+      size_t kept = 0;
+      for (size_t i = 0; i < count; i++) {
+        if (FD_ISSET(sockets[i], &writable)) {
+          int error = 0;
+          int length = sizeof(error);
+          if (getsockopt(sockets[i], SOL_SOCKET, SO_ERROR, reinterpret_cast<char *>(&error),
+                         &length) == 0 && error == 0) {
+            online = true;
           }
         }
+        if (FD_ISSET(sockets[i], &failed)) {
+          closesocket(sockets[i]);
+        } else {
+          sockets[kept++] = sockets[i];
+        }
       }
-      // Closed at once: nothing was sent.
-      closesocket(s);
+      count = kept;
+    }
+    // Closed at once: nothing was sent.
+    for (size_t i = 0; i < count; i++) {
+      closesocket(sockets[i]);
     }
     freeaddrinfo(addresses);
   }
