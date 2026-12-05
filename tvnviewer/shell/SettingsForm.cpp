@@ -26,6 +26,7 @@
 #include <commctrl.h>
 #include <algorithm>
 #include <cmath>
+#include <vector>
 
 namespace {
 
@@ -64,6 +65,10 @@ const float kBottom = 40.0f;
 const float kWheelStep = 48.0f;
 const float kComboDropHeight = 240.0f;
 const float kScrollbarWidth = 4.0f;
+// Embedded form: no heading, narrower margins.
+const float kEmbeddedMarginX = 24.0f;
+const float kEmbeddedTop = 8.0f;
+const float kEmbeddedBottom = 16.0f;
 
 COLORREF toColorRef(ThemeColor color)
 {
@@ -75,6 +80,7 @@ COLORREF toColorRef(ThemeColor color)
 SettingsForm::SettingsForm(HWND parent, SettingsFormListener *listener)
 : m_hwnd(0),
   m_listener(listener),
+  m_embedded(false),
   m_font(0),
   m_background(CreateSolidBrush(toColorRef(currentTheme().background))),
   m_fieldBrush(CreateSolidBrush(toColorRef(currentTheme().field))),
@@ -152,6 +158,94 @@ void SettingsForm::setDpi(UINT dpi)
   layout();
 }
 
+void SettingsForm::setEmbedded(bool embedded)
+{
+  m_embedded = embedded;
+  // The brush of the background follows the new color.
+  onThemeChanged();
+  layout();
+}
+
+ThemeColor SettingsForm::backgroundColor() const
+{
+  // The panel of an embedded form is a card: raised in the dark theme, the
+  // page color in the light one (as the password panel).
+  const ThemeTokens &theme = currentTheme();
+  return m_embedded && Theme::isDark() ? theme.surface : theme.background;
+}
+
+HWND SettingsForm::nextTabStop(HWND from, bool backward) const
+{
+  if (m_hwnd == 0) {
+    return 0;
+  }
+  // The tab stops in creation order: a radio group is its first button
+  // (the one with WS_TABSTOP).
+  std::vector<HWND> stops;
+  for (HWND child = GetWindow(m_hwnd, GW_CHILD); child != 0; child = GetWindow(child, GW_HWNDNEXT)) {
+    LONG style = GetWindowLong(child, GWL_STYLE);
+    if ((style & WS_TABSTOP) != 0 && (style & WS_VISIBLE) != 0 && (style & WS_DISABLED) == 0) {
+      stops.push_back(child);
+    }
+  }
+  if (stops.empty()) {
+    return 0;
+  }
+  // from stands for the stop of its group (a radio button that is not the
+  // first of its group).
+  int index = -1;
+  for (HWND item = from; item != 0 && index < 0; item = GetWindow(item, GW_HWNDPREV)) {
+    for (size_t i = 0; i < stops.size(); i++) {
+      if (stops[i] == item) {
+        index = static_cast<int>(i);
+        break;
+      }
+    }
+    if ((GetWindowLong(item, GWL_STYLE) & WS_GROUP) != 0) {
+      break;
+    }
+  }
+  int next;
+  if (from == 0 || index < 0) {
+    next = backward ? static_cast<int>(stops.size()) - 1 : 0;
+  } else {
+    next = backward ? index - 1 : index + 1;
+  }
+  if (next < 0 || next >= static_cast<int>(stops.size())) {
+    return 0;
+  }
+  HWND stop = stops[next];
+  // Like the dialog manager: a radio group is entered at its checked button.
+  if ((SendMessage(stop, WM_GETDLGCODE, 0, 0) & DLGC_RADIOBUTTON) != 0) {
+    for (HWND item = stop; item != 0; item = GetWindow(item, GW_HWNDNEXT)) {
+      if (item != stop && (GetWindowLong(item, GWL_STYLE) & WS_GROUP) != 0) {
+        break;
+      }
+      if ((SendMessage(item, WM_GETDLGCODE, 0, 0) & DLGC_RADIOBUTTON) != 0 &&
+          SendMessage(item, BM_GETCHECK, 0, 0) == BST_CHECKED && IsWindowEnabled(item)) {
+        return item;
+      }
+    }
+  }
+  return stop;
+}
+
+bool SettingsForm::moveInRadioGroup(HWND radio, WPARAM key)
+{
+  if ((SendMessage(radio, WM_GETDLGCODE, 0, 0) & DLGC_RADIOBUTTON) == 0) {
+    return false;
+  }
+  bool previous = key == VK_UP || key == VK_LEFT;
+  HWND next = GetNextDlgGroupItem(m_hwnd, radio, previous ? TRUE : FALSE);
+  if (next == 0 || next == radio) {
+    return true;
+  }
+  SetFocus(next);
+  // Checks it and unchecks the others; the listener gets BN_CLICKED.
+  SendMessage(next, BM_CLICK, 0, 0);
+  return true;
+}
+
 void SettingsForm::clear()
 {
   // The controls go first: their notifications must not reach old rows.
@@ -200,6 +294,40 @@ LRESULT CALLBACK SettingsForm::controlProc(HWND hwnd, UINT message, WPARAM wPara
 {
   SettingsForm *form = reinterpret_cast<SettingsForm *>(data);
   switch (message) {
+  case WM_KEYDOWN:
+    // No dialog manager runs for an embedded form: the keys of the dialog
+    // manager come here.
+    if (form->m_embedded) {
+      bool modifier = GetKeyState(VK_CONTROL) < 0 || GetKeyState(VK_MENU) < 0;
+      bool dropped = SendMessage(hwnd, CB_GETDROPPEDSTATE, 0, 0) != 0 &&
+                     (SendMessage(hwnd, WM_GETDLGCODE, 0, 0) & DLGC_WANTARROWS) != 0;
+      switch (wParam) {
+      case VK_UP:
+      case VK_DOWN:
+      case VK_LEFT:
+      case VK_RIGHT:
+        if (!modifier && form->moveInRadioGroup(hwnd, wParam)) {
+          return 0;
+        }
+        break;
+      case VK_TAB:
+      case VK_RETURN:
+      case VK_ESCAPE:
+        // An open drop-down list closes with Enter and Esc first.
+        if ((wParam == VK_TAB || !dropped) && form->m_listener != 0 &&
+            form->m_listener->onFormKey(hwnd, wParam)) {
+          return 0;
+        }
+        break;
+      }
+    }
+    break;
+  case WM_CHAR:
+    // Tab, Enter and Esc were handled on WM_KEYDOWN: no beep.
+    if (form->m_embedded && (wParam == L'\t' || wParam == L'\r' || wParam == 0x1B)) {
+      return 0;
+    }
+    break;
   case WM_SETFOCUS:
     // Tab may reach a control below the visible part of the form.
     form->ensureVisible(hwnd);
@@ -257,7 +385,7 @@ LRESULT SettingsForm::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
   {
     HDC dc = reinterpret_cast<HDC>(wParam);
     SetTextColor(dc, toColorRef(currentTheme().text));
-    SetBkColor(dc, toColorRef(currentTheme().background));
+    SetBkColor(dc, toColorRef(backgroundColor()));
     return reinterpret_cast<LRESULT>(m_background);
   }
   // The fields and the drop-down list of a combo box draw themselves: without
@@ -467,14 +595,14 @@ float SettingsForm::buttonWidthOf(HWND button) const
 
 float SettingsForm::contentLeft() const
 {
-  return kMarginX;
+  return m_embedded ? kEmbeddedMarginX : kMarginX;
 }
 
 float SettingsForm::contentWidth() const
 {
   RECT client;
   GetClientRect(m_hwnd, &client);
-  float width = m_chrome.pixelsToDips(client.right - client.left) - 2.0f * kMarginX;
+  float width = m_chrome.pixelsToDips(client.right - client.left) - 2.0f * contentLeft();
   return (std::max)(240.0f, (std::min)(kMaxWidth, width));
 }
 
@@ -484,14 +612,17 @@ void SettingsForm::layout()
     return;
   }
   float width = contentWidth();
-  float y = kTop + kTitleHeight + kHeadingGap;
+  // An embedded form has no heading.
+  float y = m_embedded ? kEmbeddedTop : kTop + kTitleHeight + kHeadingGap;
   m_subtitleHeight = 0.0f;
-  if (!m_subtitle.empty()) {
+  if (!m_embedded && !m_subtitle.empty()) {
     m_subtitleHeight = std::ceil(m_chrome.measureParagraph(m_subtitle.c_str(), width,
                                                            m_chrome.pixelsToDips(0) + 14.0f));
     y += m_subtitleHeight;
   }
-  y += kRowsGap;
+  if (!m_embedded) {
+    y += kRowsGap;
+  }
   for (size_t i = 0; i < m_rows.size(); i++) {
     Row &row = m_rows[i];
     switch (row.kind) {
@@ -521,7 +652,7 @@ void SettingsForm::layout()
     row.top = y;
     y += row.height;
   }
-  m_contentHeight = y + kBottom;
+  m_contentHeight = y + (m_embedded ? kEmbeddedBottom : kBottom);
   placeRows();
   // Keeps the scroll offset inside the new content.
   float offset = m_scroll;
@@ -659,7 +790,7 @@ void SettingsForm::onThemeChanged()
   if (m_background != 0) {
     DeleteObject(m_background);
   }
-  m_background = CreateSolidBrush(toColorRef(currentTheme().background));
+  m_background = CreateSolidBrush(toColorRef(backgroundColor()));
   if (m_fieldBrush != 0) {
     DeleteObject(m_fieldBrush);
   }
@@ -688,13 +819,15 @@ void SettingsForm::paint()
     EndPaint(m_hwnd, &ps);
     return;
   }
-  m_chrome.clear(theme.background);
+  m_chrome.clear(backgroundColor());
   float left = contentLeft();
   float width = contentWidth();
   float top = kTop - m_scroll;
-  m_chrome.drawText(m_title.c_str(), D2D1::RectF(left, top, left + width, top + kTitleHeight),
-                    theme.text, kTitleSize, DWRITE_FONT_WEIGHT_SEMI_BOLD);
-  if (!m_subtitle.empty()) {
+  if (!m_embedded) {
+    m_chrome.drawText(m_title.c_str(), D2D1::RectF(left, top, left + width, top + kTitleHeight),
+                      theme.text, kTitleSize, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+  }
+  if (!m_embedded && !m_subtitle.empty()) {
     float y = top + kTitleHeight + kHeadingGap;
     m_chrome.drawParagraph(m_subtitle.c_str(), D2D1::RectF(left, y, left + width, y + m_subtitleHeight),
                            theme.mutedText, 14.0f);

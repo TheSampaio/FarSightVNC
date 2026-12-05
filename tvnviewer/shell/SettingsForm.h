@@ -32,6 +32,10 @@ public:
   // WM_COMMAND and WM_HSCROLL of the native controls.
   virtual void onFormCommand(UINT controlId, UINT notification, HWND control) = 0;
   virtual void onFormHScroll(HWND control) = 0;
+  // A key that reached a control of an embedded form (no dialog manager
+  // takes it first): Tab, Enter and Esc. Returns true when the key was
+  // handled; otherwise the control gets it.
+  virtual bool onFormKey(HWND control, WPARAM key) { return false; }
 };
 
 // Content area of the Settings page: a scrolling column of rows. The title,
@@ -46,6 +50,13 @@ public:
 // parent: the dialog manager of the page moves the focus with Tab between the
 // controls in creation order, and the form scrolls to the focused control.
 // The mouse wheel scrolls the form, also over a control.
+//
+// An embedded form (setEmbedded()) lives in a panel of another page (the
+// inline connection options of the Home page, the options drawer of a
+// session): it has no heading and narrower margins, takes the card color
+// of the panel in the dark theme, and no dialog manager runs for it, so it
+// gives Tab, Enter and Esc to its listener (onFormKey()) and moves between
+// the radio buttons of a group with the arrow keys itself.
 class SettingsForm
 {
 public:
@@ -54,6 +65,15 @@ public:
 
   HWND getHWnd() const { return m_hwnd; }
   void setDpi(UINT dpi);
+  // Embedded in a panel (see above); call before adding rows.
+  void setEmbedded(bool embedded);
+  // Height of all the rows in DIPs, margins included (after layout()).
+  float contentHeight() const { return m_contentHeight; }
+  // Tab stop after from (before it with backward) in creation order, the
+  // first (last) one when from is 0, and 0 past the last (first) one. A
+  // group of radio buttons is one stop: its checked button. Hidden and
+  // disabled controls are skipped.
+  HWND nextTabStop(HWND from, bool backward) const;
 
   // Removes every row and control and scrolls back to the top.
   void clear();
@@ -139,9 +159,15 @@ private:
   // the new palette, the drawn part is painted again.
   void onThemeChanged();
   void invalidate();
+  // Page background, or the card color of the panel of an embedded form.
+  ThemeColor backgroundColor() const;
+  // Arrow keys on a radio button of an embedded form: the previous or next
+  // button of its group is checked and focused. Returns true when handled.
+  bool moveInRadioGroup(HWND radio, WPARAM key);
 
   HWND m_hwnd;
   SettingsFormListener *m_listener;
+  bool m_embedded;
   ChromeRenderer m_chrome;
   HFONT m_font;
   HBRUSH m_background;
