@@ -27,8 +27,7 @@
 // address field, the action buttons and the segmented control stay fixed;
 // only the host cards scroll, inside the list viewport. Values are DIPs;
 // client coordinates are those of the page window, list coordinates start at
-// the top of the list content (unscrolled). The pinned-rows and rowAt()
-// helpers date from the former row list and are kept with their tests.
+// the top of the list content (unscrolled).
 namespace fsv::shell {
 
 // Vertical span of the list viewport in client coordinates.
@@ -66,35 +65,6 @@ inline float visibleListHeight(float clientDips, float listTop, float bottomMarg
   return (std::max)(0.0f, (std::min)(height, clientDips - listTop));
 }
 
-// Room for the pinned favorites block (header and rows): from pinnedTop down
-// to bottomMargin above the bottom of the client area, minus what the recent
-// list keeps (minListHeight) and the gap between the block and the list
-// (gapAfter). Negative in a window too short for any pinned row.
-inline float pinnedBudget(float clientDips, float pinnedTop, float gapAfter, float bottomMargin,
-                          float minListHeight)
-{
-  return clientDips - bottomMargin - minListHeight - gapAfter - pinnedTop;
-}
-
-// How many of the favorites stay pinned: a header and rows of rowStep each
-// (row height plus gap) inside budget, at most count; 0 when not even the
-// header and one row fit (the favorites then scroll with the list, so no
-// favorite is ever out of reach).
-inline int pinnedRowCount(float budget, int count, float headerHeight, float rowStep)
-{
-  if (count <= 0 || rowStep <= 0.0f || budget < headerHeight + rowStep) {
-    return 0;
-  }
-  int fit = static_cast<int>((budget - headerHeight) / rowStep);
-  return (std::min)(count, fit);
-}
-
-// Height of a pinned block of rows rows (header included), 0 without rows.
-inline float pinnedHeight(int rows, float headerHeight, float rowStep)
-{
-  return rows > 0 ? headerHeight + static_cast<float>(rows) * rowStep : 0.0f;
-}
-
 // True when client y is inside the list viewport; *listY then receives the
 // matching list coordinate at the scroll offset.
 inline bool listPoint(const HomeListGeometry &list, float scroll, float clientY, float *listY)
@@ -104,29 +74,6 @@ inline bool listPoint(const HomeListGeometry &list, float scroll, float clientY,
   }
   *listY = clientY - list.top + scroll;
   return true;
-}
-
-// Index of the row (list coordinates, rows[i] = {top, bottom}) under client
-// y, or -1 when y is outside the viewport or between rows.
-struct HomeRowSpan
-{
-  float top;
-  float bottom;
-};
-
-inline int rowAt(const HomeListGeometry &list, float scroll, float clientY,
-                 const HomeRowSpan *rows, int count)
-{
-  float y;
-  if (!listPoint(list, scroll, clientY, &y)) {
-    return -1;
-  }
-  for (int i = 0; i < count; i++) {
-    if (y >= rows[i].top && y < rows[i].bottom) {
-      return i;
-    }
-  }
-  return -1;
 }
 
 // Offset that shows the span [top, bottom] (list coordinates) with margin
