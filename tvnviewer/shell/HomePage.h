@@ -30,13 +30,15 @@
 #include <vector>
 
 // Start screen of a shell window, in the style of AnyDesk and RustDesk: a
+// brand panel on the left (the FarSight gradient with the logo, listening
+// mode, the version and Settings; hidden in a very narrow window) and a
 // centered column with the address field (a native borderless EDIT inside a
 // drawn rounded box, for IME and accessibility), the Connect button, the
-// connection options and listening mode actions, and the favorite and recent
-// hosts (ConnectionFavorites, ConnectionHistory) drawn with ChromeRenderer.
+// connection options action, and the favorite and recent hosts
+// (ConnectionFavorites, ConnectionHistory) drawn with ChromeRenderer.
 //
-// Keyboard: Tab and Shift+Tab move between the field, the buttons and the
-// host list (one tab stop); the arrows, Home and End move in the list; Enter
+// Keyboard: Tab and Shift+Tab move between the field, the buttons, the host
+// list (one tab stop) and the brand panel; the arrows, Home and End move in the list; Enter
 // connects (field, Connect, a host) or runs the focused button, Space runs
 // buttons too; the menu key and Shift+F10 open the menu of a host; Ctrl+N
 // opens a new window on Home. The heading, the field and the buttons stay
@@ -69,6 +71,7 @@ private:
     ITEM_CONNECT,
     ITEM_OPTIONS,
     ITEM_LISTEN,
+    ITEM_SETTINGS,
     ITEM_FIRST_HOST
   };
 
@@ -95,9 +98,16 @@ private:
   void updateEditFont();
   void loadHosts();
   void layout();
+  // The brand panel (m_sidebar and its parts) for a page of width x height
+  // DIPs; all empty when the window is too narrow for it.
+  void layoutSidebar(float width, float height);
   void placeEdit();
   void paint();
-  void paintButton(int item, const wchar_t *label, wchar_t glyph);
+  void paintSidebar();
+  void paintButton(int item, const wchar_t *label, int iconId, wchar_t glyph);
+  // Lucide icon resourceId, or glyph of the system icon font without SVG.
+  void paintIcon(int resourceId, wchar_t glyph, const D2D1_RECT_F &box, ThemeColor color,
+                 float glyphSize, bool filled = false);
   void paintHost(size_t index);
   void paintEmptyState();
 
@@ -152,8 +162,15 @@ private:
   D2D1_RECT_F m_field;
   D2D1_RECT_F m_connect;
   D2D1_RECT_F m_options;
+  // Brand panel on the left: empty rectangles when it is hidden.
+  D2D1_RECT_F m_sidebar;
+  D2D1_RECT_F m_logo;
+  D2D1_RECT_F m_appName;
+  D2D1_RECT_F m_appSubtitle;
   D2D1_RECT_F m_listen;
-  D2D1_RECT_F m_listenStatus;
+  D2D1_RECT_F m_version;
+  D2D1_RECT_F m_settings;
+  std::wstring m_versionText;
   D2D1_RECT_F m_favoritesHeader;
   D2D1_RECT_F m_recentsHeader;
   D2D1_RECT_F m_empty;

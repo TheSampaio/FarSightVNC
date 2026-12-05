@@ -19,6 +19,7 @@
 
 #include "HomePage.h"
 #include "HomeLayout.h"
+#include "SettingsSections.h"
 
 #include "gui/d2d/Theme.h"
 
@@ -29,6 +30,7 @@
 #include "../DefaultConnectionConfig.h"
 #include "../NamingDefs.h"
 #include "../OptionsDialog.h"
+#include "../resource.h"
 
 #include <algorithm>
 #include <cmath>
@@ -44,9 +46,13 @@ const wchar_t kSubtitle[] = L"Enter the address of a computer that runs a VNC se
 const wchar_t kPlaceholder[] = L"Host address (e.g. 192.168.0.10 or host::5901)";
 const wchar_t kConnect[] = L"Connect";
 const wchar_t kOptions[] = L"Connection options\x2026";
+const wchar_t kAppName[] = L"FarSightVNC";
+const wchar_t kAppSubtitle[] = L"Remote desktop viewer";
 const wchar_t kListen[] = L"Listening mode";
-const wchar_t kStopListening[] = L"Stop listening";
-const wchar_t kListeningFormat[] = L"Listening for incoming connections on port %d";
+const wchar_t kListenOff[] = L"Off";
+const wchar_t kListenOnFormat[] = L"On \x00B7 port %d";
+const wchar_t kSettings[] = L"Settings";
+const wchar_t kVersionFormat[] = L"Version %s";
 const wchar_t kFavorites[] = L"Favorites";
 const wchar_t kRecents[] = L"Recent";
 const wchar_t kEmptyTitle[] = L"No saved computers yet";
@@ -61,9 +67,34 @@ const wchar_t kMenuRemoveRecent[] = L"Remove from history";
 const wchar_t kGlyphHost = 0xE7F4;      // TVMonitor
 const wchar_t kGlyphOptions = 0xE9E9;   // Equalizer
 const wchar_t kGlyphListen = 0xE701;    // Wifi
+const wchar_t kGlyphSettings = 0xE713;  // Setting
 const wchar_t kGlyphFavorite = 0xE735;  // FavoriteStarFill
 
 // Layout in DIPs.
+// Brand panel on the left (hidden in a window narrower than
+// kSidebarMinWindow, where the content needs the room): the logo, the name,
+// listening mode, the version and Settings.
+const float kSidebarWidth = 232.0f;
+const float kSidebarMinWindow = 560.0f;
+const float kSidebarPadding = 24.0f;
+const float kSidebarTop = 32.0f;
+const float kLogoSize = 48.0f;
+const float kAppNameSize = 20.0f;
+const float kAppNameHeight = 28.0f;
+const float kAppSubtitleHeight = 20.0f;
+const float kSidebarItemInset = 12.0f;
+const float kListenTop = 176.0f;
+const float kListenHeight = 64.0f;
+const float kListenRadius = 10.0f;
+const float kListenFillOpacity = 0.10f;
+const float kSwitchWidth = 36.0f;
+const float kSwitchHeight = 20.0f;
+const float kSwitchKnob = 14.0f;
+const float kSwitchOffOpacity = 0.30f;
+const float kSidebarButtonHeight = 40.0f;
+const float kSidebarBottom = 16.0f;
+const float kVersionHeight = 20.0f;
+const float kSidebarGlyph = 18.0f;
 const float kColumnWidth = 600.0f;
 const float kSideMargin = 24.0f;
 const float kTopMargin = 56.0f;
@@ -200,7 +231,11 @@ HomePage::HomePage(HWND shell, HomeActions *actions)
 {
   D2D1_RECT_F empty = D2D1::RectF();
   m_heading = m_subtitle = m_field = m_connect = m_options = m_listen = empty;
-  m_listenStatus = m_favoritesHeader = m_recentsHeader = m_empty = m_list = empty;
+  m_favoritesHeader = m_recentsHeader = m_empty = m_list = empty;
+  m_sidebar = m_logo = m_appName = m_appSubtitle = m_version = m_settings = empty;
+  wchar_t version[64];
+  swprintf_s(version, kVersionFormat, SettingsSections::productVersion().c_str());
+  m_versionText = version;
 
   if (!registerClass()) {
     return;
@@ -645,12 +680,16 @@ void HomePage::layout()
   RECT client;
   GetClientRect(m_hwnd, &client);
   float width = m_chrome.pixelsToDips(client.right - client.left);
+  float clientHeight = m_chrome.pixelsToDips(client.bottom - client.top);
 
-  float column = (std::min)(kColumnWidth, width - 2.0f * kSideMargin);
+  layoutSidebar(width, clientHeight);
+  float contentLeft = m_sidebar.right;
+  float contentWidth = width - contentLeft;
+  float column = (std::min)(kColumnWidth, contentWidth - 2.0f * kSideMargin);
   if (column < 240.0f) {
-    column = (std::max)(width - 2.0f * theme.spacing, 120.0f);
+    column = (std::max)(contentWidth - 2.0f * theme.spacing, 120.0f);
   }
-  float left = std::floor((width - column) / 2.0f);
+  float left = contentLeft + std::floor((contentWidth - column) / 2.0f);
   float right = left + column;
   float y = kTopMargin;
 
@@ -666,12 +705,6 @@ void HomePage::layout()
   float optionsWidth = m_chrome.measureText(kOptions, theme.fontSizeBody) +
                        kLinkGlyph + theme.spacing + 2.0f * kLinkPadding;
   m_options = D2D1::RectF(left, y, left + optionsWidth, y + kLinkHeight);
-  const wchar_t *listenLabel = m_actions->isListening() ? kStopListening : kListen;
-  float listenWidth = m_chrome.measureText(listenLabel, theme.fontSizeBody) +
-                      kLinkGlyph + theme.spacing + 2.0f * kLinkPadding;
-  m_listen = D2D1::RectF(m_options.right + theme.spacingSmall, y,
-                         m_options.right + theme.spacingSmall + listenWidth, y + kLinkHeight);
-  m_listenStatus = D2D1::RectF(m_listen.right + theme.spacing, y, right, y + kLinkHeight);
   y += kLinkHeight + kSectionGap;
 
   // The favorites are pinned under the buttons (page coordinates): they never
@@ -679,7 +712,6 @@ void HomePage::layout()
   // short window only the favorites that fit stay pinned; the others (all of
   // them when not even one fits) scroll at the top of the list instead of
   // being cut off by the window edge.
-  float clientHeight = m_chrome.pixelsToDips(client.bottom - client.top);
   float rowStep = kRowHeight + kRowGap;
   m_favoritesHeader = m_recentsHeader = m_empty = D2D1::RectF();
   m_pinnedCount = static_cast<size_t>(fsv::shell::pinnedRowCount(
@@ -735,6 +767,35 @@ void HomePage::layout()
   invalidate();
 }
 
+void HomePage::layoutSidebar(float width, float height)
+{
+  D2D1_RECT_F empty = D2D1::RectF();
+  m_sidebar = m_logo = m_appName = m_appSubtitle = m_listen = m_version = m_settings = empty;
+  if (width < kSidebarMinWindow) {
+    return;
+  }
+  m_sidebar = D2D1::RectF(0.0f, 0.0f, kSidebarWidth, height);
+  float left = kSidebarPadding;
+  float right = kSidebarWidth - kSidebarPadding;
+  float y = kSidebarTop;
+  m_logo = D2D1::RectF(left, y, left + kLogoSize, y + kLogoSize);
+  y += kLogoSize + 12.0f;
+  m_appName = D2D1::RectF(left, y, right, y + kAppNameHeight);
+  y += kAppNameHeight;
+  m_appSubtitle = D2D1::RectF(left, y, right, y + kAppSubtitleHeight);
+  m_listen = D2D1::RectF(kSidebarItemInset, kListenTop, kSidebarWidth - kSidebarItemInset,
+                         kListenTop + kListenHeight);
+
+  // Settings at the bottom, the version above it; in a short window they
+  // stop below the listening block (and are clipped by the window edge).
+  float bottom = (std::max)(height - kSidebarBottom,
+                            m_listen.bottom + kSectionGap + kVersionHeight + kSidebarButtonHeight);
+  m_settings = D2D1::RectF(kSidebarItemInset, bottom - kSidebarButtonHeight,
+                           kSidebarWidth - kSidebarItemInset, bottom);
+  m_version = D2D1::RectF(left, m_settings.top - kVersionHeight - currentTheme().spacingSmall, right,
+                          m_settings.top - currentTheme().spacingSmall);
+}
+
 void HomePage::placeEdit()
 {
   if (m_edit == 0) {
@@ -783,6 +844,8 @@ D2D1_RECT_F HomePage::itemRect(int item) const
     return m_options;
   case ITEM_LISTEN:
     return m_listen;
+  case ITEM_SETTINGS:
+    return m_settings;
   default:
     if (item >= ITEM_FIRST_HOST && static_cast<size_t>(item - ITEM_FIRST_HOST) < m_hosts.size()) {
       return m_hosts[item - ITEM_FIRST_HOST].rect;
@@ -805,8 +868,11 @@ bool HomePage::isFocusable(int item) const
   switch (item) {
   case ITEM_ADDRESS:
   case ITEM_OPTIONS:
-  case ITEM_LISTEN:
     return true;
+  case ITEM_LISTEN:
+  case ITEM_SETTINGS:
+    // Only with the brand panel shown.
+    return m_sidebar.right > 0.0f;
   case ITEM_CONNECT:
     return !fieldText().empty();
   default:
@@ -829,6 +895,9 @@ int HomePage::hitTest(LPARAM lParam) const
   }
   if (contains(m_listen, x, y)) {
     return ITEM_LISTEN;
+  }
+  if (contains(m_settings, x, y)) {
+    return ITEM_SETTINGS;
   }
   // The pinned favorites, in page coordinates.
   for (size_t i = 0; i < m_pinnedCount; i++) {
@@ -880,16 +949,20 @@ void HomePage::setFocusItem(int item)
 
 void HomePage::moveFocus(bool forward)
 {
-  // Tab stops: the field, the buttons and the host list (one stop).
+  // Tab stops: the field, the buttons, the host list (one stop), then the
+  // brand panel (listening mode and Settings).
   std::vector<int> stops;
   stops.push_back(ITEM_ADDRESS);
   if (isFocusable(ITEM_CONNECT)) {
     stops.push_back(ITEM_CONNECT);
   }
   stops.push_back(ITEM_OPTIONS);
-  stops.push_back(ITEM_LISTEN);
   if (!m_hosts.empty()) {
     stops.push_back(ITEM_FIRST_HOST + static_cast<int>(m_hostFocus));
+  }
+  if (isFocusable(ITEM_LISTEN)) {
+    stops.push_back(ITEM_LISTEN);
+    stops.push_back(ITEM_SETTINGS);
   }
   bool onEdit = GetFocus() == m_edit;
   int current = onEdit ? static_cast<int>(ITEM_ADDRESS) : m_focus;
@@ -951,6 +1024,10 @@ void HomePage::activate(int item)
   case ITEM_LISTEN:
     // The application refreshes every Home page (refresh()).
     m_actions->toggleListening();
+    break;
+  case ITEM_SETTINGS:
+    // Same as the settings button of the title bar.
+    PostMessage(m_shell, WM_COMMAND, IDS_TB_CONFIGURATION, 0);
     break;
   default:
     if (item >= ITEM_FIRST_HOST && static_cast<size_t>(item - ITEM_FIRST_HOST) < m_hosts.size()) {
@@ -1164,22 +1241,8 @@ void HomePage::paint()
     m_chrome.drawRoundRect(inflate(connectRect, 2.5f), kFieldRadius + 2.5f, theme.accent, 2.0f);
   }
 
-  bool listening = m_actions->isListening();
-  paintButton(ITEM_OPTIONS, kOptions, kGlyphOptions);
-  paintButton(ITEM_LISTEN, listening ? kStopListening : kListen, kGlyphListen);
-  if (listening) {
-    D2D1_RECT_F status = m_listenStatus;
-    float dot = 8.0f;
-    float centerY = (status.top + status.bottom) / 2.0f;
-    m_chrome.fillRoundRect(D2D1::RectF(status.left, centerY - dot / 2.0f,
-                                       status.left + dot, centerY + dot / 2.0f),
-                           dot / 2.0f, theme.accent);
-    wchar_t text[96];
-    swprintf_s(text, kListeningFormat, ViewerConfig::getInstance()->getListenPort());
-    m_chrome.drawText(text, D2D1::RectF(status.left + dot + theme.spacing, status.top,
-                                        status.right, status.bottom),
-                      theme.mutedText, theme.fontSizeSmall);
-  }
+  paintButton(ITEM_OPTIONS, kOptions, IDR_LUCIDE_SLIDERS, kGlyphOptions);
+  paintSidebar();
 
   // The pinned favorites: fixed, outside the list clip.
   if (m_pinnedCount > 0) {
@@ -1223,7 +1286,102 @@ void HomePage::paint()
   EndPaint(m_hwnd, &ps);
 }
 
-void HomePage::paintButton(int item, const wchar_t *label, wchar_t glyph)
+void HomePage::paintIcon(int resourceId, wchar_t glyph, const D2D1_RECT_F &box, ThemeColor color,
+                         float glyphSize, bool filled)
+{
+  if (!m_chrome.drawSvgIcon(resourceId, box, color, filled)) {
+    m_chrome.drawIconGlyph(glyph, box, color, glyphSize);
+  }
+}
+
+void HomePage::paintSidebar()
+{
+  if (m_sidebar.right <= 0.0f) {
+    return;
+  }
+  const ThemeTokens &theme = currentTheme();
+  bool focused = GetFocus() == m_hwnd;
+  m_chrome.fillGradientRect(m_sidebar, theme.brandGradientTop, theme.brandGradientBottom);
+
+  if (!m_chrome.drawIconResource(IDI_APPICON, m_logo)) {
+    m_chrome.fillRoundRect(m_logo, kFieldRadius, theme.brandText, kListenFillOpacity);
+  }
+  m_chrome.drawText(kAppName, m_appName, theme.brandText, kAppNameSize,
+                    DWRITE_FONT_WEIGHT_SEMI_BOLD);
+  m_chrome.drawText(kAppSubtitle, m_appSubtitle, theme.brandMutedText, theme.fontSizeBody - 1.0f);
+
+  // Listening mode: one button with a switch, translucent white over the
+  // gradient (stronger when hovered or pressed).
+  bool listening = m_actions->isListening();
+  float fill = kListenFillOpacity;
+  if (m_pressed == ITEM_LISTEN) {
+    fill += theme.brandPressedOpacity;
+  } else if (m_hover == ITEM_LISTEN) {
+    fill += theme.brandHoverOpacity;
+  }
+  m_chrome.fillRoundRect(m_listen, kListenRadius, theme.brandHover, fill);
+  float centerY = (m_listen.top + m_listen.bottom) / 2.0f;
+  float iconLeft = m_listen.left + 14.0f;
+  paintIcon(IDR_LUCIDE_RADIO, kGlyphListen,
+            D2D1::RectF(iconLeft, centerY - kSidebarGlyph / 2.0f, iconLeft + kSidebarGlyph,
+                        centerY + kSidebarGlyph / 2.0f),
+            theme.brandText, kSidebarGlyph - 2.0f);
+  D2D1_RECT_F knobTrack = D2D1::RectF(m_listen.right - 14.0f - kSwitchWidth,
+                                      centerY - kSwitchHeight / 2.0f, m_listen.right - 14.0f,
+                                      centerY + kSwitchHeight / 2.0f);
+  float textLeft = iconLeft + kSidebarGlyph + 12.0f;
+  float textRight = knobTrack.left - theme.spacing;
+  m_chrome.drawText(kListen, D2D1::RectF(textLeft, centerY - 20.0f, textRight, centerY),
+                    theme.brandText, theme.fontSizeBody, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+  wchar_t status[64];
+  if (listening) {
+    swprintf_s(status, kListenOnFormat, ViewerConfig::getInstance()->getListenPort());
+  } else {
+    wcscpy_s(status, kListenOff);
+  }
+  m_chrome.drawText(status, D2D1::RectF(textLeft, centerY, textRight, centerY + 18.0f),
+                    theme.brandMutedText, theme.fontSizeSmall);
+  // The switch: a white track with a brand knob when on, a faint track with
+  // a white knob when off.
+  float knobInset = (kSwitchHeight - kSwitchKnob) / 2.0f;
+  float knobLeft = listening ? knobTrack.right - knobInset - kSwitchKnob : knobTrack.left + knobInset;
+  D2D1_RECT_F knob = D2D1::RectF(knobLeft, centerY - kSwitchKnob / 2.0f, knobLeft + kSwitchKnob,
+                                 centerY + kSwitchKnob / 2.0f);
+  if (listening) {
+    m_chrome.fillRoundRect(knobTrack, kSwitchHeight / 2.0f, theme.brandText);
+    m_chrome.fillRoundRect(knob, kSwitchKnob / 2.0f, theme.brandGradientTop);
+  } else {
+    m_chrome.fillRoundRect(knobTrack, kSwitchHeight / 2.0f, theme.brandText, kSwitchOffOpacity);
+    m_chrome.fillRoundRect(knob, kSwitchKnob / 2.0f, theme.brandText);
+  }
+  if (m_focus == ITEM_LISTEN && focused) {
+    m_chrome.drawRoundRect(m_listen, kListenRadius, theme.brandText, 2.0f);
+  }
+
+  // Version and Settings at the bottom.
+  m_chrome.drawText(m_versionText.c_str(), m_version, theme.brandMutedText, theme.fontSizeSmall);
+  if (m_pressed == ITEM_SETTINGS) {
+    m_chrome.fillRoundRect(m_settings, theme.cornerRadius, theme.brandHover,
+                           theme.brandPressedOpacity);
+  } else if (m_hover == ITEM_SETTINGS) {
+    m_chrome.fillRoundRect(m_settings, theme.cornerRadius, theme.brandHover,
+                           theme.brandHoverOpacity);
+  }
+  float settingsY = (m_settings.top + m_settings.bottom) / 2.0f;
+  float settingsLeft = m_settings.left + kSidebarPadding - kSidebarItemInset;
+  paintIcon(IDR_LUCIDE_SETTINGS, kGlyphSettings,
+            D2D1::RectF(settingsLeft, settingsY - kSidebarGlyph / 2.0f,
+                        settingsLeft + kSidebarGlyph, settingsY + kSidebarGlyph / 2.0f),
+            theme.brandText, kSidebarGlyph - 2.0f);
+  m_chrome.drawText(kSettings, D2D1::RectF(settingsLeft + kSidebarGlyph + 12.0f, m_settings.top,
+                                           m_settings.right, m_settings.bottom),
+                    theme.brandText, theme.fontSizeBody);
+  if (m_focus == ITEM_SETTINGS && focused) {
+    m_chrome.drawRoundRect(m_settings, theme.cornerRadius, theme.brandText, 2.0f);
+  }
+}
+
+void HomePage::paintButton(int item, const wchar_t *label, int iconId, wchar_t glyph)
 {
   // Secondary action: glyph and label, a background only on hover/press.
   const ThemeTokens &theme = currentTheme();
@@ -1235,7 +1393,7 @@ void HomePage::paintButton(int item, const wchar_t *label, wchar_t glyph)
   }
   D2D1_RECT_F icon = D2D1::RectF(rect.left + kLinkPadding, rect.top,
                                  rect.left + kLinkPadding + kLinkGlyph, rect.bottom);
-  m_chrome.drawIconGlyph(glyph, icon, theme.text, kLinkGlyph - 2.0f);
+  paintIcon(iconId, glyph, icon, theme.text, kLinkGlyph - 2.0f);
   m_chrome.drawText(label, D2D1::RectF(icon.right + theme.spacing, rect.top,
                                        rect.right, rect.bottom),
                     theme.text, theme.fontSizeBody);
