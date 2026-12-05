@@ -20,6 +20,7 @@
 #ifndef _HOME_PAGE_H_
 #define _HOME_PAGE_H_
 
+#include "ConnectionOptionsView.h"
 #include "HomeActions.h"
 #include "OnlineProbe.h"
 #include "OnlineProbeSchedule.h"
@@ -56,15 +57,21 @@
 // where "Edit label..." edits the label of a favorite in place, inside the
 // card (Enter or leaving the field saves it, Esc cancels).
 //
+// The connection options row expands the options of the Options dialog in
+// place (ConnectionOptionsView, the rows of the Settings page) in a card
+// under it, pushing the tabs and the grid down; a short window gives the
+// card less height and the options scroll inside it. A change applies to the
+// next connection typed in the field, as the result of the dialog did.
+//
 // Keyboard: Tab and Shift+Tab move between the field, the buttons, the
-// segmented control (one tab stop), the card grid (one tab stop) and the
-// brand panel; Left and Right switch the segment; the arrows, Home and End
+// options (when expanded), the segmented control (one tab stop), the card
+// grid (one tab stop) and the brand panel; Esc in the options collapses them; Left and Right switch the segment; the arrows, Home and End
 // move in the grid (Up from its first row goes back to the segmented
 // control); Enter connects (field, Connect, a card) or runs the focused
 // button, Space runs buttons too; the menu key and Shift+F10 open the menu of
 // a host; Ctrl+N opens a new window on Home. Only the grid scrolls (mouse
 // wheel over it, Page Up and Page Down) when it is taller than its viewport.
-class HomePage
+class HomePage : private ConnectionOptionsViewListener
 {
 public:
   // Creates the page as a child of shell.
@@ -90,6 +97,8 @@ private:
     ITEM_ADDRESS,
     ITEM_CONNECT,
     ITEM_OPTIONS,
+    // The tab stops of the expanded options (one item for all of them).
+    ITEM_OPTIONS_FORM,
     ITEM_SEGMENT_FAVORITES,
     ITEM_SEGMENT_RECENT,
     ITEM_LISTEN,
@@ -146,6 +155,8 @@ private:
   // DIPs; all empty when the window is too narrow for it.
   void layoutSidebar(float width, float height);
   void placeEdit();
+  // The options form inside its card (hidden while collapsed).
+  void placeOptionsView();
   void paint();
   void paintSidebar();
   void paintHeader();
@@ -194,7 +205,19 @@ private:
   void activate(int item);
   void connectFromField();
   void connect(const std::wstring &host, const ConnectionConfig &config);
-  void showOptions();
+  // Expands or collapses the inline connection options.
+  void toggleOptions();
+  void setOptionsExpanded(bool expanded);
+  // The options of the next connection, from the ones saved for the host in
+  // the field until the user changes one.
+  void loadOptions();
+  // ConnectionOptionsViewListener.
+  virtual void onOptionsChanged();
+  virtual bool onOptionsKey(HWND control, WPARAM key);
+  bool optionsHaveFocus() const;
+  // The modal Options dialog: the fallback when the inline options cannot
+  // be created.
+  void showOptionsDialog();
   void showHostMenu(size_t index, const POINT *screenPoint);
   // Adds the host to the favorites or removes it, then reloads the page.
   void toggleFavorite(size_t index);
@@ -240,6 +263,11 @@ private:
   // in the field; otherwise the options saved for the host are used.
   ConnectionConfig m_connectionConfig;
   bool m_optionsEdited;
+  // Inline options (created when first expanded) and the card under the
+  // row that holds them, empty while collapsed.
+  std::unique_ptr<ConnectionOptionsView> m_optionsView;
+  bool m_optionsExpanded;
+  D2D1_RECT_F m_optionsPanel;
 
   // Layout in DIPs, page coordinates.
   // Header band right of the brand panel, and the illustration in it (empty

@@ -82,6 +82,9 @@
     <ClCompile Include="shell\PasswordPanel.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="shell\ConnectionOptionsView.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="shell\ConnectionOptionRows.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -202,6 +205,9 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="shell\PasswordPanel.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="shell\ConnectionOptionsView.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="shell\ConnectionOptionRows.h">

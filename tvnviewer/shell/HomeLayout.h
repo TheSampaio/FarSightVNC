@@ -65,6 +65,20 @@ inline float visibleListHeight(float clientDips, float listTop, float bottomMarg
   return (std::max)(0.0f, (std::min)(height, clientDips - listTop));
 }
 
+// Height of the inline connection options panel of the Home page, which
+// opens under its row at panelTop and pushes the tabs and the grid down: the
+// whole form (formHeight) up to maxHeight, but in a short window only what
+// is left above reserveBelow (the tabs and the start of the grid), the form
+// then scrolling inside; never below minHeight, nor above the form.
+inline float optionsPanelHeight(float formHeight, float clientDips, float panelTop,
+                                float reserveBelow, float minHeight, float maxHeight)
+{
+  float height = (std::min)(formHeight, maxHeight);
+  float available = clientDips - panelTop - reserveBelow;
+  height = (std::min)(height, (std::max)(available, minHeight));
+  return (std::max)(0.0f, (std::min)(height, formHeight));
+}
+
 // True when client y is inside the list viewport; *listY then receives the
 // matching list coordinate at the scroll offset.
 inline bool listPoint(const HomeListGeometry &list, float scroll, float clientY, float *listY)

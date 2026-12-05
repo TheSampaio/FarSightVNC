@@ -85,6 +85,8 @@ const wchar_t kGlyphNotFavorite = 0xE734; // FavoriteStar
 const wchar_t kGlyphHistory = 0xE81C;     // History
 const wchar_t kGlyphHome = 0xE80F;        // Home
 const wchar_t kGlyphInfo = 0xE946;        // Info
+const wchar_t kGlyphChevronDown = 0xE70D; // ChevronDown
+const wchar_t kGlyphChevronUp = 0xE70E;   // ChevronUp
 
 // Layout in DIPs.
 // Brand panel on the left (hidden in a window narrower than
@@ -150,6 +152,12 @@ const float kRowGap = 16.0f;
 // Connection options row.
 const float kOptionsHeight = 48.0f;
 const float kOptionsIcon = 18.0f;
+// Inline options card under the row: a divider at its top and a bottom
+// padding of the corner radius around the form, which scrolls inside the
+// card when it is taller than kOptionsPanelMax or than a short window allows.
+const float kOptionsPanelMin = 160.0f;
+const float kOptionsPanelMax = 420.0f;
+const float kOptionsDivider = 1.0f;
 const float kSectionGap = 28.0f;
 // Favorites | Recent tabs: icon, label and a count badge each.
 const float kTabsHeight = 40.0f;
@@ -303,6 +311,7 @@ HomePage::HomePage(HWND shell, HomeActions *actions)
   m_favoriteCount(0),
   m_recentCount(0),
   m_optionsEdited(false),
+  m_optionsExpanded(false),
   m_columns(1),
   m_cardWidth(0.0f),
   m_listContent(0.0f),
@@ -322,6 +331,7 @@ HomePage::HomePage(HWND shell, HomeActions *actions)
   m_header = m_hero = m_heading = m_subtitle = m_field = m_connect = m_options = m_listen = empty;
   m_segments = m_segmentFavorites = m_segmentRecent = m_list = empty;
   m_sidebar = m_logo = m_appName = m_appSubtitle = m_navHome = m_version = m_settings = empty;
+  m_optionsPanel = empty;
   wchar_t version[64];
   swprintf_s(version, kVersionFormat, SettingsSections::productVersion().c_str());
   m_versionText = version;
@@ -346,6 +356,8 @@ HomePage::HomePage(HWND shell, HomeActions *actions)
 HomePage::~HomePage()
 {
   *m_alive = false;
+  // The options form is a child window of the page: it goes first.
+  m_optionsView.reset();
   if (m_probe) {
     // The probes still running drop their results.
     m_probe->detach();
@@ -513,6 +525,10 @@ LRESULT HomePage::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
       case EN_CHANGE:
         // The Connect button follows the field (enabled when not empty).
         invalidate();
+        // Options not changed yet are the ones saved for the new host.
+        if (m_optionsExpanded && !m_optionsEdited) {
+          loadOptions();
+        }
         break;
       case EN_SETFOCUS:
         m_focus = ITEM_ADDRESS;
@@ -528,7 +544,11 @@ LRESULT HomePage::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
   case WM_GETDLGCODE:
     return DLGC_WANTALLKEYS;
   case WM_SETFOCUS:
-    // The field takes the focus unless a drawn part has it.
+    // The field takes the focus unless a drawn part or the options have it.
+    if (m_focus == ITEM_OPTIONS_FORM && isFocusable(ITEM_OPTIONS_FORM)) {
+      SetFocus(m_optionsView->nextTabStop(0, false));
+      return 0;
+    }
     if (m_focus == ITEM_ADDRESS || !isFocusable(m_focus)) {
       m_focus = ITEM_ADDRESS;
       if (m_edit != 0) {
@@ -706,6 +726,13 @@ bool HomePage::onKey(WPARAM key, bool fromEdit)
     }
     activate(m_focus);
     return true;
+  case VK_ESCAPE:
+    // Collapses the inline options.
+    if (m_optionsExpanded) {
+      setOptionsExpanded(false);
+      return true;
+    }
+    return false;
   case VK_LEFT:
   case VK_RIGHT:
     if (onSegment) {
@@ -865,6 +892,9 @@ void HomePage::setDpi(UINT dpi)
   }
   m_chrome.setDpi(dpi);
   updateEditFont();
+  if (m_optionsView) {
+    m_optionsView->setDpi(dpi);
+  }
   layout();
 }
 
@@ -911,10 +941,22 @@ void HomePage::layout()
                         y + kFieldHeight);
   y += kFieldHeight + kRowGap;
 
-  // Connection options: a full-width row (the inline options come later in
-  // this row; today it opens the options dialog).
+  // Connection options: a full-width row; expanded, the options follow in a
+  // card under it and push the rest down.
   m_options = D2D1::RectF(left, y, right, y + kOptionsHeight);
-  y += kOptionsHeight + kSectionGap;
+  y += kOptionsHeight;
+  m_optionsPanel = D2D1::RectF();
+  if (m_optionsExpanded && m_optionsView) {
+    float padding = kOptionsDivider + kFieldRadius;
+    float reserve = kSectionGap + kTabsHeight + kGridTopGap + kBottomMargin;
+    float height = fsv::shell::optionsPanelHeight(m_optionsView->contentHeight() + padding,
+                                                  clientHeight, y, reserve, kOptionsPanelMin,
+                                                  kOptionsPanelMax);
+    m_optionsPanel = D2D1::RectF(left, y, right, y + height);
+    y += height;
+  }
+  placeOptionsView();
+  y += kSectionGap;
 
   // Favorites | Recent: each tab as wide as its icon, label and count badge.
   float x = left;
@@ -989,6 +1031,26 @@ void HomePage::layoutSidebar(float width, float height)
                            kSidebarWidth - kSidebarItemInset, m_version.top);
 }
 
+void HomePage::placeOptionsView()
+{
+  if (!m_optionsView || m_optionsView->getHWnd() == 0) {
+    return;
+  }
+  HWND form = m_optionsView->getHWnd();
+  if (!m_optionsExpanded) {
+    ShowWindow(form, SW_HIDE);
+    return;
+  }
+  // Inside the border of the card, under its divider and above the rounded
+  // bottom (drawn by the page).
+  int left = m_chrome.dipsToPixels(m_optionsPanel.left + 1.0f);
+  int right = m_chrome.dipsToPixels(m_optionsPanel.right - 1.0f);
+  int top = m_chrome.dipsToPixels(m_optionsPanel.top + kOptionsDivider);
+  int bottom = m_chrome.dipsToPixels(m_optionsPanel.bottom - kFieldRadius);
+  SetWindowPos(form, 0, left, top, (std::max)(right - left, 0), (std::max)(bottom - top, 0),
+               SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+}
+
 void HomePage::placeEdit()
 {
   if (m_edit == 0) {
@@ -1039,6 +1101,8 @@ D2D1_RECT_F HomePage::itemRect(int item) const
     return m_connect;
   case ITEM_OPTIONS:
     return m_options;
+  case ITEM_OPTIONS_FORM:
+    return m_optionsPanel;
   case ITEM_SEGMENT_FAVORITES:
     return m_segmentFavorites;
   case ITEM_SEGMENT_RECENT:
@@ -1107,6 +1171,8 @@ bool HomePage::isFocusable(int item) const
     return m_sidebar.right > 0.0f;
   case ITEM_CONNECT:
     return !fieldText().empty();
+  case ITEM_OPTIONS_FORM:
+    return m_optionsExpanded && m_optionsView && m_optionsView->nextTabStop(0, false) != 0;
   default:
     return item >= ITEM_FIRST_HOST && static_cast<size_t>(item - ITEM_FIRST_HOST) < m_hosts.size();
   }
@@ -1165,6 +1231,12 @@ void HomePage::setFocusItem(int item)
     return;
   }
   m_focus = item;
+  if (item == ITEM_OPTIONS_FORM) {
+    // The first option.
+    SetFocus(m_optionsView->nextTabStop(0, false));
+    invalidate();
+    return;
+  }
   if (item >= ITEM_FIRST_HOST) {
     m_hostFocus = item - ITEM_FIRST_HOST;
   }
@@ -1191,6 +1263,9 @@ void HomePage::moveFocus(bool forward)
     stops.push_back(ITEM_CONNECT);
   }
   stops.push_back(ITEM_OPTIONS);
+  if (isFocusable(ITEM_OPTIONS_FORM)) {
+    stops.push_back(ITEM_OPTIONS_FORM);
+  }
   stops.push_back(segmentStop);
   if (!m_hosts.empty()) {
     stops.push_back(ITEM_FIRST_HOST + static_cast<int>(m_hostFocus));
@@ -1200,7 +1275,8 @@ void HomePage::moveFocus(bool forward)
     stops.push_back(ITEM_SETTINGS);
   }
   bool onEdit = GetFocus() == m_edit;
-  int current = onEdit ? static_cast<int>(ITEM_ADDRESS) : m_focus;
+  int current = onEdit ? static_cast<int>(ITEM_ADDRESS)
+                       : optionsHaveFocus() ? static_cast<int>(ITEM_OPTIONS_FORM) : m_focus;
   if (current >= ITEM_FIRST_HOST) {
     current = ITEM_FIRST_HOST + static_cast<int>(m_hostFocus);
   } else if (current == ITEM_SEGMENT_FAVORITES || current == ITEM_SEGMENT_RECENT) {
@@ -1210,6 +1286,13 @@ void HomePage::moveFocus(bool forward)
   size_t index = found == stops.end() ? 0 : found - stops.begin();
   size_t count = stops.size();
   index = forward ? (index + 1) % count : (index + count - 1) % count;
+  if (stops[index] == ITEM_OPTIONS_FORM) {
+    // Into the options at their first stop, or at their last one backwards.
+    m_focus = ITEM_OPTIONS_FORM;
+    SetFocus(m_optionsView->nextTabStop(0, !forward));
+    invalidate();
+    return;
+  }
   setFocusItem(stops[index]);
 }
 
@@ -1268,7 +1351,7 @@ void HomePage::activate(int item)
     connectFromField();
     break;
   case ITEM_OPTIONS:
-    showOptions();
+    toggleOptions();
     break;
   case ITEM_SEGMENT_FAVORITES:
     selectSegment(SEGMENT_FAVORITES, true);
@@ -1334,7 +1417,93 @@ void HomePage::connect(const std::wstring &host, const ConnectionConfig &config)
   m_actions->connectFromHome(m_shell, &hostName, &config);
 }
 
-void HomePage::showOptions()
+void HomePage::toggleOptions()
+{
+  setOptionsExpanded(!m_optionsExpanded);
+}
+
+void HomePage::setOptionsExpanded(bool expanded)
+{
+  if (expanded == m_optionsExpanded || m_hwnd == 0) {
+    return;
+  }
+  if (expanded) {
+    if (!m_optionsView) {
+      m_optionsView.reset(new ConnectionOptionsView(m_hwnd, this));
+      if (m_optionsView->getHWnd() == 0) {
+        // No inline options: the dialog, as before.
+        m_optionsView.reset();
+        showOptionsDialog();
+        return;
+      }
+    }
+    loadOptions();
+    m_optionsExpanded = true;
+  } else {
+    bool hadFocus = optionsHaveFocus();
+    m_optionsExpanded = false;
+    if (hadFocus) {
+      // The row stays focused, as after Enter on it.
+      m_focus = ITEM_OPTIONS;
+      SetFocus(m_hwnd);
+    }
+  }
+  layout();
+}
+
+void HomePage::loadOptions()
+{
+  // Like the Options button of the former login dialog: the options of the
+  // next connection, starting from the ones saved for the host in the field.
+  if (!m_optionsEdited) {
+    m_connectionConfig = savedConfig(fsv::shell::homeFieldHost(fieldText()));
+  }
+  if (m_optionsView) {
+    m_optionsView->load(&m_connectionConfig, false);
+  }
+}
+
+void HomePage::onOptionsChanged()
+{
+  // Every change applies to the next connection typed in the field, like
+  // OK in the Options dialog.
+  if (m_optionsView) {
+    m_optionsView->save(&m_connectionConfig);
+    m_optionsEdited = true;
+  }
+}
+
+bool HomePage::onOptionsKey(HWND control, WPARAM key)
+{
+  if (GetKeyState(VK_CONTROL) < 0 || GetKeyState(VK_MENU) < 0) {
+    return false;
+  }
+  switch (key) {
+  case VK_TAB:
+  {
+    bool backward = GetKeyState(VK_SHIFT) < 0;
+    HWND next = m_optionsView->nextTabStop(control, backward);
+    if (next != 0) {
+      SetFocus(next);
+    } else {
+      // Out of the options: the segmented control, or back to the row.
+      moveFocus(!backward);
+    }
+    return true;
+  }
+  case VK_ESCAPE:
+    setOptionsExpanded(false);
+    return true;
+  }
+  return false;
+}
+
+bool HomePage::optionsHaveFocus() const
+{
+  return m_optionsView && m_optionsView->contains(GetFocus());
+}
+
+void HomePage::showOptionsDialog()
 {
   // Like the Options button of the former login dialog: the options of the
   // next connection, starting from the ones saved for the host in the field.
@@ -1990,7 +2159,8 @@ void HomePage::paintConnect()
 void HomePage::paintOptionsRow()
 {
   // A full-width row on the surface color: the sliders icon, the label and
-  // a chevron at the right.
+  // a chevron at the right. Expanded, the row is the head of a card that
+  // holds the options (the card color of the form, under a divider).
   const ThemeTokens &theme = currentTheme();
   ThemeColor fill = theme.surface;
   if (m_pressed == ITEM_OPTIONS) {
@@ -1998,7 +2168,21 @@ void HomePage::paintOptionsRow()
   } else if (m_hover == ITEM_OPTIONS) {
     fill = theme.hover;
   }
-  m_chrome.fillRoundRect(m_options, kFieldRadius, fill);
+  bool expanded = m_optionsExpanded && m_optionsPanel.bottom > m_optionsPanel.top;
+  if (expanded) {
+    D2D1_RECT_F card = D2D1::RectF(m_options.left, m_options.top, m_options.right,
+                                   m_optionsPanel.bottom);
+    m_chrome.fillRoundRect(card, kFieldRadius, Theme::isDark() ? theme.surface : theme.background);
+    // The head: rounded at the top only.
+    m_chrome.pushClip(m_options);
+    m_chrome.fillRoundRect(card, kFieldRadius, fill);
+    m_chrome.popClip();
+    m_chrome.fillRect(D2D1::RectF(m_options.left, m_options.bottom, m_options.right,
+                                  m_options.bottom + kOptionsDivider), theme.border);
+    m_chrome.drawRoundRect(inflate(card, -0.5f), kFieldRadius, theme.border, 1.0f);
+  } else {
+    m_chrome.fillRoundRect(m_options, kFieldRadius, fill);
+  }
   float centerY = (m_options.top + m_options.bottom) / 2.0f;
   float x = m_options.left + kFieldPadding;
   paintIcon(IDR_LUCIDE_SLIDERS, kGlyphOptions,
@@ -2006,7 +2190,8 @@ void HomePage::paintOptionsRow()
                         centerY + kOptionsIcon / 2.0f),
             theme.text, kOptionsIcon - 2.0f);
   float chevronRight = m_options.right - kFieldPadding;
-  paintIcon(IDR_LUCIDE_CHEVRON_DOWN, 0xE70D,
+  paintIcon(expanded ? IDR_LUCIDE_CHEVRON_UP : IDR_LUCIDE_CHEVRON_DOWN,
+            expanded ? kGlyphChevronUp : kGlyphChevronDown,
             D2D1::RectF(chevronRight - kOptionsIcon, centerY - kOptionsIcon / 2.0f, chevronRight,
                         centerY + kOptionsIcon / 2.0f),
             theme.mutedText, kOptionsIcon - 4.0f);

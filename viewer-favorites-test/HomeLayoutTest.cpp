@@ -57,6 +57,20 @@ void testHomeLayout(void (*check)(bool, const char *))
   check(closeTo(fsv::shell::listHeight(100.0f, 250.0f, 32.0f, 140.0f), 140.0f),
         "window shorter than the fixed part keeps the minimum");
 
+  // Inline connection options: a 900 DIP form, at most 420, at least 160.
+  check(closeTo(fsv::shell::optionsPanelHeight(900.0f, 1200.0f, 300.0f, 200.0f, 160.0f, 420.0f),
+                420.0f), "tall window: the options panel stops at its maximum");
+  check(closeTo(fsv::shell::optionsPanelHeight(300.0f, 1200.0f, 300.0f, 200.0f, 160.0f, 420.0f),
+                300.0f), "a short form is shown whole");
+  check(closeTo(fsv::shell::optionsPanelHeight(900.0f, 800.0f, 300.0f, 200.0f, 160.0f, 420.0f),
+                300.0f), "a shorter window keeps the tabs in view, the form scrolls");
+  check(closeTo(fsv::shell::optionsPanelHeight(900.0f, 500.0f, 300.0f, 200.0f, 160.0f, 420.0f),
+                160.0f), "a very short window keeps the minimum panel");
+  check(closeTo(fsv::shell::optionsPanelHeight(100.0f, 500.0f, 300.0f, 200.0f, 160.0f, 420.0f),
+                100.0f), "never taller than the form");
+  check(closeTo(fsv::shell::optionsPanelHeight(0.0f, 500.0f, 300.0f, 200.0f, 160.0f, 420.0f),
+                0.0f), "an empty form has no panel");
+
   // Visible viewport: the minimum height is cut at the bottom of the client.
   check(closeTo(fsv::shell::visibleListHeight(600.0f, 250.0f, 32.0f, 140.0f), 318.0f),
         "visible list fills down to the bottom margin");
