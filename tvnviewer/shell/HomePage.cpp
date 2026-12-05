@@ -1679,8 +1679,11 @@ void HomePage::paint()
   paintOptionsRow();
   paintSegments();
 
-  // The cards: scrolled and clipped to the grid viewport.
-  m_chrome.pushClip(m_list);
+  // The cards: scrolled and clipped to the grid viewport, widened on the
+  // left and at the bottom so that their shadows are not cut (the fixed
+  // part above stays clear).
+  m_chrome.pushClip(D2D1::RectF(m_list.left - kCardShadowBlur, m_list.top, m_list.right,
+                                m_list.bottom + kCardShadowBlur));
   if (m_hosts.empty()) {
     paintEmptyState();
   }
