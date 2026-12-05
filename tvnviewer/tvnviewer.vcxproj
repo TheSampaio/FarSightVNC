@@ -379,6 +379,7 @@
     <ClInclude Include="ReconnectDialog.h" />
     <ClInclude Include="ReconnectPolicy.h" />
     <ClInclude Include="shell\PasswordPanel.h" />
+    <ClInclude Include="ReconnectPromptState.h" />
     <ClInclude Include="shell\PanelChrome.h" />
     <ClInclude Include="shell\OptionsDrawer.h" />
     <ClInclude Include="shell\ConnectionOptionsView.h" />
