@@ -37,7 +37,7 @@ namespace SettingsSections
   const wchar_t *title(SettingsSectionId section);
   wchar_t glyph(SettingsSectionId section);
 
-  // Product version of the executable ("1.5.0a"), from its version
+  // Product version of the executable ("1.6.0a"), from its version
   // resource; "unknown" when it cannot be read.
   std::wstring productVersion();
 

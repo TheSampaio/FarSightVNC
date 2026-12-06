@@ -1,9 +1,9 @@
-FarSightVNC Viewer v1.5.0a (alpha)
+FarSightVNC Viewer v1.6.0a (alpha)
 ==================================
 
 Cliente VNC para Windows baseado no TightVNC Viewer 2.8.90.
 Licença: GNU GPL versão 2 ou posterior (ver LICENSE.txt).
-Data: 2026-11-24 - branch develop.
+Data: 2026-12-05 - branch develop.
 
 
 Favoritos fixos na Home, captura de atalhos locais e botão para liberar o
@@ -12,8 +12,9 @@ pode ser configurado. A colagem de arquivos por Ctrl+V é opcional e exige
 suporte FarSightVNC nas duas pontas; fica dormente em servidores TightVNC.
 Correções de segurança na transferência de arquivos e um interruptor
 para ela (v1.4.0a). Abas no estilo navegador e o visual novo em todas as
-janelas, inclusive a de senha (v1.5.0a). Tudo das versões anteriores
-continua aqui. Ver O QUE MUDOU NA v1.5.0a abaixo.
+janelas, inclusive a de senha (v1.5.0a). Janela única com a identidade do
+FarSightVNC, nova tela inicial e painéis dentro da janela (v1.6.0a). Tudo
+das versões anteriores continua aqui. Ver O QUE MUDOU NA v1.6.0a abaixo.
 
 
 *** MUDANÇA INCOMPATÍVEL na v1.0.0a (continua valendo) ***
@@ -89,6 +90,33 @@ pode ignorá-lo e manter os arquivos onde estão.
   fsvncviewer.exe e o fsvncupdater.exe são trocados ou adicionados; nenhum
   documento (README.txt, ...) é gravado ali, então um README.txt seu continua
   como está.
+
+
+O QUE MUDOU NA v1.6.0a (janela única, com a cara do FarSightVNC)
+----------------------------------------------------------------
+- Visual novo com a identidade do FarSightVNC: barra lateral em azul com o
+  logo e destaque em azul da marca, nos temas Claro e Escuro.
+- Nova tela inicial (Home): barra lateral com Home, modo escuta,
+  Configurações e a versão; campo de endereço com o botão Connect; e uma
+  grade de cartões de Favoritos e Recentes com rótulo editável, menu (os
+  três pontos) e "última conexão" em tempo relativo.
+- Status online: cada cartão mostra se o computador responde. A opção está
+  em Settings > General e vem ligada. É só um teste de porta; desligue se
+  não quiser que o viewer consulte os endereços salvos.
+- Os endereços aparecem como host:porta. No campo da Home, "host:N" com N
+  menor que 100 é o número do display e N de 100 para cima é a porta. A
+  linha de comando e os arquivos .vnc continuam como sempre (host::porta).
+- Painéis dentro da janela, sem janelas soltas: senha (com o erro de senha
+  errada na própria tela), opções da conexão (na Home e, numa sessão, numa
+  gaveta à direita), conectando e reconexão com contagem regressiva, e
+  desconexão ou erro de conexão explicados na própria aba.
+- O problema conhecido da v1.5.0a (aba reconectando mostrando o que a aba
+  anterior deixou na tela) foi corrigido.
+- Continuam como janelas separadas: transferência de arquivos, atualização,
+  ajuda, aviso de tela cheia, informações da conexão e várias caixas de
+  mensagem do Windows, que ainda não seguem o tema.
+
+Nada muda na forma de conectar aos servidores TightVNC já instalados.
 
 
 O QUE MUDOU NA v1.5.0a (abas e visual novo das janelas)
