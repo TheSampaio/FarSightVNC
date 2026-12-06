@@ -42,6 +42,7 @@
 // Modified for FarSightVNC on 2026-12-05: connection options of the session in a drawer inside the tab (OptionsDrawer).
 // Modified for FarSightVNC on 2026-12-05: connecting and reconnect prompt as a panel inside the tab (SessionStatusPanel).
 // Modified for FarSightVNC on 2026-12-05: authentication errors inside the tab (wrong password in the password panel).
+// Modified for FarSightVNC on 2026-12-05: disconnection and connection errors inside the tab.
 //
 
 #ifndef _VIEWER_WINDOW_H_
@@ -201,7 +202,9 @@ protected:
     STATUS_CONNECTING,
     STATUS_RECONNECT,
     // An authentication error other than a wrong password: Retry, Cancel.
-    STATUS_AUTH_ERROR
+    STATUS_AUTH_ERROR,
+    // A disconnection or an error that ends the session: Close.
+    STATUS_MESSAGE
   };
   // Decisions of the status panel (WM_USER_STATUS_ACTION).
   enum StatusAction
@@ -236,6 +239,11 @@ protected:
   // Any other authentication error: the status panel with Retry and Cancel
   // (Close only for an incoming connection).
   void showAuthErrorPanel();
+  // The end of the session explained in the tab (the former message box):
+  // title and text, Close turns the tab into Home. Returns false when the
+  // panel cannot be shown.
+  bool showEndMessage(int icon, wchar_t glyph, bool danger, const wchar_t *title,
+                      const TCHAR *text);
   // Implementation of SessionStatusPanelListener.
   virtual void onStatusPanelButton(int id);
   virtual void onStatusPanelTick();

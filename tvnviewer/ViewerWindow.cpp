@@ -49,6 +49,7 @@
 // Modified for FarSightVNC on 2026-12-05: the connection options of the session open in a drawer inside the tab (the dialog is the fallback).
 // Modified for FarSightVNC on 2026-12-05: connecting and the reconnect prompt are a panel inside the tab that covers the session area (the dialog is the fallback).
 // Modified for FarSightVNC on 2026-12-05: a wrong password is shown in the password panel and other authentication errors in the status panel (the message box is the fallback).
+// Modified for FarSightVNC on 2026-12-05: a disconnection or an error that ends the session is shown in the status panel (the message box is the fallback).
 //
 
 #include "client-config-lib/HostMetadata.h"
@@ -1466,6 +1467,12 @@ void ViewerWindow::onStatusPanelButton(int id)
       break;
     }
     break;
+  case STATUS_MESSAGE:
+    if (id == STATUS_BUTTON_CLOSE) {
+      m_statusPanel.update(std::wstring(), std::vector<SessionStatusPanel::Button>(), -1);
+      postStatusAction(ACTION_END);
+    }
+    break;
   case STATUS_AUTH_ERROR:
     if (id == STATUS_BUTTON_RETRY) {
       m_statusPanel.update(std::wstring(), std::vector<SessionStatusPanel::Button>(), -1);
@@ -1508,6 +1515,35 @@ void ViewerWindow::showPasswordRetry()
       SetFocus(m_passwordPanel.focusHwnd());
     }
   }
+}
+
+bool ViewerWindow::showEndMessage(int icon, wchar_t glyph, bool danger, const wchar_t *title,
+                                  const TCHAR *text)
+{
+  if (!m_statusPanelReady || m_statusPanel.getHWnd() == 0 || m_stopped) {
+    return false;
+  }
+  if (!isFrameShown()) {
+    // A connection of the command line that failed before it was shown.
+    showWindow();
+  }
+  if (m_passwordPanel.isShown()) {
+    m_passwordPanel.hide();
+  }
+  SessionStatusPanel::Content content;
+  content.icon = icon;
+  content.glyph = glyph;
+  content.danger = danger;
+  content.title = title;
+  StringStorage host = m_conData->getDisplayHost();
+  content.host = host.getString();
+  content.detail = text != 0 ? text : _T("");
+  SessionStatusPanel::Button close = { STATUS_BUTTON_CLOSE, L"Close", true };
+  content.buttons.push_back(close);
+  content.focusId = STATUS_BUTTON_CLOSE;
+  content.escapeId = STATUS_BUTTON_CLOSE;
+  showStatusPanel(content, STATUS_MESSAGE, true);
+  return true;
 }
 
 void ViewerWindow::showAuthErrorPanel()
@@ -1679,6 +1715,11 @@ bool ViewerWindow::onDisconnect()
   if (offerReconnect(m_isConnected, &m_disconnectMessage)) {
     return true;
   }
+  // In the tab; the session ends from its Close button.
+  if (showEndMessage(IDR_LUCIDE_WIFI_OFF, kGlyphNoWifi, false, L"Disconnected",
+                     m_disconnectMessage.getString())) {
+    return true;
+  }
   MessageBox(m_host->rootHwnd(),
              m_disconnectMessage.getString(),
              formatWindowName().getString(),
@@ -1733,6 +1774,12 @@ bool ViewerWindow::onError()
     if (offerReconnect(false, &reason)) {
       return true;
     }
+  }
+  // In the tab; the session ends from its Close button.
+  if (showEndMessage(IDR_LUCIDE_CIRCLE_ALERT, kGlyphError, true,
+                     m_isConnected ? L"Connection error" : L"Could not connect",
+                     m_error.getMessage())) {
+    return true;
   }
   StringStorage error;
   error.format(_T("Error in %s: %s"), ProductNames::VIEWER_PRODUCT_NAME, m_error.getMessage());
