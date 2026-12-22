@@ -1,6 +1,6 @@
 //{{NO_DEPENDENCIES}}
-// Включаемый файл, созданный в Microsoft Visual C++.
-// Используется tvnviewer.rc
+// пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ, пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ Microsoft Visual C++.
+// пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ tvnviewer.rc
 // Modified for FarSightVNC on 2026-11-03: IDs of the Options dialog tab pages.
 // Modified for FarSightVNC on 2026-11-03: IDs of the login dialog favorite and recent controls.
 // Modified for FarSightVNC on 2026-11-09: IDs of the update dialog and IDS_CHECK_FOR_UPDATES.
@@ -202,6 +202,13 @@
 #define IDC_AUTH_SHOW                   1128
 #define IDC_RECONNECT_INSTRUCTION       1129
 #define IDC_RECONNECT_CONTENT           1130
+#define IDC_FT_HEADING                  1131
+#define IDC_FT_LOCAL                    1132
+#define IDC_FT_REMOTE                   1133
+#define IDC_FT_UP_LOCAL                 1134
+#define IDC_FT_UP_REMOTE                1135
+#define IDC_FT_ACTIVITY                 1136
+#define IDC_FT_STATUS                   1137
 #define IDC_RECONNECT_RECONNECT         1001
 #define IDC_RECONNECT_CLOSE             1002
 #define IDC_RECONNECT_STOP              1003
@@ -219,7 +226,7 @@
 #ifndef APSTUDIO_READONLY_SYMBOLS
 #define _APS_NEXT_RESOURCE_VALUE        260
 #define _APS_NEXT_COMMAND_VALUE         40010
-#define _APS_NEXT_CONTROL_VALUE         1131
+#define _APS_NEXT_CONTROL_VALUE         1138
 #define _APS_NEXT_SYMED_VALUE           101
 #endif
 #endif

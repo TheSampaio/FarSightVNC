@@ -35,12 +35,38 @@
 #include "file-lib/File.h"
 
 #include "resource.h"
+#include "gui/DpiUtils.h"
+#include "gui/d2d/Theme.h"
+#include "win-system/WindowsApplication.h"
+
+#include <algorithm>
 #include <stdio.h>
 
-FileTransferMainDialog::FileTransferMainDialog(FileTransferCore *core)
-: FileTransferInterface(core)
+namespace {
+
+const int kMinWidth = 456;
+const int kMinHeight = 254;
+
+COLORREF colorRef(ThemeColor color)
+{
+  return RGB((color >> 16) & 0xff, (color >> 8) & 0xff, color & 0xff);
+}
+
+}
+
+FileTransferMainDialog::FileTransferMainDialog(FileTransferCore *core, HWND owner,
+                                               const TCHAR *sessionName)
+: FileTransferInterface(core),
+  m_isClosing(false),
+  m_layoutReady(false)
 {
   setResourceId(ftclient_mainDialog);
+  m_owner.setWindow(owner);
+  setParent(&m_owner);
+  m_title.setString(_T("File Transfer"));
+  if (sessionName[0] != 0) {
+    m_title.format(_T("File Transfer | %s"), sessionName);
+  }
 
   m_lastSentFileListPath.setString(_T(""));
   m_lastReceivedFileListPath.setString(_T(""));
@@ -50,15 +76,16 @@ FileTransferMainDialog::FileTransferMainDialog(FileTransferCore *core)
 
 FileTransferMainDialog::~FileTransferMainDialog()
 {
+  if (isCreated()) {
+    kill(IDCANCEL);
+  }
   delete m_fakeMoveUpFolder;
 }
 
 void FileTransferMainDialog::setProgress(double progress)
 {
-  WORD pt = 1000;
-  WORD pc = static_cast<WORD>(progress * pt);
-
-  m_copyProgressBar.setPos(pc);
+  int position = static_cast<int>((std::max)(0.0, (std::min)(progress, 1.0)) * 1000);
+  SendMessage(m_ctrlThis.getWindow(), WM_TRANSFER_PROGRESS, position, 0);
 }
 
 int FileTransferMainDialog::onFtTargetFileExists(FileInfo *sourceFileInfo,
@@ -85,77 +112,67 @@ int FileTransferMainDialog::onFtTargetFileExists(FileInfo *sourceFileInfo,
 
 BOOL FileTransferMainDialog::onInitDialog()
 {
-  m_isClosing = false;
-
+  HWND dialog = m_ctrlThis.getWindow();
+  SetWindowText(dialog, m_title.getString());
+  HICON icon = LoadIcon(GetModuleHandle(0), MAKEINTRESOURCE(IDI_APPICON));
+  SendMessage(dialog, WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(icon));
   initControls();
-  m_theme.attach(m_ctrlThis.getWindow());
+  m_theme.setHeading(IDC_FT_HEADING);
+  m_theme.setMuted(IDC_FT_STATUS);
+  m_theme.setOnDpiChanged([this]() { layout(); });
+  m_theme.attach(dialog);
+  m_layoutReady = true;
+  layout();
+  WindowsApplication::addModelessDialog(dialog);
 
-  tryListRemoteFolder(_T("/"));
+  SendMessage(GetDlgItem(dialog, IDC_LOCAL_CURRENT_FOLDER_EDIT), EM_SETCUEBANNER,
+              TRUE, reinterpret_cast<LPARAM>(L"This PC"));
+  SendMessage(GetDlgItem(dialog, IDC_REMOTE_CURRENT_FOLDER_EDIT), EM_SETCUEBANNER,
+              TRUE, reinterpret_cast<LPARAM>(L"Remote folders"));
+  insertMessageIntoComboBox(_T("Choose a folder on each computer."));
   tryListLocalFolder(_T(""));
+  tryListRemoteFolder(_T("/"));
 
   return TRUE;
 }
 
 BOOL FileTransferMainDialog::onNotify(UINT controlID, LPARAM data)
 {
-  LPNMHDR nmhdr = (LPNMHDR)data;
-  switch (controlID) {
-  case IDC_REMOTE_FILE_LIST:
-    switch (nmhdr->code) {
-    case NM_DBLCLK:
-      onRemoteListViewDoubleClick();
-      break;
-    case LVN_KEYDOWN:
-      {
-        LPNMLVKEYDOWN nmlvkd = (LPNMLVKEYDOWN)data;
-        onRemoteListViewKeyDown(nmlvkd->wVKey);
-      }
-      break;
-    case LVN_COLUMNCLICK:
-      {
-        NMLISTVIEW *lpdi = reinterpret_cast<NMLISTVIEW *>(data);
-        m_remoteFileListView.sort(lpdi->iSubItem);
-      }
-      break;
-    } // switch notification code
-
-    //
-    // FIXME: Not better way to call this method at every notification
-    // for list view control, but windows have no notification for list view
-    // selection changed event. So for now, i didn't found better solution.
-    //
-
-    checkRemoteListViewSelection();
-    break;
-  case IDC_LOCAL_FILE_LIST:
-    switch (nmhdr->code) {
-    case NM_DBLCLK:
+  bool local = controlID == IDC_LOCAL_FILE_LIST;
+  if (!local && controlID != IDC_REMOTE_FILE_LIST) {
+    return FALSE;
+  }
+  FileInfoListView &list = local ? m_localFileListView : m_remoteFileListView;
+  const NMHDR *notification = reinterpret_cast<const NMHDR *>(data);
+  switch (notification->code) {
+  case NM_DBLCLK:
+    if (local) {
       onLocalListViewDoubleClick();
-      break;
-    case LVN_KEYDOWN:
-      {
-        LPNMLVKEYDOWN nmlvkd = (LPNMLVKEYDOWN)data;
-        onLocalListViewKeyDown(nmlvkd->wVKey);
-      }
-      break;
-    case LVN_COLUMNCLICK:
-      {
-        NMLISTVIEW *lpdi = reinterpret_cast<NMLISTVIEW *>(data);
-        m_localFileListView.sort(lpdi->iSubItem);
-      }
-      break;
-    } // switch notification code
-
-    //
-    // FIXME: Not better way to call this method at every notification
-    // for list view control, but windows have no notification for list view
-    // selection changed event. So for now, i didn't found better solution.
-    //
-
-    checkLocalListViewSelection();
+    } else {
+      onRemoteListViewDoubleClick();
+    }
     break;
-  } // switch controls
-  return TRUE;
+  case LVN_KEYDOWN: {
+    UINT key = reinterpret_cast<const NMLVKEYDOWN *>(data)->wVKey;
+    if (local) {
+      onLocalListViewKeyDown(key);
+    } else {
+      onRemoteListViewKeyDown(key);
+    }
+    break;
+  }
+  case LVN_COLUMNCLICK:
+    list.sort(reinterpret_cast<const NMLISTVIEW *>(data)->iSubItem);
+    break;
+  case LVN_ITEMCHANGED: {
+    const NMLISTVIEW *item = reinterpret_cast<const NMLISTVIEW *>(data);
+    if ((item->uOldState ^ item->uNewState) & LVIS_SELECTED) {
+      updateFolderActions();
+    }
+    break;
+  }
+  }
+  return FALSE;
 }
 
 BOOL FileTransferMainDialog::onCommand(UINT controlID, UINT notificationID)
@@ -166,6 +183,12 @@ BOOL FileTransferMainDialog::onCommand(UINT controlID, UINT notificationID)
     break;
   case IDC_CANCEL_BUTTON:
     onCancelOperationButtonClick();
+    break;
+  case IDC_FT_UP_LOCAL:
+    moveUpLocalFolder();
+    break;
+  case IDC_FT_UP_REMOTE:
+    moveUpRemoteFolder();
     break;
   case IDC_RENAME_REMOTE_BUTTON:
     onRenameRemoteButtonClick();
@@ -192,10 +215,14 @@ BOOL FileTransferMainDialog::onCommand(UINT controlID, UINT notificationID)
     onRefreshLocalButtonClick();
     break;
   case IDC_UPLOAD_BUTTON:
-    onUploadButtonClick();
+    if (m_uploadButton.isEnabled()) {
+      onUploadButtonClick();
+    }
     break;
   case IDC_DOWNLOAD_BUTTON:
-    onDownloadButtonClick();
+    if (m_downloadButton.isEnabled()) {
+      onDownloadButtonClick();
+    }
     break;
   }
   return TRUE;
@@ -203,32 +230,108 @@ BOOL FileTransferMainDialog::onCommand(UINT controlID, UINT notificationID)
 
 BOOL FileTransferMainDialog::onDestroy()
 {
+  m_layoutReady = false;
+  WindowsApplication::removeModelessDialog(m_ctrlThis.getWindow());
+  return TRUE;
+}
+
+BOOL FileTransferMainDialog::onDrawItem(WPARAM controlID, LPDRAWITEMSTRUCT item)
+{
+  if (controlID != IDC_UPLOAD_BUTTON && controlID != IDC_DOWNLOAD_BUTTON) {
+    return FALSE;
+  }
+
+  const ThemeTokens &theme = currentTheme();
+  bool enabled = (item->itemState & ODS_DISABLED) == 0;
+  bool pressed = (item->itemState & ODS_SELECTED) != 0;
+  ThemeColor fill = !enabled ? theme.surface : pressed ? theme.accentPressed : theme.accent;
+  RECT rect = item->rcItem;
+  HDC dc = item->hDC;
+  HBRUSH background = CreateSolidBrush(colorRef(theme.background));
+  FillRect(dc, &rect, background);
+  DeleteObject(background);
+
+  HBRUSH brush = CreateSolidBrush(colorRef(fill));
+  int saved = SaveDC(dc);
+  SelectObject(dc, brush);
+  SelectObject(dc, GetStockObject(NULL_PEN));
+  HFONT font = reinterpret_cast<HFONT>(SendMessage(item->hwndItem, WM_GETFONT, 0, 0));
+  if (font != 0) {
+    SelectObject(dc, font);
+  }
+  int diameter = DpiUtils::scale(static_cast<int>(2 * theme.cornerRadius),
+                                DpiUtils::getDpiForWindow(item->hwndItem));
+  RoundRect(dc, rect.left, rect.top, rect.right, rect.bottom, diameter, diameter);
+  SetBkMode(dc, TRANSPARENT);
+  SetTextColor(dc, colorRef(enabled ? theme.accentText : theme.disabledText));
+  TCHAR label[64] = {};
+  GetWindowText(item->hwndItem, label, _countof(label));
+  UINT flags = DT_CENTER | DT_VCENTER | DT_SINGLELINE;
+  if (item->itemState & ODS_NOACCEL) {
+    flags |= DT_HIDEPREFIX;
+  }
+  DrawText(dc, label, -1, &rect, flags);
+  if ((item->itemState & (ODS_FOCUS | ODS_NOFOCUSRECT)) == ODS_FOCUS) {
+    InflateRect(&rect, -3, -3);
+    DrawFocusRect(dc, &rect);
+  }
+  RestoreDC(dc, saved);
+  DeleteObject(brush);
   return TRUE;
 }
 
 void FileTransferMainDialog::onMessageReceived(UINT uMsg, WPARAM wParam, LPARAM lParam)
 {
   switch (uMsg) {
+  case WM_NCDESTROY:
+    m_ctrlThis.setWindow(0);
+    break;
+  case WM_SIZE:
+    if (wParam != SIZE_MINIMIZED && m_layoutReady) {
+      layout();
+    }
+    break;
+  case WM_GETMINMAXINFO: {
+    HWND dialog = m_ctrlThis.getWindow();
+    RECT rect = { 0, 0, kMinWidth, kMinHeight };
+    MapDialogRect(dialog, &rect);
+    DpiUtils::adjustWindowRect(&rect, GetWindowLong(dialog, GWL_STYLE),
+                               GetWindowLong(dialog, GWL_EXSTYLE), DpiUtils::getDpiForWindow(dialog));
+    MINMAXINFO *limits = reinterpret_cast<MINMAXINFO *>(lParam);
+    limits->ptMinTrackSize.x = rect.right - rect.left;
+    limits->ptMinTrackSize.y = rect.bottom - rect.top;
+    break;
+  }
+  case WM_TRANSFER_PROGRESS:
+    if (m_cancelButton.isEnabled()) {
+      int position = static_cast<int>(wParam);
+      m_copyProgressBar.setPos(static_cast<WORD>(position));
+      StringStorage status;
+      status.format(_T("%d%% transferred"), position / 10);
+      setStatus(status.getString());
+    }
+    break;
   case WM_OPERATION_FINISHED:
     m_ftCore->onOperationFinished();
-
-    if (!m_isClosing) {
-      int state = static_cast<int>(wParam);
-      int result = static_cast<int>(lParam);
-      m_ftCore->onUpdateState(state, result);
-
-      setProgress(0.0);
-      enableControls(true);
-      break;
-    } else { // If window is closing we can it only if operation finished
-      kill(0);
+    if (m_isClosing) {
+      kill(IDCANCEL);
       return;
-    } 
-  } // switch
-} // void
+    }
+    m_copyProgressBar.setPos(0);
+    m_ftCore->onUpdateState(static_cast<int>(wParam), static_cast<int>(lParam));
+    if (m_ftCore->isNothingState()) {
+      enableControls(true);
+      setStatus(_T("Ready"));
+    }
+    break;
+  }
+}
 
 bool FileTransferMainDialog::tryClose()
 {
+  if (m_isClosing) {
+    return true;
+  }
   if (m_ftCore->isNothingState()) {
     // No operation is executing - close dialog
     kill(IDCANCEL);
@@ -240,8 +343,7 @@ bool FileTransferMainDialog::tryClose()
                  MB_YESNO | MB_ICONQUESTION) == IDYES) {
     // Set flag
     m_isClosing = true;
-    // Terminate current operation
-    m_ftCore->terminateCurrentOperation();
+    onCancelOperationButtonClick();
     return true;
   } // if result is not "yes"
   return false;
@@ -255,15 +357,10 @@ void FileTransferMainDialog::onCancelButtonClick()
 void FileTransferMainDialog::onCancelOperationButtonClick()
 {
   if (!m_ftCore->isNothingState()) {
-  // Logging
-    StringStorage message(_T("Operation have been canceled by user"));
-    insertMessageIntoComboBox(message.getString());
-
-    // Terminate current operation
+    setStatus(_T("Cancelling..."));
+    insertMessageIntoComboBox(_T("Cancellation requested."));
+    EnableWindow(m_cancelButton.getWindow(), FALSE);
     m_ftCore->terminateCurrentOperation();
-    // Disable "Cancel" button while waiting for a moment
-    // when operation will finishe execution.
-    m_cancelButton.setEnabled(false);
   }
 }
 
@@ -514,7 +611,7 @@ void FileTransferMainDialog::onUploadButtonClick()
   if (siCount == 0) {
     MessageBox(m_ctrlThis.getWindow(),
                _T("No files selected."),
-               _T("Upload Files"), MB_OK | MB_ICONWARNING);
+               _T("Send to remote"), MB_OK | MB_ICONWARNING);
     return ;
   }
 
@@ -528,8 +625,8 @@ void FileTransferMainDialog::onUploadButtonClick()
   }
 
   if (MessageBox(m_ctrlThis.getWindow(),
-                 _T("Do you wish to upload the selected files?"),
-                 _T("Upload Files"),
+                 _T("Send the selected items to the current folder on the remote PC?"),
+                 _T("Send to remote"),
                  MB_YESNO | MB_ICONQUESTION) != IDYES) {
     delete[] indexes;
     delete[] filesInfo;
@@ -559,7 +656,7 @@ void FileTransferMainDialog::onDownloadButtonClick()
   if (siCount == 0) {
     MessageBox(m_ctrlThis.getWindow(),
                _T("No files selected."),
-               _T("Download Files"), MB_OK | MB_ICONWARNING);
+               _T("Receive on this PC"), MB_OK | MB_ICONWARNING);
     return ;
   }
 
@@ -573,8 +670,8 @@ void FileTransferMainDialog::onDownloadButtonClick()
   }
 
   if (MessageBox(m_ctrlThis.getWindow(),
-                 _T("Do you wish to download the selected files?"),
-                 _T("Download Files"),
+                 _T("Receive the selected items into the current folder on this PC?"),
+                 _T("Receive on this PC"),
                  MB_YESNO | MB_ICONQUESTION) != IDYES) {
     delete[] indexes;
     delete[] filesInfo;
@@ -669,10 +766,14 @@ void FileTransferMainDialog::onRemoteListViewKeyDown(UINT key)
     onRemoteListViewDoubleClick();
     break;
   case VK_DELETE:
-    onRemoveRemoteButtonClick();
+    if (m_removeRemoteButton.isEnabled()) {
+      onRemoveRemoteButtonClick();
+    }
     break;
   case VK_BACK:
-    moveUpRemoteFolder();
+    if (IsWindowEnabled(GetDlgItem(m_ctrlThis.getWindow(), IDC_FT_UP_REMOTE))) {
+      moveUpRemoteFolder();
+    }
     break;
   }
 }
@@ -685,33 +786,56 @@ void FileTransferMainDialog::onLocalListViewKeyDown(UINT key)
     onLocalListViewDoubleClick();
     break;
   case VK_DELETE:
-    onRemoveLocalButtonClick();
+    if (m_removeLocalButton.isEnabled()) {
+      onRemoveLocalButtonClick();
+    }
     break;
   case VK_BACK:
-    moveUpLocalFolder();
+    if (IsWindowEnabled(GetDlgItem(m_ctrlThis.getWindow(), IDC_FT_UP_LOCAL))) {
+      moveUpLocalFolder();
+    }
     break;
   }
 }
 
-void FileTransferMainDialog::checkRemoteListViewSelection()
+bool FileTransferMainDialog::hasFileSelection(FileInfoListView &list)
 {
-  if (m_ftCore->isNothingState()) {
-
-    bool enabled = m_remoteFileListView.getSelectedItemsCount() > 0;
-
-    m_renameRemoteButton.setEnabled(enabled && m_ftCore->getSupportedOps().isRenameSupported());
-    m_removeRemoteButton.setEnabled(enabled && m_ftCore->getSupportedOps().isRemoveSupported());
-  }
+  // The parent-folder row is navigation, never a file operation target.
+  return list.getSelectedItemsCount() != 0 &&
+         !(list.getItemData(0) == reinterpret_cast<LPARAM>(m_fakeMoveUpFolder) &&
+           (ListView_GetItemState(list.getWindow(), 0, LVIS_SELECTED) & LVIS_SELECTED));
 }
 
-void FileTransferMainDialog::checkLocalListViewSelection()
+void FileTransferMainDialog::updateFolderActions()
 {
-  if (m_ftCore->isNothingState()) {
-    bool enabled = m_localFileListView.getSelectedItemsCount() > 0;
-
-    m_renameLocalButton.setEnabled(enabled);
-    m_removeLocalButton.setEnabled(enabled);
+  if (!m_layoutReady || !m_ftCore->isNothingState()) {
+    return;
   }
+  HWND dialog = m_ctrlThis.getWindow();
+  bool localFolder = GetWindowTextLength(m_localCurFolderTextBox.getWindow()) != 0;
+  bool remoteFolder = GetWindowTextLength(m_remoteCurFolderTextBox.getWindow()) != 0;
+  bool localSelection = localFolder && hasFileSelection(m_localFileListView);
+  bool remoteSelection = remoteFolder && hasFileSelection(m_remoteFileListView);
+  const OperationSupport &ops = m_ftCore->getSupportedOps();
+
+  EnableWindow(GetDlgItem(dialog, IDC_FT_UP_LOCAL), localFolder);
+  EnableWindow(GetDlgItem(dialog, IDC_FT_UP_REMOTE),
+               GetWindowTextLength(m_remoteCurFolderTextBox.getWindow()) > 1);
+  EnableWindow(m_mkDirLocalButton.getWindow(), localFolder);
+  EnableWindow(m_mkDirRemoteButton.getWindow(), remoteFolder && ops.isMkDirSupported());
+  EnableWindow(m_renameLocalButton.getWindow(),
+               localSelection && m_localFileListView.getSelectedItemsCount() == 1);
+  EnableWindow(m_renameRemoteButton.getWindow(),
+               remoteSelection && m_remoteFileListView.getSelectedItemsCount() == 1 && ops.isRenameSupported());
+  EnableWindow(m_removeLocalButton.getWindow(), localSelection);
+  EnableWindow(m_removeRemoteButton.getWindow(), remoteSelection && ops.isRemoveSupported());
+  EnableWindow(m_uploadButton.getWindow(), localSelection && remoteFolder && ops.isUploadSupported());
+  EnableWindow(m_downloadButton.getWindow(), remoteSelection && localFolder && ops.isDownloadSupported());
+}
+
+void FileTransferMainDialog::setStatus(const TCHAR *text)
+{
+  SetDlgItemText(m_ctrlThis.getWindow(), IDC_FT_STATUS, text);
 }
 
 void FileTransferMainDialog::insertMessageIntoComboBox(const TCHAR *message)
@@ -722,47 +846,108 @@ void FileTransferMainDialog::insertMessageIntoComboBox(const TCHAR *message)
 
 void FileTransferMainDialog::enableControls(bool enabled)
 {
-  m_mkDirRemoteButton.setEnabled(enabled && m_ftCore->getSupportedOps().isMkDirSupported());
-
-  if (m_remoteFileListView.getSelectedItemsCount() > 0 && enabled) {
-    m_renameRemoteButton.setEnabled(true && m_ftCore->getSupportedOps().isRenameSupported());
-    m_removeRemoteButton.setEnabled(true && m_ftCore->getSupportedOps().isRemoveSupported());
-  } else {
-    m_renameRemoteButton.setEnabled(enabled && m_ftCore->getSupportedOps().isRenameSupported());
-    m_removeRemoteButton.setEnabled(enabled && m_ftCore->getSupportedOps().isRemoveSupported());
-  }
-
-  m_refreshRemoteButton.setEnabled(enabled);
-
+  EnableWindow(m_refreshLocalButton.getWindow(), enabled);
+  EnableWindow(m_refreshRemoteButton.getWindow(), enabled);
+  EnableWindow(m_localFileListView.getWindow(), enabled);
+  EnableWindow(m_remoteFileListView.getWindow(), enabled);
+  EnableWindow(m_cancelButton.getWindow(), !enabled);
   if (enabled) {
-    StringStorage curLocalPath;
+    updateFolderActions();
+    return;
+  }
 
-    getPathToCurrentLocalFolder(&curLocalPath);
+  HWND dialog = m_ctrlThis.getWindow();
+  const UINT actions[] = {
+    IDC_FT_UP_LOCAL, IDC_FT_UP_REMOTE, IDC_MKDIR_LOCAL_BUTTON, IDC_MKDIR_REMOTE_BUTTON,
+    IDC_RENAME_LOCAL_BUTTON, IDC_RENAME_REMOTE_BUTTON, IDC_REMOVE_LOCAL_BUTTON,
+    IDC_REMOVE_REMOTE_BUTTON, IDC_UPLOAD_BUTTON, IDC_DOWNLOAD_BUTTON
+  };
+  for (UINT id : actions) {
+    EnableWindow(GetDlgItem(dialog, id), FALSE);
+  }
+}
 
-    if (!curLocalPath.isEmpty()) {
-      m_mkDirLocalButton.setEnabled(true);
+void FileTransferMainDialog::layout()
+{
+  HWND dialog = m_ctrlThis.getWindow();
+  RECT client;
+  GetClientRect(dialog, &client);
+  auto units = [dialog](int x, int y) {
+    RECT rect = { 0, 0, x, y };
+    MapDialogRect(dialog, &rect);
+    return POINT{ rect.right, rect.bottom };
+  };
+  auto place = [dialog](UINT id, int x, int y, int width, int height) {
+    SetWindowPos(GetDlgItem(dialog, id), 0, x, y, (std::max)(0, width), (std::max)(0, height),
+                 SWP_NOACTIVATE | SWP_NOZORDER);
+  };
+
+  int padding = units(14, 0).x;
+  int gap = units(6, 0).x;
+  int right = client.right - padding;
+  int width = right - padding;
+  int paneWidth = (width - padding) / 2;
+  int listTop = units(0, 72).y;
+  UINT dpi = DpiUtils::getDpiForWindow(dialog);
+  int scrollWidth = DpiUtils::getSystemMetrics(SM_CXVSCROLL, dpi);
+  int folderBar = client.bottom - units(0, 100).y;
+  int transferRow = client.bottom - units(0, 76).y;
+  int activityRow = client.bottom - units(0, 48).y;
+  int footer = client.bottom - units(0, 25).y;
+  int buttonHeight = units(0, 18).y;
+  place(IDC_FT_HEADING, padding, units(0, 10).y, width, units(0, 20).y);
+
+  const UINT panes[][8] = {
+    { IDC_FT_LOCAL, IDC_LOCAL_CURRENT_FOLDER_EDIT, IDC_FT_UP_LOCAL, IDC_LOCAL_FILE_LIST,
+      IDC_MKDIR_LOCAL_BUTTON, IDC_RENAME_LOCAL_BUTTON, IDC_REMOVE_LOCAL_BUTTON, IDC_REFRESH_LOCAL_BUTTON },
+    { IDC_FT_REMOTE, IDC_REMOTE_CURRENT_FOLDER_EDIT, IDC_FT_UP_REMOTE, IDC_REMOTE_FILE_LIST,
+      IDC_MKDIR_REMOTE_BUTTON, IDC_RENAME_REMOTE_BUTTON, IDC_REMOVE_REMOTE_BUTTON, IDC_REFRESH_REMOTE_BUTTON }
+  };
+  int remoteLeft = padding + paneWidth + padding;
+  int left = padding;
+  for (const auto &pane : panes) {
+    int upWidth = units(32, 0).x;
+    int pathTop = units(0, 49).y;
+    place(pane[0], left, units(0, 35).y, paneWidth, units(0, 13).y);
+    place(pane[1], left, pathTop, paneWidth - gap - upWidth, buttonHeight);
+    place(pane[2], left + paneWidth - upWidth, pathTop, upWidth, buttonHeight);
+    place(pane[3], left, listTop, paneWidth, folderBar - listTop - units(0, 5).y);
+    int actionWidth = (paneWidth - 3 * gap) / 4;
+    for (int i = 0; i < 4; ++i) {
+      int x = left + i * (actionWidth + gap);
+      place(pane[4 + i], x, folderBar, i == 3 ? left + paneWidth - x : actionWidth, buttonHeight);
     }
-  } else {
-    m_mkDirLocalButton.setEnabled(enabled);
+
+    HWND list = GetDlgItem(dialog, pane[3]);
+    int columnSpace = paneWidth - scrollWidth - DpiUtils::scale(4, dpi);
+    int sizeWidth = units(46, 0).x;
+    int dateWidth = units(94, 0).x;
+    ListView_SetColumnWidth(list, 0, (std::max)(0, columnSpace - sizeWidth - dateWidth));
+    ListView_SetColumnWidth(list, 1, sizeWidth);
+    ListView_SetColumnWidth(list, 2, dateWidth);
+    left += paneWidth + padding;
   }
 
-  if (m_localFileListView.getSelectedItemsCount() > 0 && enabled) {
-    m_renameLocalButton.setEnabled(true);
-    m_removeLocalButton.setEnabled(true);
-  } else {
-    m_renameLocalButton.setEnabled(enabled);
-    m_removeLocalButton.setEnabled(enabled);
-  }
+  int transferWidth = units(114, 0).x;
+  place(IDC_UPLOAD_BUTTON, padding + paneWidth - transferWidth, transferRow,
+        transferWidth, units(0, 21).y);
+  place(IDC_DOWNLOAD_BUTTON, remoteLeft, transferRow,
+        transferWidth, units(0, 21).y);
 
-  m_refreshLocalButton.setEnabled(enabled);
+  int activityLabel = units(45, 0).x;
+  place(IDC_FT_ACTIVITY, padding, activityRow, activityLabel, buttonHeight);
+  place(IDC_LOG_COMBO, padding + activityLabel, activityRow, width - activityLabel, units(0, 100).y);
 
-  m_uploadButton.setEnabled(enabled && m_ftCore->getSupportedOps().isUploadSupported());
-  m_downloadButton.setEnabled(enabled && m_ftCore->getSupportedOps().isDownloadSupported());
-
-  m_localFileListView.setEnabled(enabled);
-  m_remoteFileListView.setEnabled(enabled);
-
-  m_cancelButton.setEnabled(!enabled);
+  int closeWidth = units(52, 0).x;
+  int cancelWidth = units(82, 0).x;
+  int statusWidth = units(86, 0).x;
+  int progressLeft = padding + statusWidth;
+  int cancelLeft = right - closeWidth - gap - cancelWidth;
+  place(IDC_FT_STATUS, padding, footer, statusWidth, buttonHeight);
+  place(IDC_TOTAL_PROGRESS, progressLeft, footer + units(0, 5).y,
+        cancelLeft - progressLeft - gap, units(0, 8).y);
+  place(IDC_CANCEL_BUTTON, cancelLeft, footer, cancelWidth, buttonHeight);
+  place(IDCANCEL, right - closeWidth, footer, closeWidth, buttonHeight);
 }
 
 void FileTransferMainDialog::initControls()
@@ -834,8 +1019,7 @@ void FileTransferMainDialog::tryListLocalFolder(const TCHAR *pathToFile)
     }
     // Set label text
     m_localCurFolderTextBox.setText(pathToFile);
-    // Enable or disable mkdir button depending on isRoot flag
-    m_mkDirLocalButton.setEnabled(!isRoot);
+    updateFolderActions();
 
   } catch (...) {
     StringStorage message;
@@ -852,7 +1036,7 @@ void FileTransferMainDialog::refreshRemoteFileList()
 {
   StringStorage currentFolder;
   m_remoteCurFolderTextBox.getText(&currentFolder);
-  tryListRemoteFolder(currentFolder.getString());
+  tryListRemoteFolder(currentFolder.isEmpty() ? _T("/") : currentFolder.getString());
 }
 
 void FileTransferMainDialog::tryListRemoteFolder(const TCHAR *pathToFile)
@@ -959,6 +1143,7 @@ void FileTransferMainDialog::onFtOpInfo(const TCHAR *message)
 
 void FileTransferMainDialog::onFtOpStarted()
 {
+  setStatus(_T("Working..."));
   enableControls(false);
 }
 
