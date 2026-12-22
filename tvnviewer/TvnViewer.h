@@ -100,7 +100,7 @@ public:
 
   // HomeActions implementation.
   virtual void connectFromHome(HWND shell, const StringStorage *host,
-                               const ConnectionConfig *config);
+                               const ConnectionConfig *config, bool viewOnly);
   virtual bool isListening() const;
   virtual void toggleListening();
   virtual void openHome();

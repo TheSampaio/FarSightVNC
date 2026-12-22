@@ -479,10 +479,8 @@ void ViewerWindow::onFrameActivate(WPARAM wParam)
 
 void ViewerWindow::onFrameCovered()
 {
-  // The Settings page covers the session, which keeps running hidden: the
-  // keys go to the page, never to the server. Full screen ends first (the
-  // page is shown in the windowed frame); the keyboard hook is released and
-  // the Win key is left to the local desktop.
+  // A hidden session keeps running. Leave its full screen mode and
+  // return the keyboard to the active tab.
   if (m_isFullScr) {
     doUnFullScr();
   }
@@ -2268,6 +2266,15 @@ void ViewerWindow::onToolbarMenu(SessionAction action, const RECT &anchor)
 
 StringStorage ViewerWindow::formatSessionName() const
 {
+  if (!m_conData->getHost().isEmpty()) {
+    StringStorage host;
+    m_conData->getReducedHost(&host);
+    StringStorage key = HostMetadata::canonicalAddress(host.getString(), m_conData->getPort());
+    StringStorage nickname;
+    if (!key.isEmpty() && HostMetadata().getLabel(key.getString(), &nickname) && !nickname.isEmpty()) {
+      return nickname;
+    }
+  }
   StringStorage desktopName = m_viewerCore->getRemoteDesktopName();
   if (desktopName.isEmpty() && !m_conData->getHost().isEmpty()) {
     desktopName = m_conData->getDisplayHost();
@@ -2301,7 +2308,6 @@ StringStorage ViewerWindow::formatWindowTitle() const
 LRESULT ViewerWindow::onHookProc(int code, WPARAM wParam, LPARAM lParam)
 {
   HWND focus = GetFocus();
-  // The Settings page covering the session also takes the keyboard.
   bool ownsKeyboard = !m_covered && GetForegroundWindow() == m_host->rootHwnd() &&
     (focus == m_dsktWnd.getHWnd() || IsChild(m_dsktWnd.getHWnd(), focus));
   // A windowed viewer that cannot type into the server leaves the shortcuts

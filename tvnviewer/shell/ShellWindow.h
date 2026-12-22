@@ -46,36 +46,14 @@ class ViewerInstance;
 // Tabs of a shell window and the active one.
 typedef fsv::shell::TabModel<ShellTab> TabModel;
 
-// Top-level frame of the viewer (window class TvnWindowClass): it hosts the
-// views of its tabs (Home pages and sessions) as children below its title
-// bar, shows the one of the active tab, owns the frame state (full screen,
-// default size, DPI) and forwards the frame events to the tabs.
+// The viewer frame hosts Home, session and Settings tabs. It starts in
+// borderless full screen with the tab strip visible. A session can use its
+// own full screen mode, which hides the tab strip until the session leaves
+// that mode, ends or loses the active tab.
 //
-// A tab that is not the active one is hidden. Its session keeps running but
-// is "covered" like by the Settings page (no focus, no keyboard hook, never
-// full screen) and is uncovered when the tab is shown again. Only the active
-// tab can be full screen; leaving it for another tab, or closing it, ends
-// full screen first. The window title (taskbar) follows the active tab.
-//
-// The title bar is drawn in the client area with Direct2D (TitleBar): the
-// window keeps WS_OVERLAPPEDWINDOW (resize borders, Aero Snap, system menu),
-// WM_NCCALCSIZE removes only the native caption and WM_NCHITTEST maps the
-// bar to caption, window buttons (HTMAXBUTTON opens the Snap Layouts of
-// Windows 11) and the top resize edge. In full screen there is no title bar.
-//
-// The settings button (IDS_TB_CONFIGURATION) shows the Settings page over the
-// active tab, which the shell keeps: a session goes on running hidden, without
-// the focus and the keyboard hook. Back, Esc or the button again closes the
-// page and shows the tab as it was.
-//
-// The application owns the shells; a shell whose window is destroyed is
-// deleted by the application (see isDestroyed()). A tab outlives its
-// session: a reconnected session is shown in the same tab, and a session
-// that ends by itself (closed by the server, disconnected, reconnection
-// cancelled) turns its tab into a Home tab. A tab the user closes goes away
-// once its session ended (a session may refuse during a file transfer) and
-// the window is destroyed with the last one. Closing the window closes all
-// its tabs; a tab that refuses keeps the window open.
+// The application owns the frame until WM_NCDESTROY. Sessions can reconnect
+// in place. Closing the last session brings Home forward; closing the frame
+// closes all tabs, unless a session refuses during a file transfer.
 class ShellWindow : public BaseWindow
 {
 public:
@@ -93,17 +71,16 @@ public:
   SessionTab *beginSessionTab(unsigned replaceId = 0);
   // Shows the session of instance in tab, which beginSessionTab() returned.
   void attachSession(SessionTab *tab, ViewerInstance *instance);
-  // Adds a Home tab and shows it; a frame that was never shown gets its
-  // default Home size and is shown.
+  // Adds and activates a Home tab, opening the frame if necessary.
   void showHome();
-  // The active tab is a Home page (the Settings page may cover it).
+  // The active tab is a Home page.
   bool isShowingHome() const;
   // Id of the active tab, 0 when there is none.
   unsigned activeTabId() const;
   // The shell has a tab with this id, or a Home tab with it.
   bool hasTab(unsigned id) const;
   bool hasHomeTab(unsigned id) const;
-  // Tabs that are not a Home page: the sessions the shell keeps.
+  // Live sessions and sessions waiting to reconnect.
   size_t sessionCount() const;
   // The state of the application shown by the tabs changed.
   void onAppStateChanged();
@@ -128,20 +105,16 @@ public:
   void frameRequestClientSize(const ShellTab *tab, int width, int height);
   void frameOpenMaximized(const ShellTab *tab);
   void frameSessionEnded(const ShellTab *tab, bool reconnecting);
-  // Shows the Settings page of the shell on section, over the active tab.
+  // Opens or activates the Settings tab and selects its section.
   void openSettings(SettingsSectionId section);
-  // Closes the Settings page and shows the tab it covers again.
-  void closeSettings();
-  bool isShowingSettings() const;
 
-  // Tab commands (title bar, keyboard shortcuts). Each of them closes the
-  // Settings page first when it is shown.
+  // Tab commands (title bar, keyboard shortcuts).
   void newTab();
   void activateTab(size_t index);
   void activateNextTab();
   void activatePreviousTab();
   // Closes the tab: a Home tab at once, a session through its window (it may
-  // refuse). With the Settings page shown over the tab, closes the page.
+  // refuse).
   void closeTab(size_t index);
   void closeActiveTab();
   // Ctrl+T, Ctrl+W, Ctrl+Tab and Ctrl+Shift+Tab (ShellShortcuts.h) while the
@@ -199,13 +172,9 @@ private:
   void exitFullscreen();
   void requestClientSize(int width, int height);
   void openMaximized();
-  // The Settings page while it is shown, else the active tab.
-  ShellTab *visibleTab() const;
-  // Destroys the Settings page without showing the covered tab again (the
-  // tab goes away too).
-  void dropSettings();
-  // The title of the active tab in the bar is "Settings" over the page.
-  void updateTabTitle();
+  void showFrame();
+  void fitFullscreenFrame(const RECT &rect, HWND zOrder);
+  void restoreWindowedFrame();
 
   // Title bar.
   LRESULT hitTest(WPARAM wParam, LPARAM lParam);
@@ -241,18 +210,21 @@ private:
   // Session tabs that left the shell.
   std::vector<std::unique_ptr<ShellTab> > m_retired;
   unsigned m_nextTabId;
-  // The Settings page over the active tab, or none.
-  std::unique_ptr<SettingsTab> m_settings;
+  // The Settings tab is owned by m_tabs.
+  SettingsTab *m_settings;
   // Tab whose middle button went down, until it is released.
   unsigned m_middleTabId;
   // Focused descendant saved when the shell is deactivated.
   HWND m_lastFocus;
   bool m_destroyed;
-  // A session was shown maximized or sized by the user in this frame: a
-  // reconnected session keeps the frame as it is.
+  bool m_closingFrame;
+  // The frame has already chosen its initial presentation.
   bool m_sessionWasShown;
 
+  // The session can temporarily hide the tabs and select its own monitor(s).
   bool m_isFullscreen;
+  bool m_chromeFullscreen;
+  RECT m_chromeFullscreenRect;
   // Placement of the windowed frame (position, size, maximized state), saved
   // when entering full screen and restored when leaving it.
   WINDOWPLACEMENT m_windowedPlacement;

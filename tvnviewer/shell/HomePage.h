@@ -204,7 +204,7 @@ private:
   void scrollTo(float offset);
   void activate(int item);
   void connectFromField();
-  void connect(const std::wstring &host, const ConnectionConfig &config);
+  void connect(const std::wstring &host, const ConnectionConfig &config, bool viewOnly = false);
   // Expands or collapses the inline connection options.
   void toggleOptions();
   void setOptionsExpanded(bool expanded);

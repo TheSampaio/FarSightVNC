@@ -31,11 +31,9 @@ namespace {
 
 // Sizes in DIPs. The window buttons follow the Windows 11 caption buttons.
 const float kCaptionButtonWidth = 46.0f;
-const float kSettingsWidth = 40.0f;
 const float kLogoSize = 20.0f;
 const float kTabVerticalMargin = 6.0f;
 const float kCaptionGlyphSize = 10.0f;
-const float kSettingsGlyphSize = 14.0f;
 const float kNewTabIconSize = 16.0f;
 const float kCloseIconSize = 12.0f;
 
@@ -45,7 +43,6 @@ const wchar_t kGlyphMinimize = 0xE921;
 const wchar_t kGlyphMaximize = 0xE922;
 const wchar_t kGlyphRestore = 0xE923;
 const wchar_t kGlyphClose = 0xE8BB;
-const wchar_t kGlyphSettings = 0xE713;
 // Fallback of the Lucide "plus" icon (Windows 10 before 1703).
 const wchar_t kGlyphAdd = 0xE710;
 // Fallback of the Lucide "x" icon of a tab: the glyph of the window close
@@ -57,11 +54,6 @@ bool contains(const D2D1_RECT_F &rect, float x, float y)
   return x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom;
 }
 
-D2D1_RECT_F inset(const D2D1_RECT_F &rect, float dx, float dy)
-{
-  return D2D1::RectF(rect.left + dx, rect.top + dy, rect.right - dx, rect.bottom - dy);
-}
-
 }
 
 TitleBar::TitleBar()
@@ -69,7 +61,6 @@ TitleBar::TitleBar()
   m_stripLeft(0.0f),
   m_stripRight(0.0f),
   m_logo(D2D1::RectF()),
-  m_settings(D2D1::RectF()),
   m_minimize(D2D1::RectF()),
   m_maximize(D2D1::RectF()),
   m_close(D2D1::RectF()),
@@ -78,8 +69,7 @@ TitleBar::TitleBar()
   m_hover(TITLE_BAR_NONE),
   m_hoverTab(kNoTab),
   m_pressed(TITLE_BAR_NONE),
-  m_pressedTab(kNoTab),
-  m_settingsActive(false)
+  m_pressedTab(kNoTab)
 {
 }
 
@@ -97,15 +87,13 @@ void TitleBar::layout(float width)
   m_close = D2D1::RectF(width - kCaptionButtonWidth, 0.0f, width, h);
   m_maximize = D2D1::RectF(m_close.left - kCaptionButtonWidth, 0.0f, m_close.left, h);
   m_minimize = D2D1::RectF(m_maximize.left - kCaptionButtonWidth, 0.0f, m_maximize.left, h);
-  m_settings = D2D1::RectF(m_minimize.left - theme.spacingSmall - kSettingsWidth, 0.0f,
-                           m_minimize.left - theme.spacingSmall, h);
 
   float logoTop = (h - kLogoSize) / 2.0f;
   m_logo = D2D1::RectF(theme.spacing + theme.spacingSmall, logoTop,
                        theme.spacing + theme.spacingSmall + kLogoSize, logoTop + kLogoSize);
 
   m_stripLeft = m_logo.right + theme.spacing + theme.spacingSmall;
-  m_stripRight = m_settings.left - theme.spacing;
+  m_stripRight = m_minimize.left - theme.spacing;
   if (m_stripRight < m_stripLeft) {
     m_stripRight = m_stripLeft;
   }
@@ -168,9 +156,6 @@ TitleBarPart TitleBar::hitTest(float x, float y, size_t *tab) const
   if (contains(m_minimize, x, y)) {
     return TITLE_BAR_MINIMIZE;
   }
-  if (contains(m_settings, x, y)) {
-    return TITLE_BAR_SETTINGS;
-  }
   size_t index = m_tabs.tabAt(x, y);
   if (index != TabStripLayout::npos) {
     if (tab != 0) {
@@ -222,8 +207,6 @@ bool TitleBar::setPressed(TitleBarPart part, size_t tab)
 const D2D1_RECT_F &TitleBar::partRect(TitleBarPart part) const
 {
   switch (part) {
-  case TITLE_BAR_SETTINGS:
-    return m_settings;
   case TITLE_BAR_MINIMIZE:
     return m_minimize;
   case TITLE_BAR_MAXIMIZE:
@@ -260,11 +243,7 @@ bool TitleBar::buttonBackground(TitleBarPart part, ThemeColor *color) const
     return true;
   }
   if (hover) {
-    *color = part == TITLE_BAR_SETTINGS && m_settingsActive ? theme.selectedHover : theme.hover;
-    return true;
-  }
-  if (part == TITLE_BAR_SETTINGS && m_settingsActive) {
-    *color = theme.selected;
+    *color = theme.hover;
     return true;
   }
   return false;
@@ -279,20 +258,12 @@ void TitleBar::paintCaptionButton(ChromeRenderer *renderer, TitleBarPart part, w
   ThemeColor glyph = active ? theme.text : theme.mutedText;
   bool highlighted = buttonBackground(part, &background);
   if (highlighted) {
-    if (part == TITLE_BAR_SETTINGS) {
-      renderer->fillRoundRect(inset(rect, theme.spacingSmall, theme.spacingSmall * 1.5f),
-                              theme.cornerRadius, background);
-    } else {
-      renderer->fillRect(rect, background);
-    }
+    renderer->fillRect(rect, background);
     if (part == TITLE_BAR_CLOSE) {
       glyph = theme.closeHoverText;
-    } else if (part == TITLE_BAR_SETTINGS && m_settingsActive) {
-      glyph = theme.selectedText;
     }
   }
-  float size = part == TITLE_BAR_SETTINGS ? kSettingsGlyphSize : kCaptionGlyphSize;
-  if (!renderer->drawIconGlyph(icon, rect, glyph, size)) {
+  if (!renderer->drawIconGlyph(icon, rect, glyph, kCaptionGlyphSize)) {
     renderer->drawText(placeholder, rect, glyph, theme.fontSizeSmall,
                        DWRITE_FONT_WEIGHT_NORMAL, DWRITE_TEXT_ALIGNMENT_CENTER);
   }
@@ -387,7 +358,6 @@ void TitleBar::paint(ChromeRenderer *renderer, bool active, bool maximized) cons
   }
 
   paintNewTabButton(renderer, active);
-  paintCaptionButton(renderer, TITLE_BAR_SETTINGS, kGlyphSettings, L"\x2699", active);
   paintCaptionButton(renderer, TITLE_BAR_MINIMIZE, kGlyphMinimize, L"\x2014", active);
   paintCaptionButton(renderer, TITLE_BAR_MAXIMIZE, maximized ? kGlyphRestore : kGlyphMaximize,
                      maximized ? L"\x2750" : L"\x25A1", active);

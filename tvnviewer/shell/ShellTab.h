@@ -58,8 +58,7 @@ public:
     m_tabTitle = tabTitle;
   }
 
-  // The user asked to close the tab and its session is closing: when it ends
-  // the tab goes away instead of turning into a Home tab.
+  // The user asked to close the tab and its session is closing.
   bool isClosing() const { return m_closing; }
   void setClosing(bool closing) { m_closing = closing; }
 
@@ -96,9 +95,8 @@ public:
   // State of the application shown by the tab changed (listening mode).
   virtual void onAppStateChanged() {}
 
-  // The Settings page covers the tab, whose view the shell hides (a session
-  // keeps running), or the tab is shown again. The shell moves the focus
-  // away before covering and sends WM_ACTIVATE again after uncovering.
+  // The tab is hidden while another is active, or shown again. A hidden
+  // session keeps running and gets WM_ACTIVATE again when shown.
   virtual void onCovered() {}
   virtual void onUncovered() {}
 

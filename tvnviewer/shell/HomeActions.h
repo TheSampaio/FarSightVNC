@@ -36,7 +36,7 @@ public:
   // top of the history and config is saved for it. The session starts
   // later (posted): the Home page that asks for it is destroyed then.
   virtual void connectFromHome(HWND shell, const StringStorage *host,
-                               const ConnectionConfig *config) = 0;
+                               const ConnectionConfig *config, bool viewOnly) = 0;
 
   // Listening mode (reverse connections) and its tray icon.
   virtual bool isListening() const = 0;

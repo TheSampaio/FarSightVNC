@@ -23,8 +23,7 @@
 #include "ShellTab.h"
 #include "SettingsPage.h"
 
-// The Settings page shown by a shell over its active tab (Home or a session),
-// which it covers until the user goes back. It owns the page.
+// The Settings page and its position in the shell tab strip.
 class SettingsTab : public ShellTab
 {
 public:

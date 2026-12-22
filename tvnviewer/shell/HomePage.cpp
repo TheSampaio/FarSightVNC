@@ -65,11 +65,12 @@ const wchar_t kEmptyFavoritesLine[] = L"Click the star of a computer under Recen
 const wchar_t kEmptyRecentTitle[] = L"No recent connections";
 const wchar_t kEmptyRecentLine[] = L"The computers you connect to appear here.";
 const wchar_t kMenuConnect[] = L"Connect";
+const wchar_t kMenuViewOnly[] = L"Connect in view-only mode";
 const wchar_t kMenuAddFavorite[] = L"Add to favorites";
 const wchar_t kMenuRemoveFavorite[] = L"Remove from favorites";
 const wchar_t kMenuRemoveRecent[] = L"Remove from history";
-const wchar_t kMenuEditLabel[] = L"Edit label\x2026";
-const wchar_t kLabelCue[] = L"Label";
+const wchar_t kMenuEditLabel[] = L"Rename computer\x2026";
+const wchar_t kLabelCue[] = L"Nickname";
 const wchar_t kChipRecent[] = L"Recent";
 const wchar_t kChipOnline[] = L"Online";
 const wchar_t kChipOffline[] = L"Offline";
@@ -126,7 +127,7 @@ const float kSidebarGlyph = 18.0f;
 const float kSwooshOpacity = 0.07f;
 const float kSwooshLineOpacity = 0.22f;
 /// Content column right of the panel.
-const float kContentMaxWidth = 1000.0f;
+const float kContentMaxWidth = 1360.0f;
 const float kSideMargin = 48.0f;
 // Header band: a light brand wash with the heading and the subtitle
 // vertically centered, and the illustration at the right when it fits.
@@ -214,6 +215,7 @@ const float kEmptyTop = 24.0f;
 enum MenuCommand
 {
   MENU_CONNECT = 1,
+  MENU_VIEW_ONLY,
   MENU_FAVORITE,
   MENU_EDIT_LABEL,
   MENU_REMOVE_RECENT
@@ -1364,7 +1366,6 @@ void HomePage::activate(int item)
     m_actions->toggleListening();
     break;
   case ITEM_SETTINGS:
-    // Same as the settings button of the title bar.
     PostMessage(m_shell, WM_COMMAND, IDS_TB_CONFIGURATION, 0);
     break;
   default:
@@ -1405,7 +1406,7 @@ void HomePage::connectFromField()
   connect(host, m_optionsEdited ? m_connectionConfig : savedConfig(host));
 }
 
-void HomePage::connect(const std::wstring &host, const ConnectionConfig &config)
+void HomePage::connect(const std::wstring &host, const ConnectionConfig &config, bool viewOnly)
 {
   // A double click or a repeated Enter must not start a second session in
   // the shell: the session replaces this page a moment later.
@@ -1414,7 +1415,7 @@ void HomePage::connect(const std::wstring &host, const ConnectionConfig &config)
   }
   m_connecting = true;
   StringStorage hostName = toStorage(host);
-  m_actions->connectFromHome(m_shell, &hostName, &config);
+  m_actions->connectFromHome(m_shell, &hostName, &config, viewOnly);
 }
 
 void HomePage::toggleOptions()
@@ -1570,9 +1571,10 @@ void HomePage::showHostMenu(size_t index, const POINT *screenPoint)
   }
   AppendMenuW(menu, MF_STRING, MENU_CONNECT, kMenuConnect);
   SetMenuDefaultItem(menu, MENU_CONNECT, FALSE);
+  AppendMenuW(menu, MF_STRING, MENU_VIEW_ONLY, kMenuViewOnly);
   AppendMenuW(menu, MF_SEPARATOR, 0, 0);
   AppendMenuW(menu, MF_STRING, MENU_FAVORITE, favorite ? kMenuRemoveFavorite : kMenuAddFavorite);
-  if (favorite && !row.key.empty()) {
+  if (!row.key.empty()) {
     AppendMenuW(menu, MF_STRING, MENU_EDIT_LABEL, kMenuEditLabel);
   }
   if (row.inHistory) {
@@ -1591,6 +1593,9 @@ void HomePage::showHostMenu(size_t index, const POINT *screenPoint)
   switch (command) {
   case MENU_CONNECT:
     connect(host, savedConfig(host));
+    return;
+  case MENU_VIEW_ONLY:
+    connect(host, savedConfig(host), true);
     return;
   case MENU_FAVORITE:
     toggleFavorite(index);
@@ -2326,7 +2331,8 @@ void HomePage::paintHost(size_t index)
   float textLeft = rect.left + kCardPadding;
   float textRight = rect.right - kCardPadding;
   float nameTop = icon.bottom + 12.0f;
-  m_chrome.drawText(row.name.c_str(), D2D1::RectF(textLeft, nameTop, textRight, nameTop + 22.0f),
+  const std::wstring &name = row.label.empty() ? row.name : row.label;
+  m_chrome.drawText(name.c_str(), D2D1::RectF(textLeft, nameTop, textRight, nameTop + 22.0f),
                     theme.text, kCardNameSize, DWRITE_FONT_WEIGHT_BOLD);
   m_chrome.drawText(row.address.c_str(),
                     D2D1::RectF(textLeft, nameTop + 22.0f, textRight, nameTop + 42.0f),
@@ -2355,7 +2361,7 @@ void HomePage::paintHost(size_t index)
 
 void HomePage::paintChips(size_t index, const D2D1_RECT_F &row)
 {
-  // Favorites: the label and the online status (nothing while unknown or
+  // Favorites: the online status (nothing while unknown or
   // with the setting off). Recent: "Recent" and the time of the last
   // connection.
   const ThemeTokens &theme = currentTheme();
@@ -2366,10 +2372,6 @@ void HomePage::paintChips(size_t index, const D2D1_RECT_F &row)
   ThemeColor neutral = Theme::isDark() ? theme.hover : theme.surface;
   float x = row.left;
   if (m_segment == SEGMENT_FAVORITES) {
-    if (!host.label.empty()) {
-      x = paintChip(x, row.right, row, host.label.c_str(), theme.selected, theme.selectedText,
-                    IDR_LUCIDE_TAG, noDot);
-    }
     std::map<std::wstring, bool>::const_iterator status = m_online.find(host.key);
     if (m_showStatus && !host.key.empty() && status != m_online.end()) {
       if (status->second) {

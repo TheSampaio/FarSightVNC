@@ -179,7 +179,7 @@ void TvnViewer::toggleListening()
 }
 
 void TvnViewer::connectFromHome(HWND shell, const StringStorage *host,
-                                const ConnectionConfig *config)
+                                const ConnectionConfig *config, bool viewOnly)
 {
   // What the login dialog did on Connect: the host goes to the top of the
   // history and the options of the connection are saved for it.
@@ -192,6 +192,11 @@ void TvnViewer::connectFromHome(HWND shell, const StringStorage *host,
   if (!host->isEmpty()) {
     ConnectionConfigSM ccsm(RegistryPaths::VIEWER_PATH, host->getString());
     conConfig.saveToStorage(&ccsm);
+  }
+  if (viewOnly) {
+    conConfig.setViewOnly(true);
+    conConfig.enableClipboard(false);
+    conConfig.setSharedFlag(true);
   }
 
   ConnectionData conData;

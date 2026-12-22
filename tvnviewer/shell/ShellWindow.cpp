@@ -53,7 +53,7 @@ const int kTopResizeEdge = 5;
 // Title of the Home tab and size of the content of a new Home window, in
 // DIPs.
 const TCHAR kHomeTitle[] = _T("Home");
-// Title of the active tab while the Settings page covers it.
+// Title of the Settings tab.
 const wchar_t kSettingsTitle[] = L"Settings";
 // Mark of the items the shell copies into its system menu (dwItemData).
 const ULONG_PTR kSessionMenuTag = 0x46535643;
@@ -121,7 +121,7 @@ bool isWindowButton(TitleBarPart part)
 // Parts in the client area of the shell (the others are non-client).
 bool isClientButton(TitleBarPart part)
 {
-  return part == TITLE_BAR_SETTINGS || part == TITLE_BAR_NEW_TAB || part == TITLE_BAR_TAB ||
+  return part == TITLE_BAR_NEW_TAB || part == TITLE_BAR_TAB ||
          part == TITLE_BAR_TAB_CLOSE;
 }
 
@@ -175,11 +175,15 @@ ShellWindow::ShellWindow(const TCHAR *windowClassName, Logger *logger, HomeActio
   m_settingsActions(settings),
   m_stagedReplaceId(0),
   m_nextTabId(1),
+  m_settings(0),
   m_middleTabId(0),
   m_lastFocus(0),
   m_destroyed(false),
+  m_closingFrame(false),
   m_sessionWasShown(false),
   m_isFullscreen(false),
+  m_chromeFullscreen(false),
+  m_chromeFullscreenRect{},
   m_baseProc(0),
   m_tooltip(0),
   m_frameActive(false),
@@ -213,7 +217,6 @@ ShellWindow::ShellWindow(const TCHAR *windowClassName, Logger *logger, HomeActio
 ShellWindow::~ShellWindow()
 {
   // The tabs reference sessions owned elsewhere: never call them from here.
-  m_settings.reset();
   m_staged.reset();
   m_tabs.clear();
   // ~BaseWindow destroys a window that still exists: its messages must not
@@ -258,7 +261,9 @@ bool ShellWindow::onFrameMessage(UINT message, WPARAM wParam, LPARAM lParam, LRE
 {
   if (message == SettingsPage::closeMessage()) {
     // Back or Esc on the Settings page (posted by the page).
-    closeSettings();
+    if (m_settings != 0 && reinterpret_cast<HWND>(wParam) == m_settings->viewHwnd()) {
+      closeTab(m_tabs.indexOf(m_settings));
+    }
     *result = 0;
     return true;
   }
@@ -275,7 +280,7 @@ bool ShellWindow::onFrameMessage(UINT message, WPARAM wParam, LPARAM lParam, LRE
   }
   switch (message) {
   case WM_NCCALCSIZE:
-    if (wParam == TRUE && !m_isFullscreen) {
+    if (wParam == TRUE && !m_isFullscreen && !m_chromeFullscreen) {
       // The default frame minus the caption: the title bar is part of the
       // client area, the resize borders stay. A maximized window extends
       // past its monitor by the frame on every side, so the top of its
@@ -357,8 +362,7 @@ bool ShellWindow::onFrameMessage(UINT message, WPARAM wParam, LPARAM lParam, LRE
     return false;
   case WM_MOUSEMOVE:
   {
-    // The tabs and the settings and "+" buttons of the bar are in the client
-    // area; the rest of the client area belongs to the session view.
+    // The tab strip and its "+" button use client mouse messages.
     size_t tab;
     TitleBarPart part = partAtClientPoint(lParam, &tab);
     if (isClientButton(part)) {
@@ -507,7 +511,7 @@ LRESULT ShellWindow::hitTest(WPARAM wParam, LPARAM lParam)
     return HTCLIENT;
   }
   // Without a caption the top resize edge lies inside the title bar.
-  if (!IsZoomed(m_hWnd)) {
+  if (!IsZoomed(m_hWnd) && !m_chromeFullscreen) {
     int edge = DpiUtils::scale(kTopResizeEdge, m_chrome.getDpi());
     if (point.y < edge) {
       RECT client;
@@ -530,7 +534,6 @@ LRESULT ShellWindow::hitTest(WPARAM wParam, LPARAM lParam)
     return HTMAXBUTTON;
   case TITLE_BAR_CLOSE:
     return HTCLOSE;
-  case TITLE_BAR_SETTINGS:
   case TITLE_BAR_NEW_TAB:
   case TITLE_BAR_TAB:
   case TITLE_BAR_TAB_CLOSE:
@@ -591,14 +594,11 @@ void ShellWindow::executeTitleBarPart(TitleBarPart part, size_t tab)
     SendMessage(m_hWnd, WM_SYSCOMMAND, SC_MINIMIZE, 0);
     break;
   case TITLE_BAR_MAXIMIZE:
-    SendMessage(m_hWnd, WM_SYSCOMMAND, IsZoomed(m_hWnd) ? SC_RESTORE : SC_MAXIMIZE, 0);
+    SendMessage(m_hWnd, WM_SYSCOMMAND, (m_chromeFullscreen || IsZoomed(m_hWnd)) ?
+                SC_RESTORE : SC_MAXIMIZE, 0);
     break;
   case TITLE_BAR_CLOSE:
     SendMessage(m_hWnd, WM_SYSCOMMAND, SC_CLOSE, 0);
-    break;
-  case TITLE_BAR_SETTINGS:
-    // Opens or closes the Settings page (onCommand()).
-    PostMessage(m_hWnd, WM_COMMAND, IDS_TB_CONFIGURATION, 0);
     break;
   case TITLE_BAR_NEW_TAB:
     newTab();
@@ -714,7 +714,7 @@ void ShellWindow::paint()
   PAINTSTRUCT ps;
   HDC dc = BeginPaint(m_hWnd, &ps);
   if (dc != 0 && !m_isFullscreen) {
-    ShellTab *tab = visibleTab();
+    ShellTab *tab = m_tabs.active();
     bool hasView = tab != 0 && tab->viewHwnd() != 0;
     if (m_chrome.beginDraw()) {
       // The session view (WS_CLIPCHILDREN) covers the rest of the client
@@ -722,7 +722,7 @@ void ShellWindow::paint()
       if (!hasView) {
         m_chrome.clear(currentTheme().background);
       }
-      m_titleBar.paint(&m_chrome, m_frameActive, !!IsZoomed(m_hWnd));
+      m_titleBar.paint(&m_chrome, m_frameActive, m_chromeFullscreen || IsZoomed(m_hWnd));
       m_chrome.endDraw();
     } else {
       // No Direct2D: a plain bar.
@@ -743,7 +743,7 @@ void ShellWindow::updateDwmFrame()
   // 10 without a caption; full screen has no frame at all.
   DwmExtendFrameIntoClientAreaFunc extend = dwmExtendFrameIntoClientArea();
   if (extend != 0) {
-    FrameMargins margins = { 0, 0, m_isFullscreen ? 0 : 1, 0 };
+    FrameMargins margins = { 0, 0, (m_isFullscreen || m_chromeFullscreen) ? 0 : 1, 0 };
     extend(m_hWnd, &margins);
   }
 }
@@ -786,8 +786,6 @@ void ShellWindow::insertTab(std::unique_ptr<ShellTab> tab, unsigned replaceId)
   if (index == TabModel::npos) {
     // A new tab right after the active one, which is shown no more.
     ShellTab *old = m_tabs.active();
-    // The Settings page goes away; the tab it covered stays hidden.
-    dropSettings();
     if (old != 0) {
       // A full screen session leaves full screen here.
       old->onCovered();
@@ -808,9 +806,6 @@ void ShellWindow::insertTab(std::unique_ptr<ShellTab> tab, unsigned replaceId)
   tab->setId(replaceId);
   if (!m_tabs.at(index)->isHome()) {
     tab->setTitles(m_tabs.at(index)->windowTitle(), m_tabs.at(index)->tabTitle());
-  }
-  if (active) {
-    dropSettings();
   }
   // The Home page goes away with the tab that held it.
   m_tabs.replace(index, std::move(tab)).reset();
@@ -864,10 +859,14 @@ void ShellWindow::removeTab(size_t index)
   }
   bool active = index == m_tabs.activeIndex();
   bool session = tab->asSession() != 0;
+  bool returnHome = !m_closingFrame && !tab->isHome() && tab != m_settings &&
+                    sessionCount() == 1;
+  if (tab == m_settings) {
+    s_lastSection = m_settings->section();
+    m_settings = 0;
+  }
   HWND view = tab->viewHwnd();
   if (active) {
-    // The page goes with the tab it covered; full screen ends first.
-    dropSettings();
     if (m_isFullscreen) {
       exitFullscreen();
     }
@@ -877,6 +876,22 @@ void ShellWindow::removeTab(size_t index)
   // The view of a session is destroyed here; a Home page went with its tab.
   if (session && view != 0) {
     DestroyWindow(view);
+  }
+  if (returnHome) {
+    for (size_t i = 0; i < m_tabs.size(); i++) {
+      if (m_tabs.at(i)->isHome()) {
+        if (active) {
+          m_tabs.activate(i);
+          presentActive(0, false);
+        } else {
+          activateTab(i);
+          refreshTabBar();
+        }
+        return;
+      }
+    }
+    showHome();
+    return;
   }
   if (m_tabs.empty()) {
     destroyWindow();
@@ -924,13 +939,7 @@ void ShellWindow::showHome()
   std::unique_ptr<HomeTab> home(new HomeTab(m_hWnd, m_home));
   home->setTitles(StringStorage(WindowNames::TVN_WINDOW_TITLE_NAME), toWide(kHomeTitle));
   insertTab(std::move(home), 0);
-  if (!IsWindowVisible(m_hWnd)) {
-    // A new window, or one whose session ended before it was shown (a
-    // connection from the command line that failed).
-    requestClientSize(m_chrome.dipsToPixels(kHomeWidth), m_chrome.dipsToPixels(kHomeHeight));
-    ShowWindow(m_hWnd, SW_SHOW);
-    SetForegroundWindow(m_hWnd);
-  }
+  showFrame();
   InvalidateRect(m_hWnd, 0, FALSE);
 }
 
@@ -961,7 +970,7 @@ size_t ShellWindow::sessionCount() const
 {
   size_t count = 0;
   for (size_t i = 0; i < m_tabs.size(); i++) {
-    if (!m_tabs.at(i)->isHome()) {
+    if (!m_tabs.at(i)->isHome() && m_tabs.at(i) != m_settings) {
       count++;
     }
   }
@@ -975,19 +984,6 @@ void ShellWindow::onAppStateChanged()
   }
 }
 
-ShellTab *ShellWindow::visibleTab() const
-{
-  if (m_settings) {
-    return m_settings.get();
-  }
-  return m_tabs.active();
-}
-
-bool ShellWindow::isShowingSettings() const
-{
-  return !!m_settings;
-}
-
 void ShellWindow::newTab()
 {
   showHome();
@@ -998,9 +994,6 @@ void ShellWindow::activateTab(size_t index)
   if (index >= m_tabs.size() || index == m_tabs.activeIndex()) {
     return;
   }
-  // The Settings page covers the active tab only: it goes away, the tab it
-  // covered stays hidden and covered.
-  dropSettings();
   ShellTab *old = m_tabs.active();
   // A full screen session leaves full screen here, while it is the current
   // tab.
@@ -1032,11 +1025,6 @@ void ShellWindow::closeTab(size_t index)
   if (tab == 0) {
     return;
   }
-  if (m_settings && index == m_tabs.activeIndex()) {
-    // The tab of the bar reads "Settings": it closes the page.
-    closeSettings();
-    return;
-  }
   if (tab->isClosing()) {
     return;
   }
@@ -1062,7 +1050,7 @@ void ShellWindow::closeActiveTab()
 
 bool ShellWindow::onShortcutKey(WPARAM key)
 {
-  ShellTab *tab = visibleTab();
+  ShellTab *tab = m_tabs.active();
   if (tab == 0 || !tab->takesTabShortcuts()) {
     return false;
   }
@@ -1098,77 +1086,19 @@ void ShellWindow::openSettings(SettingsSectionId section)
   if (m_hWnd == 0) {
     return;
   }
-  s_lastSection = section;
-  if (m_settings) {
+  if (m_settings != 0) {
     m_settings->showSection(section);
+    activateTab(m_tabs.indexOf(m_settings));
     return;
   }
-  ShellTab *covered = m_tabs.active();
-  m_settings.reset(new SettingsTab(m_hWnd, m_settingsActions, section));
-  // The focus leaves the covered view before it is hidden: a hidden remote
-  // desktop must never keep the keyboard (its keys would reach the server).
-  m_lastFocus = 0;
-  layoutActiveTab();
-  if (GetActiveWindow() == m_hWnd) {
-    focusActiveTab();
-  }
-  if (covered != 0) {
-    covered->onCovered();
-    if (covered->viewHwnd() != 0) {
-      ShowWindow(covered->viewHwnd(), SW_HIDE);
-    }
-  }
-  m_titleBar.setSettingsActive(true);
-  updateTabTitle();
-  InvalidateRect(m_hWnd, 0, FALSE);
-}
-
-void ShellWindow::closeSettings()
-{
-  if (!m_settings) {
+  std::unique_ptr<SettingsTab> settings(new SettingsTab(m_hWnd, m_settingsActions, section));
+  if (settings->viewHwnd() == 0) {
     return;
   }
-  s_lastSection = m_settings->section();
-  ShellTab *covered = m_tabs.active();
-  if (covered != 0 && covered->viewHwnd() != 0) {
-    ShowWindow(covered->viewHwnd(), SW_SHOW);
-  }
-  m_lastFocus = 0;
-  // The covered tab takes the focus before the page goes away.
-  bool active = GetActiveWindow() == m_hWnd;
-  if (active && covered != 0 && covered->focusHwnd() != 0) {
-    SetFocus(covered->focusHwnd());
-  }
-  m_settings.reset();
-  m_titleBar.setSettingsActive(false);
-  updateTabTitle();
-  layoutActiveTab();
-  if (covered != 0) {
-    covered->onUncovered();
-    // The keyboard hook of a session follows the activation of the frame.
-    if (active) {
-      covered->onActivate(MAKEWPARAM(WA_ACTIVE, 0));
-      focusActiveTab();
-    }
-  }
-  InvalidateRect(m_hWnd, 0, FALSE);
-}
-
-void ShellWindow::dropSettings()
-{
-  if (!m_settings) {
-    return;
-  }
-  s_lastSection = m_settings->section();
-  m_settings.reset();
-  m_lastFocus = 0;
-  m_titleBar.setSettingsActive(false);
-  updateTabTitle();
-}
-
-void ShellWindow::updateTabTitle()
-{
-  refreshTabBar();
+  settings->setTitles(StringStorage(WindowNames::TVN_WINDOW_TITLE_NAME), kSettingsTitle);
+  m_settings = settings.get();
+  insertTab(std::move(settings), 0);
+  showFrame();
 }
 
 void ShellWindow::refreshTabBar()
@@ -1179,9 +1109,6 @@ void ShellWindow::refreshTabBar()
     std::wstring title = tab->tabTitle();
     if (title.empty()) {
       title = toWide(tab->windowTitle().getString());
-    }
-    if (m_settings && i == m_tabs.activeIndex()) {
-      title = kSettingsTitle;
     }
     titles.push_back(title);
   }
@@ -1239,7 +1166,7 @@ bool ShellWindow::isDestroyed() const
 void ShellWindow::frameShow(const ShellTab *tab)
 {
   if (isFrameOwner(tab)) {
-    show();
+    showFrame();
   }
 }
 
@@ -1295,32 +1222,25 @@ void ShellWindow::frameOpenMaximized(const ShellTab *tab)
 
 void ShellWindow::enterFullscreen(const RECT &monitorRect)
 {
-  // Preserve the windowed placement while changing fullscreen monitors.
-  if (!m_isFullscreen) {
+  if (!m_isFullscreen && !m_chromeFullscreen) {
     GetWindowPlacement(m_hWnd, &m_windowedPlacement);
   }
-
-  Rect fullScreenRect;
-  fullScreenRect.fromWindowsRect(&monitorRect);
-  m_logWriter.detail(_T("full screen window rect: %d, %d; %d, %d"),
-                     fullScreenRect.left, fullScreenRect.top,
-                     fullScreenRect.getWidth(), fullScreenRect.getHeight());
-
-  setStyle((getStyle() | WS_MAXIMIZE) &
-           ~(WS_CAPTION | WS_BORDER | WS_THICKFRAME | WS_MAXIMIZEBOX));
-
-  // Set first: the frame change below lays the window out without title bar.
   m_isFullscreen = true;
+  fitFullscreenFrame(monitorRect, HWND_TOPMOST);
+}
+
+void ShellWindow::fitFullscreenFrame(const RECT &rect, HWND zOrder)
+{
+  DWORD style = getStyle() & ~(WS_CAPTION | WS_BORDER | WS_THICKFRAME);
+  if (m_isFullscreen) {
+    style = (style | WS_MAXIMIZE) & ~WS_MAXIMIZEBOX;
+  } else {
+    style = (style | WS_MAXIMIZEBOX) & ~WS_MAXIMIZE;
+  }
+  setStyle(style);
   updateDwmFrame();
-  // Truly topmost, like AnyDesk: the frame stays above other windows when
-  // it loses the activation (Alt+Tab). Setting WS_EX_TOPMOST in the style
-  // bits alone does not move the window to the topmost band. Windows owned
-  // by the shell (full screen toolbar, dialogs, message boxes) stay above
-  // it.
-  SetWindowPos(m_hWnd, HWND_TOPMOST,
-               fullScreenRect.left, fullScreenRect.top,
-               fullScreenRect.getWidth(), fullScreenRect.getHeight(),
-               SWP_SHOWWINDOW | SWP_FRAMECHANGED);
+  SetWindowPos(m_hWnd, zOrder, rect.left, rect.top, rect.right - rect.left,
+               rect.bottom - rect.top, SWP_SHOWWINDOW | SWP_FRAMECHANGED);
 }
 
 void ShellWindow::exitFullscreen()
@@ -1329,15 +1249,19 @@ void ShellWindow::exitFullscreen()
     return;
   }
   m_isFullscreen = false;
+  if (m_chromeFullscreen) {
+    fitFullscreenFrame(m_chromeFullscreenRect, HWND_NOTOPMOST);
+  } else {
+    restoreWindowedFrame();
+  }
+}
 
-  setStyle((getStyle() | WS_CAPTION | WS_BORDER | WS_THICKFRAME | WS_MAXIMIZEBOX) &
-           ~WS_MAXIMIZE);
+void ShellWindow::restoreWindowedFrame()
+{
+  setStyle((getStyle() | WS_CAPTION | WS_BORDER | WS_THICKFRAME | WS_MAXIMIZEBOX) & ~WS_MAXIMIZE);
   updateDwmFrame();
   SetWindowPos(m_hWnd, HWND_NOTOPMOST, 0, 0, 0, 0,
                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_FRAMECHANGED);
-  // Back to the frame saved by enterFullscreen(), maximized or not. A frame
-  // that keeps the default size follows a new remote screen size afterwards
-  // (requestClientSize()).
   SetWindowPlacement(m_hWnd, &m_windowedPlacement);
 }
 
@@ -1395,6 +1319,9 @@ Rect ShellWindow::calculateDefaultSize(int width, int height)
 
 void ShellWindow::requestClientSize(int width, int height)
 {
+  if (m_isFullscreen || m_chromeFullscreen) {
+    return;
+  }
   Rect defaultSize = calculateDefaultSize(width, height);
   bool defaultSizeIsChanged = defaultSize.getWidth() != m_rcNormal.getWidth() ||
                               defaultSize.getHeight() != m_rcNormal.getHeight();
@@ -1411,8 +1338,30 @@ void ShellWindow::openMaximized()
   // session keeps the frame of the previous one.
   if (!m_sessionWasShown) {
     m_sessionWasShown = true;
-    ShowWindow(m_hWnd, SW_MAXIMIZE);
+    if (!m_chromeFullscreen) {
+      ShowWindow(m_hWnd, SW_MAXIMIZE);
+    }
   }
+}
+
+void ShellWindow::showFrame()
+{
+  if (IsWindowVisible(m_hWnd)) {
+    return;
+  }
+  MONITORINFO info = { sizeof(info) };
+  if (!GetMonitorInfo(MonitorFromWindow(m_hWnd, MONITOR_DEFAULTTONEAREST), &info)) {
+    ShowWindow(m_hWnd, SW_MAXIMIZE);
+    return;
+  }
+  requestClientSize(m_chrome.dipsToPixels(kHomeWidth), m_chrome.dipsToPixels(kHomeHeight));
+  GetWindowPlacement(m_hWnd, &m_windowedPlacement);
+  m_windowedPlacement.showCmd = SW_SHOWNORMAL;
+  m_chromeFullscreenRect = info.rcMonitor;
+  m_chromeFullscreen = true;
+  m_sessionWasShown = true;
+  fitFullscreenFrame(m_chromeFullscreenRect, HWND_TOP);
+  SetForegroundWindow(m_hWnd);
 }
 
 void ShellWindow::frameSessionEnded(const ShellTab *tab, bool reconnecting)
@@ -1422,16 +1371,13 @@ void ShellWindow::frameSessionEnded(const ShellTab *tab, bool reconnecting)
     return;
   }
   ShellTab *ended = m_tabs.at(index);
-  if (!reconnecting && ended->isClosing()) {
-    // The user closed the tab.
+  if (!reconnecting && (ended->isClosing() || sessionCount() == 1)) {
     removeTab(index);
     return;
   }
   bool active = index == m_tabs.activeIndex();
   HWND view = ended->viewHwnd();
   if (active) {
-    // The page goes with the session it covered.
-    dropSettings();
     m_lastFocus = 0;
   }
   if (reconnecting) {
@@ -1470,32 +1416,14 @@ void ShellWindow::frameSessionEnded(const ShellTab *tab, bool reconnecting)
     }
     refreshTabBar();
   }
-  if (!IsWindowVisible(m_hWnd)) {
-    // A session of the command line that failed before it was shown.
-    requestClientSize(m_chrome.dipsToPixels(kHomeWidth), m_chrome.dipsToPixels(kHomeHeight));
-    ShowWindow(m_hWnd, SW_SHOW);
-    SetForegroundWindow(m_hWnd);
-  }
+  showFrame();
 }
 
 bool ShellWindow::onCommand(WPARAM wParam, LPARAM lParam)
 {
   if (LOWORD(wParam) == IDS_TB_CONFIGURATION) {
-    // The settings button (or a menu): the page, or back from it.
-    if (m_settings) {
-      closeSettings();
-    } else {
-      openSettings(s_lastSection);
-    }
+    openSettings(s_lastSection);
     return true;
-  }
-  if (m_settings) {
-    // The keyboard belongs to the page: the session accelerators are off.
-    if (HIWORD(wParam) == 1) {
-      return true;
-    }
-    // Another command of the covered tab: the tab is shown for it.
-    closeSettings();
   }
   ShellTab *tab = m_tabs.active();
   return tab != 0 && tab->onCommand(wParam, lParam);
@@ -1505,10 +1433,24 @@ bool ShellWindow::onSysCommand(WPARAM wParam, LPARAM lParam)
 {
   // The session menu lives in the system menu of the shell. Commands the tab
   // does not know (move, size, close...) go to DefWindowProc.
-  if ((wParam & 0xFFF0) < 0xF000 && (m_settings || LOWORD(wParam) == IDS_TB_CONFIGURATION)) {
-    // The settings entry, or a session command of the system menu (the
-    // session is shown for it).
+  if (LOWORD(wParam) == IDS_TB_CONFIGURATION) {
     return onCommand(wParam, lParam);
+  }
+  if (m_chromeFullscreen && !m_isFullscreen) {
+    switch (wParam & 0xFFF0) {
+    case SC_RESTORE:
+      if (IsIconic(m_hWnd)) {
+        break;
+      }
+      [[fallthrough]];
+    case SC_MAXIMIZE:
+      m_chromeFullscreen = false;
+      restoreWindowedFrame();
+      return true;
+    case SC_MOVE:
+    case SC_SIZE:
+      return true;
+    }
   }
   ShellTab *tab = m_tabs.active();
   return tab != 0 && tab->onCommand(wParam, lParam);
@@ -1526,9 +1468,6 @@ bool ShellWindow::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
     for (size_t i = 0; i < m_tabs.size(); i++) {
       m_tabs.at(i)->onFrameSizing();
     }
-    if (m_settings) {
-      m_settings->onFrameSizing();
-    }
     return false;
   case WM_ACTIVATE:
     onActivate(wParam);
@@ -1541,7 +1480,10 @@ bool ShellWindow::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
     // Closes every tab, which ends their sessions; the last one takes the
     // window with it (removeTab()). A session may refuse to close (file
     // transfer in progress): the window stays with the tabs that remain.
-    closeSettings();
+    if (m_closingFrame) {
+      return true;
+    }
+    m_closingFrame = true;
     std::vector<ShellTab *> tabs;
     for (size_t i = 0; i < m_tabs.size(); i++) {
       tabs.push_back(m_tabs.at(i));
@@ -1555,12 +1497,22 @@ bool ShellWindow::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
     if (tabs.empty() && !m_destroyed) {
       destroyWindow();
     }
+    m_closingFrame = false;
     return true;
   }
   case WM_DPICHANGED:
     onDpiChanged(wParam, lParam);
     return true;
   case WM_DISPLAYCHANGE:
+    if (m_chromeFullscreen) {
+      MONITORINFO info = { sizeof(info) };
+      if (GetMonitorInfo(MonitorFromRect(&m_chromeFullscreenRect, MONITOR_DEFAULTTONEAREST), &info)) {
+        m_chromeFullscreenRect = info.rcMonitor;
+        if (!m_isFullscreen && !IsIconic(m_hWnd)) {
+          fitFullscreenFrame(m_chromeFullscreenRect, HWND_NOTOPMOST);
+        }
+      }
+    }
     for (size_t i = 0; i < m_tabs.size(); i++) {
       m_tabs.at(i)->onDisplayChange();
     }
@@ -1576,7 +1528,7 @@ bool ShellWindow::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
     return false;
   case WM_NCDESTROY:
     m_destroyed = true;
-    m_settings.reset();
+    m_settings = 0;
     retireAllTabs();
     // The handle is no longer valid (~BaseWindow must not destroy it).
     m_hWnd = 0;
@@ -1587,8 +1539,7 @@ bool ShellWindow::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
 
 void ShellWindow::onActivate(WPARAM wParam)
 {
-  // A tab covered by the Settings page stays inactive (no keyboard hook).
-  ShellTab *tab = visibleTab();
+  ShellTab *tab = m_tabs.active();
   bool active = LOWORD(wParam) != WA_INACTIVE;
   if (!active) {
     HWND focus = GetFocus();
@@ -1610,12 +1561,9 @@ void ShellWindow::onDpiChanged(WPARAM wParam, LPARAM lParam)
   const RECT *suggested = reinterpret_cast<const RECT *>(lParam);
   // A windowed frame moved between monitors takes the rectangle suggested by
   // the system; a full screen frame keeps covering its monitor(s).
-  bool frameMoved = !m_isFullscreen && suggested != 0;
+  bool frameMoved = !m_isFullscreen && !m_chromeFullscreen && suggested != 0;
   for (size_t i = 0; i < m_tabs.size(); i++) {
     m_tabs.at(i)->onDpiChanged(LOWORD(wParam), frameMoved);
-  }
-  if (m_settings) {
-    m_settings->onDpiChanged(LOWORD(wParam), frameMoved);
   }
   if (frameMoved) {
     SetWindowPos(m_hWnd, 0, suggested->left, suggested->top,
@@ -1629,30 +1577,24 @@ void ShellWindow::onDpiChanged(WPARAM wParam, LPARAM lParam)
 
 void ShellWindow::layoutActiveTab()
 {
-  // Below the title bar (none in full screen). A tab covered by the
-  // Settings page keeps the size of the content area too.
-  RECT rc;
-  GetClientRect(m_hWnd, &rc);
-  int top = titleBarHeight();
-  int height = rc.bottom - rc.top - top;
-  ShellTab *tabs[] = { m_tabs.active(), m_settings.get() };
-  for (size_t i = 0; i < sizeof(tabs) / sizeof(tabs[0]); i++) {
-    if (tabs[i] != 0 && tabs[i]->viewHwnd() != 0) {
-      SetWindowPos(tabs[i]->viewHwnd(), 0, 0, top, rc.right - rc.left,
-                   height > 0 ? height : 0, SWP_NOZORDER | SWP_NOACTIVATE);
-    }
+  ShellTab *tab = m_tabs.active();
+  if (tab != 0 && tab->viewHwnd() != 0) {
+    RECT rc;
+    GetClientRect(m_hWnd, &rc);
+    int top = titleBarHeight();
+    SetWindowPos(tab->viewHwnd(), 0, 0, top, rc.right - rc.left,
+                 (std::max)(0L, rc.bottom - top), SWP_NOZORDER | SWP_NOACTIVATE);
   }
 }
 
 void ShellWindow::focusActiveTab()
 {
-  // Never a window hidden under the Settings page.
   if (m_lastFocus != 0 && IsWindow(m_lastFocus) && IsChild(m_hWnd, m_lastFocus) &&
       IsWindowVisible(m_lastFocus)) {
     SetFocus(m_lastFocus);
     return;
   }
-  ShellTab *tab = visibleTab();
+  ShellTab *tab = m_tabs.active();
   if (tab != 0 && tab->focusHwnd() != 0) {
     SetFocus(tab->focusHwnd());
   }
