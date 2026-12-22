@@ -1,9 +1,9 @@
-FarSightVNC Viewer v1.6.0a (alpha)
-==================================
+FarSightVNC Viewer v1.7.0
+========================
 
 Cliente VNC para Windows baseado no TightVNC Viewer 2.8.90.
 Licença: GNU GPL versão 2 ou posterior (ver LICENSE.txt).
-Data: 2026-12-05 - branch develop.
+Data: 2026-12-22 - branch develop.
 
 
 Favoritos fixos na Home, captura de atalhos locais e botão para liberar o
@@ -14,7 +14,7 @@ Correções de segurança na transferência de arquivos e um interruptor
 para ela (v1.4.0a). Abas no estilo navegador e o visual novo em todas as
 janelas, inclusive a de senha (v1.5.0a). Janela única com a identidade do
 FarSightVNC, nova tela inicial e painéis dentro da janela (v1.6.0a). Tudo
-das versões anteriores continua aqui. Ver O QUE MUDOU NA v1.6.0a abaixo.
+das versões anteriores continua aqui. Ver O QUE MUDOU NA v1.7.0 abaixo.
 
 
 *** MUDANÇA INCOMPATÍVEL na v1.0.0a (continua valendo) ***
@@ -91,6 +91,19 @@ pode ignorá-lo e manter os arquivos onde estão.
   documento (README.txt, ...) é gravado ali, então um README.txt seu continua
   como está.
 
+
+O QUE MUDOU NA v1.7.0
+---------------------
+- O viewer abre em tela cheia com as abas visíveis. Ao fechar a última
+  conexão, você volta à Home.
+- A Home mostra quatro computadores por linha em 1920 x 1080, com
+  escala do Windows de 100% ou 125%.
+- No menu de um computador, você pode dar um apelido ou abrir uma sessão
+  somente visualização. Esse modo bloqueia teclado, mouse e clipboard
+  naquela sessão.
+- Abra Settings no menu lateral da Home para usar uma aba própria.
+- File Transfer tem janela redimensionável, listas local e remota,
+  ações para enviar e receber, navegação por pastas e progresso.
 
 O QUE MUDOU NA v1.6.0a (janela única, com a cara do FarSightVNC)
 ----------------------------------------------------------------

@@ -1,9 +1,9 @@
-FarSightVNC Viewer v1.6.0a (alpha)
-==================================
+FarSightVNC Viewer v1.7.0
+========================
 
 VNC client for Windows based on TightVNC Viewer 2.8.90.
 License: GNU GPL version 2 or later (see LICENSE.txt).
-Date: 2026-12-05 - branch develop.
+Date: 2026-12-22 - branch develop.
 
 
 Pinned favorites on Home, local shortcut capture and a button to release
@@ -14,7 +14,7 @@ Security fixes in file transfer, and a switch for it (v1.4.0a).
 Browser-style tabs and the new look in every window, the password prompt
 included (v1.5.0a). Single window with the FarSightVNC identity, a new
 start page and panels inside the window (v1.6.0a). Everything from earlier
-versions is retained. See CHANGES IN v1.6.0a below.
+versions is retained. See CHANGES IN v1.7.0 below.
 
 
 *** BREAKING CHANGE in v1.0.0a (still applies) ***
@@ -86,6 +86,18 @@ can ignore it and keep the files where they are.
   (README.txt, ...) is ever written there, so a README.txt of your own stays
   as it is.
 
+
+CHANGES IN v1.7.0
+-----------------
+- The viewer opens in full screen with the tabs visible. Closing the
+  last connection brings you back to Home.
+- Home fits four computer cards per row at 1920 x 1080 and 100% or 125%
+  Windows display scaling.
+- Open a computer card menu to rename it or start a view-only session.
+  View-only blocks keyboard, mouse and clipboard for that session.
+- Open Settings from the Home sidebar to use its own tab.
+- File Transfer has a resizable window with local and remote lists,
+  Send and Receive actions, folder navigation, progress and activity.
 
 CHANGES IN v1.6.0a (single window, with the FarSightVNC look)
 -------------------------------------------------------------
