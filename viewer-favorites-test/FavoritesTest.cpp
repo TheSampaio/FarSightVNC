@@ -49,6 +49,8 @@ void testHomeCardGrid(void (*check)(bool, const char *));
 void testTabModel(void (*check)(bool, const char *));
 // TabStripLayoutTest.cpp.
 void testTabStripLayout(void (*check)(bool, const char *));
+// FrameGeometryTest.cpp.
+void testFrameGeometry(void (*check)(bool, const char *));
 // ShellShortcutsTest.cpp.
 void testShellShortcuts(void (*check)(bool, const char *));
 // HostAddressTest.cpp.
@@ -314,6 +316,7 @@ int main()
   testHomeCardGrid(check);
   testTabModel(check);
   testTabStripLayout(check);
+  testFrameGeometry(check);
   testShellShortcuts(check);
   testHostAddress(check);
   testHostMetadata(check);

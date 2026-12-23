@@ -21,6 +21,7 @@
 // Modified for FarSightVNC on 2026-11-23: browser-style tabs (title bar tab strip, per-tab activation, closing and reconnection).
 // Modified for FarSightVNC on 2026-11-23: tab keyboard shortcuts (onShortcutKey()).
 // Modified for FarSightVNC on 2026-12-05: the tab shortcuts also work on a session tab whose password panel is up.
+// Modified for FarSightVNC on 2026-12-22: the framed window fills the work area of the monitor, not the whole monitor (taskbar stays visible).
 //
 
 #include "ShellWindow.h"
@@ -28,6 +29,7 @@
 #include "gui/d2d/Theme.h"
 #include "HomeTab.h"
 #include "ReconnectTab.h"
+#include "FrameGeometry.h"
 #include "ShellShortcuts.h"
 #include "../ViewerInstance.h"
 
@@ -93,6 +95,45 @@ DwmExtendFrameIntoClientAreaFunc dwmExtendFrameIntoClientArea()
     }
   }
   return function;
+}
+
+// ABM_GETAUTOHIDEBAREX (shellapi.h, Vista and later) is only declared for
+// newer targets than WINVER 0x0501.
+#ifndef ABM_GETAUTOHIDEBAREX
+#define ABM_GETAUTOHIDEBAREX 0x0000000b
+#endif
+
+// Pixels of the framed window left uncovered at the edge of an auto-hide
+// taskbar so that the taskbar can still pop up.
+const int kAutoHideRevealPixels = 2;
+
+// Edges of the monitor that hold an auto-hide taskbar.
+unsigned autoHideEdges(const RECT &monitor)
+{
+  const struct { UINT edge; unsigned bit; } edges[] = {
+    { ABE_LEFT, fsv::shell::FRAME_EDGE_LEFT },
+    { ABE_TOP, fsv::shell::FRAME_EDGE_TOP },
+    { ABE_RIGHT, fsv::shell::FRAME_EDGE_RIGHT },
+    { ABE_BOTTOM, fsv::shell::FRAME_EDGE_BOTTOM }
+  };
+  unsigned result = 0;
+  for (const auto &entry : edges) {
+    APPBARDATA data = { sizeof(data) };
+    data.uEdge = entry.edge;
+    data.rc = monitor;
+    if (SHAppBarMessage(ABM_GETAUTOHIDEBAREX, &data) != 0) {
+      result |= entry.bit;
+    }
+  }
+  return result;
+}
+
+// Rectangle of the framed window on the monitor: its work area, so that the
+// taskbar is never covered.
+RECT framedMonitorRect(const MONITORINFO &info)
+{
+  return fsv::shell::framedRect(info.rcMonitor, info.rcWork, autoHideEdges(info.rcMonitor),
+                                kAutoHideRevealPixels);
 }
 
 std::wstring toWide(const TCHAR *text)
@@ -1256,6 +1297,21 @@ void ShellWindow::exitFullscreen()
   }
 }
 
+void ShellWindow::refitFramedRect()
+{
+  if (!m_chromeFullscreen) {
+    return;
+  }
+  MONITORINFO info = { sizeof(info) };
+  if (!GetMonitorInfo(MonitorFromRect(&m_chromeFullscreenRect, MONITOR_DEFAULTTONEAREST), &info)) {
+    return;
+  }
+  m_chromeFullscreenRect = framedMonitorRect(info);
+  if (!m_isFullscreen && !IsIconic(m_hWnd)) {
+    fitFullscreenFrame(m_chromeFullscreenRect, HWND_NOTOPMOST);
+  }
+}
+
 void ShellWindow::restoreWindowedFrame()
 {
   setStyle((getStyle() | WS_CAPTION | WS_BORDER | WS_THICKFRAME | WS_MAXIMIZEBOX) & ~WS_MAXIMIZE);
@@ -1357,10 +1413,10 @@ void ShellWindow::showFrame()
   requestClientSize(m_chrome.dipsToPixels(kHomeWidth), m_chrome.dipsToPixels(kHomeHeight));
   GetWindowPlacement(m_hWnd, &m_windowedPlacement);
   m_windowedPlacement.showCmd = SW_SHOWNORMAL;
-  m_chromeFullscreenRect = info.rcMonitor;
+  m_chromeFullscreenRect = framedMonitorRect(info);
   m_chromeFullscreen = true;
   m_sessionWasShown = true;
-  fitFullscreenFrame(m_chromeFullscreenRect, HWND_TOP);
+  fitFullscreenFrame(m_chromeFullscreenRect, HWND_NOTOPMOST);
   SetForegroundWindow(m_hWnd);
 }
 
@@ -1504,15 +1560,7 @@ bool ShellWindow::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
     onDpiChanged(wParam, lParam);
     return true;
   case WM_DISPLAYCHANGE:
-    if (m_chromeFullscreen) {
-      MONITORINFO info = { sizeof(info) };
-      if (GetMonitorInfo(MonitorFromRect(&m_chromeFullscreenRect, MONITOR_DEFAULTTONEAREST), &info)) {
-        m_chromeFullscreenRect = info.rcMonitor;
-        if (!m_isFullscreen && !IsIconic(m_hWnd)) {
-          fitFullscreenFrame(m_chromeFullscreenRect, HWND_NOTOPMOST);
-        }
-      }
-    }
+    refitFramedRect();
     for (size_t i = 0; i < m_tabs.size(); i++) {
       m_tabs.at(i)->onDisplayChange();
     }
@@ -1524,6 +1572,11 @@ bool ShellWindow::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
         wcscmp(reinterpret_cast<const wchar_t *>(lParam), L"ImmersiveColorSet") == 0 &&
         Theme::refreshSystem()) {
       Theme::broadcast();
+    }
+    // The taskbar was moved, resized or set to auto-hide (or not): the work
+    // area changed.
+    if (wParam == SPI_SETWORKAREA) {
+      refitFramedRect();
     }
     return false;
   case WM_NCDESTROY:

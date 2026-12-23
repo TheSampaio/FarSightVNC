@@ -318,6 +318,9 @@
     <ClInclude Include="shell\TabStripLayout.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="shell\FrameGeometry.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="shell\ReconnectTab.h">
       <Filter>Header Files</Filter>
     </ClInclude>

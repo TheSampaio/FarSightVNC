@@ -175,6 +175,10 @@ private:
   void showFrame();
   void fitFullscreenFrame(const RECT &rect, HWND zOrder);
   void restoreWindowedFrame();
+  // Work area of the monitor that holds m_chromeFullscreenRect (see
+  // framedMonitorRect()); the framed window is fitted to it, not applied here
+  // while a session is in full screen.
+  void refitFramedRect();
 
   // Title bar.
   LRESULT hitTest(WPARAM wParam, LPARAM lParam);
