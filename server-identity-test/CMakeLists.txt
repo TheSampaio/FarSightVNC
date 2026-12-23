@@ -1,4 +1,4 @@
-# server-identity-test: console test program (no PCH, no .vcxproj counterpart).
+# server-identity-test: console test program (no PCH).
 #
 # The few server translation units that define the constants under test are
 # compiled straight into this test executable instead of linking the server

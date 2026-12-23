@@ -1,4 +1,4 @@
-# log-writer: static library, mirrors log-writer.vcxproj.
+# log-writer: static library, ported from log-writer.vcxproj.
 add_library(log-writer STATIC
   FileAccount.cpp
   FileLogger.cpp

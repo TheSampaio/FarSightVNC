@@ -1,4 +1,4 @@
-# tvnserver-app: static library, mirrors tvnserver-app.vcxproj (no PCH, like the project).
+# tvnserver-app: static library, ported from tvnserver-app.vcxproj (no PCH, like the project).
 add_library(tvnserver-app STATIC
   AdditionalActionApplication.cpp
   AuthTracker.cpp

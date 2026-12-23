@@ -1,4 +1,4 @@
-# win-system: static library, mirrors win-system.vcxproj.
+# win-system: static library, ported from win-system.vcxproj.
 add_library(win-system STATIC
   AnonymousPipe.cpp
   AnonymousPipeFactory.cpp

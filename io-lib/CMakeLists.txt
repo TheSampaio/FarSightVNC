@@ -1,4 +1,4 @@
-# io-lib: static library, mirrors io-lib.vcxproj.
+# io-lib: static library, ported from io-lib.vcxproj.
 add_library(io-lib STATIC
   BufferedInputStream.cpp
   BufferedOutputStream.cpp

@@ -1,4 +1,4 @@
-# viewer-input-queue-test: console test program, mirrors viewer-input-queue-test.vcxproj (no PCH: a single translation unit).
+# viewer-input-queue-test: console test program, ported from viewer-input-queue-test.vcxproj (no PCH: a single translation unit).
 add_executable(viewer-input-queue-test
   InputQueueTest.cpp)
 

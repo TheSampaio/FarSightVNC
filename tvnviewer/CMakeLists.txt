@@ -1,4 +1,4 @@
-# tvnviewer: the FarSightVNC viewer (Windows subsystem), mirrors tvnviewer.vcxproj.
+# tvnviewer: the FarSightVNC viewer (Windows subsystem), ported from tvnviewer.vcxproj.
 add_executable(tvnviewer WIN32
   AuthenticationDialog.cpp
   BuildTime.cpp

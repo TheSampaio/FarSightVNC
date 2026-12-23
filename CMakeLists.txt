@@ -1,8 +1,9 @@
 # FarSightVNC - CMake build of every project: the viewer (tvnviewer), the
 # updater (farsight-updater), the server (tvnserver, hookldr, screenhooks,
 # setup-helper), every library they link (including vendor/zlib and
-# vendor/libjpeg) and the test programs. Each target mirrors the settings of its
-# .vcxproj in tightvnc2017.sln.
+# vendor/libjpeg) and the test programs. CMake is the only build system; the
+# targets were ported from the .vcxproj files of tightvnc2017.sln (removed) and
+# keep their settings.
 #
 # Minimum versions:
 #   * 3.25 - target_precompile_headers needs 3.16, CMAKE_MSVC_DEBUG_INFORMATION_FORMAT
@@ -24,16 +25,16 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-# Static CRT (/MT, /MTd), like every .vcxproj (CMP0091 is NEW since 3.15).
+# Static CRT (/MT, /MTd), like the former .vcxproj files (CMP0091 is NEW since 3.15).
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
 # Debug information: /Zi everywhere, except /ZI (Edit and Continue) for Win32
-# Debug, as in the .vcxproj files. Release also has /Zi (+ /DEBUG at link time).
+# Debug, as in the former .vcxproj files. Release also has /Zi (+ /DEBUG at link time).
 set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT
     "$<IF:$<AND:$<CONFIG:Debug>,$<EQUAL:${CMAKE_SIZEOF_VOID_P},4>>,EditAndContinue,ProgramDatabase>")
 
-# CMake adds /D_WINDOWS to every compile by default; the .vcxproj files only
-# define it for the executables (zlib's zconf.h would change behavior with it),
+# CMake adds /D_WINDOWS to every compile by default; the former .vcxproj files
+# only defined it for the executables (zlib's zconf.h would change behavior with it),
 # so it is removed here and added back per executable target.
 string(REPLACE "/D_WINDOWS" "" CMAKE_C_FLAGS "${CMAKE_C_FLAGS}")
 string(REPLACE "/D_WINDOWS" "" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")

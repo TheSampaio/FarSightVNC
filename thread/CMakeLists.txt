@@ -1,4 +1,4 @@
-# thread: static library, mirrors thread.vcxproj.
+# thread: static library, ported from thread.vcxproj.
 add_library(thread STATIC
   AutoLock.cpp
   DesktopSelector.cpp

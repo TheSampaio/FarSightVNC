@@ -1,4 +1,4 @@
-# viewer-keyboard-test: console test program, mirrors viewer-keyboard-test.vcxproj (no PCH: a single translation unit).
+# viewer-keyboard-test: console test program, ported from viewer-keyboard-test.vcxproj (no PCH: a single translation unit).
 add_executable(viewer-keyboard-test
   KeyboardTest.cpp)
 

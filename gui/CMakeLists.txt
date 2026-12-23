@@ -1,4 +1,4 @@
-# gui: static library, mirrors gui.vcxproj.
+# gui: static library, ported from gui.vcxproj.
 add_library(gui STATIC
   BalloonTip.cpp
   BaseDialog.cpp

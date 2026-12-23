@@ -1,5 +1,5 @@
 # screenhooks: screenhooks64.dll (screenhooks32.dll on Win32), the global hook
-# DLL that desktop/HookInstaller.cpp loads; mirrors screenhooks.vcxproj (no PCH,
+# DLL that desktop/HookInstaller.cpp loads; ported from screenhooks.vcxproj (no PCH,
 # and, like the project, screenhooks.rc is not compiled).
 add_library(screenhooks SHARED
   ScreenHooks.cpp)

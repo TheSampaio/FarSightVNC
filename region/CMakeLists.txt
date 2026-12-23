@@ -1,4 +1,4 @@
-# region: static library, mirrors region.vcxproj.
+# region: static library, ported from region.vcxproj.
 add_library(region STATIC
   RectSerializer.cpp
   Region.cpp

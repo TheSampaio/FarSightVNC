@@ -1,4 +1,4 @@
-# desktop-ipc: static library, mirrors desktop-ipc.vcxproj (no PCH, like the project).
+# desktop-ipc: static library, ported from desktop-ipc.vcxproj (no PCH, like the project).
 add_library(desktop-ipc STATIC
   BlockingGate.cpp
   BlockingInputGate.cpp

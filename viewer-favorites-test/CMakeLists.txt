@@ -1,4 +1,4 @@
-# viewer-favorites-test: console test program, mirrors viewer-favorites-test.vcxproj (no PCH).
+# viewer-favorites-test: console test program, ported from viewer-favorites-test.vcxproj (no PCH).
 add_executable(viewer-favorites-test
   FavoritesTest.cpp
   HomeLayoutTest.cpp

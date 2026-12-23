@@ -1,4 +1,4 @@
-# util: static library, mirrors util.vcxproj.
+# util: static library, ported from util.vcxproj.
 add_library(util STATIC
   AnsiStringStorage.cpp
   BrokenHandleException.cpp

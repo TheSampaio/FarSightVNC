@@ -1,4 +1,4 @@
-# ft-client-lib: static library, mirrors ft-client-lib.vcxproj.
+# ft-client-lib: static library, ported from ft-client-lib.vcxproj.
 add_library(ft-client-lib STATIC
   CopyOperation.cpp
   DownloadOperation.cpp

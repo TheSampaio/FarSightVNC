@@ -1,4 +1,4 @@
-# desktop: static library, mirrors desktop.vcxproj (no PCH, like the project).
+# desktop: static library, ported from desktop.vcxproj (no PCH, like the project).
 add_library(desktop STATIC
   ApplicationDesktopFactory.cpp
   ClipboardListener.cpp

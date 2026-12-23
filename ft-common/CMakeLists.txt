@@ -1,4 +1,4 @@
-# ft-common: static library, mirrors ft-common.vcxproj.
+# ft-common: static library, ported from ft-common.vcxproj.
 add_library(ft-common STATIC
   FileInfo.cpp
   FileTransferException.cpp

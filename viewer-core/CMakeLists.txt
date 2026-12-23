@@ -1,4 +1,4 @@
-# viewer-core: static library, mirrors viewer-core.vcxproj.
+# viewer-core: static library, ported from viewer-core.vcxproj.
 add_library(viewer-core STATIC
   AuthHandler.cpp
   CapabilitiesManager.cpp
@@ -44,7 +44,7 @@ add_library(viewer-core STATIC
 
 fsv_configure_target(viewer-core)
 target_compile_definitions(viewer-core PRIVATE NOMINMAX _LIB)
-if(CMAKE_SIZEOF_VOID_P EQUAL 4) # Win32 only, as in viewer-core.vcxproj
+if(CMAKE_SIZEOF_VOID_P EQUAL 4) # Win32 only, as in the former viewer-core.vcxproj
   target_compile_definitions(viewer-core PRIVATE DO_NOT_USE_TIGHT_SECURITY_TYPE)
 endif()
 target_include_directories(viewer-core PRIVATE ${FSV_ROOT})

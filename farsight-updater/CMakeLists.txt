@@ -1,4 +1,4 @@
-# farsight-updater: fsvncupdater.exe (Windows subsystem), mirrors farsight-updater.vcxproj.
+# farsight-updater: fsvncupdater.exe (Windows subsystem), ported from farsight-updater.vcxproj.
 # The manifest (asInvoker, Common Controls 6, per-monitor DPI) is merged by mt.exe.
 add_executable(farsight-updater WIN32
   main.cpp

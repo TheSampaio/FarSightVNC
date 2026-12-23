@@ -1,4 +1,4 @@
-# wsconfig-lib: static library, mirrors wsconfig-lib.vcxproj (no PCH, like the project).
+# wsconfig-lib: static library, ported from wsconfig-lib.vcxproj (no PCH, like the project).
 add_library(wsconfig-lib STATIC
   AdministrationConfigDialog.cpp
   ChangePasswordDialog.cpp

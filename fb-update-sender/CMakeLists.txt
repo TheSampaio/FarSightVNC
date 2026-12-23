@@ -1,4 +1,4 @@
-# fb-update-sender: static library, mirrors fb-update-sender.vcxproj (no PCH, like the project).
+# fb-update-sender: static library, ported from fb-update-sender.vcxproj (no PCH, like the project).
 add_library(fb-update-sender STATIC
   CursorUpdates.cpp
   UpdateSender.cpp

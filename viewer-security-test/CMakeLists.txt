@@ -1,4 +1,4 @@
-# viewer-security-test: console test program, mirrors viewer-security-test.vcxproj (no PCH).
+# viewer-security-test: console test program, ported from viewer-security-test.vcxproj (no PCH).
 add_executable(viewer-security-test
   SecurityTestMain.cpp
   FileNameRulesTest.cpp

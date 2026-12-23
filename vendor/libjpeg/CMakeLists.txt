@@ -1,5 +1,5 @@
-# libjpeg: C static library (third-party, unmodified), mirrors libjpeg.vcxproj.
-# No PCH for C sources and no extra include directories, as in the .vcxproj.
+# libjpeg: C static library (third-party, unmodified), ported from libjpeg.vcxproj.
+# No PCH for C sources and no extra include directories, as in the former .vcxproj.
 add_library(libjpeg STATIC
   jaricom.c
   jcapimin.c

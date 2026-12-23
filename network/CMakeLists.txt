@@ -1,4 +1,4 @@
-# network: static library, mirrors network.vcxproj.
+# network: static library, ported from network.vcxproj.
 add_library(network STATIC
   socket/SocketAddressIPv4.cpp
   socket/SocketException.cpp

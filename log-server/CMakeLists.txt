@@ -1,4 +1,4 @@
-# log-server: static library, mirrors log-server.vcxproj.
+# log-server: static library, ported from log-server.vcxproj.
 add_library(log-server STATIC
   ClientLogger.cpp
   ConnectionTimer.cpp

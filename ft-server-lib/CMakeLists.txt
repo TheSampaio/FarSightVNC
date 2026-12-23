@@ -1,4 +1,4 @@
-# ft-server-lib: static library, mirrors ft-server-lib.vcxproj (no PCH, like the project).
+# ft-server-lib: static library, ported from ft-server-lib.vcxproj (no PCH, like the project).
 add_library(ft-server-lib STATIC
   FileTransferRequestHandler.cpp
   FileTransferSecurity.cpp)

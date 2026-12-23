@@ -1,4 +1,4 @@
-# server-config-lib: static library, mirrors server-config-lib.vcxproj (no PCH, like the project).
+# server-config-lib: static library, ported from server-config-lib.vcxproj (no PCH, like the project).
 add_library(server-config-lib STATIC
   ConfigReloadListener.cpp
   Configurator.cpp

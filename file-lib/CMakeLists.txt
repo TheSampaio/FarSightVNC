@@ -1,4 +1,4 @@
-# file-lib: static library, mirrors file-lib.vcxproj.
+# file-lib: static library, ported from file-lib.vcxproj.
 add_library(file-lib STATIC
   EOFException.cpp
   File.cpp

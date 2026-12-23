@@ -1,17 +1,18 @@
-# win-event-log: static library, mirrors win-event-log.vcxproj (no PCH, like the project).
+# win-event-log: static library, ported from win-event-log.vcxproj (no PCH, like the project).
 #
-# MessageProvider.mc is compiled by the Message Compiler (mc.exe -U, the rule of
-# MessageCompiler.targets) into MessageProvider.h, MessageProvider.rc and
-# MSG00409.bin. They are generated in the build tree, not next to the .mc file:
-# tvnserver-app includes "win-event-log/MessageProvider.h" through the PUBLIC
-# include directory below, and tvnserver compiles MessageProvider.rc into its
-# resources (FSV_WIN_EVENT_LOG_RC).
+# MessageProvider.mc is compiled by the Message Compiler (mc.exe -U, as the
+# removed MessageCompiler.targets rule did) into MessageProvider.h,
+# MessageProvider.rc and MSG00409.bin. They are generated in the build tree,
+# not next to the .mc file: tvnserver-app includes
+# "win-event-log/MessageProvider.h" through the PUBLIC include directory below,
+# and tvnserver compiles MessageProvider.rc into its resources
+# (FSV_WIN_EVENT_LOG_RC).
 #
 # mc.exe is next to rc.exe in the Windows SDK. With the Visual Studio generator
 # CMAKE_RC_COMPILER is just "rc" and MSBuild runs custom commands with the SDK
-# bin directory in PATH (that is how MessageCompiler.targets found "mc.exe"), so
-# a plain "mc.exe" is used when no full path is found; a Ninja build runs in a
-# developer prompt, which has it in PATH too.
+# bin directory in PATH (the removed rule ran a plain "mc.exe" too), so a plain
+# "mc.exe" is used when no full path is found; a Ninja build runs in a
+# developer prompt, which has it in PATH.
 get_filename_component(FSV_SDK_BIN_DIR "${CMAKE_RC_COMPILER}" DIRECTORY)
 find_program(FSV_MC_COMPILER mc HINTS "${FSV_SDK_BIN_DIR}")
 if(NOT FSV_MC_COMPILER)

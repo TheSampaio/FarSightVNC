@@ -1,4 +1,4 @@
-# rfb: static library, mirrors rfb.vcxproj.
+# rfb: static library, ported from rfb.vcxproj.
 add_library(rfb STATIC
   AuthDefs.cpp
   CursorShape.cpp

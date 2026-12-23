@@ -1,4 +1,4 @@
-# tvncontrol-app: static library, mirrors tvncontrol-app.vcxproj (no PCH, like the project).
+# tvncontrol-app: static library, ported from tvncontrol-app.vcxproj (no PCH, like the project).
 add_library(tvncontrol-app STATIC
   AboutDialog.cpp
   ConnectCommand.cpp

@@ -1,5 +1,5 @@
 # setup-helper: setup-helper.dll, the MSI custom actions of the server
-# installer (packaging); mirrors setup-helper.vcxproj (no PCH). The exports
+# installer (packaging); ported from setup-helper.vcxproj (no PCH). The exports
 # come from CustomAction.def.
 add_library(setup-helper SHARED
   CustomAction.cpp

@@ -1,5 +1,5 @@
 # hookldr: hookldr.exe (Windows subsystem), the hook loader process of the
-# server; mirrors hookldr.vcxproj (no PCH, and, like the project, hookldr.rc is
+# server; ported from hookldr.vcxproj (no PCH, and, like the project, hookldr.rc is
 # not compiled).
 add_executable(hookldr WIN32
   hookldr.cpp

@@ -1,4 +1,4 @@
-# client-config-lib: static library, mirrors client-config-lib.vcxproj.
+# client-config-lib: static library, ported from client-config-lib.vcxproj.
 add_library(client-config-lib STATIC
   ConnectionConfig.cpp
   ConnectionFavorites.cpp

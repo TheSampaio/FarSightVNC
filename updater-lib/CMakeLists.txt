@@ -1,4 +1,4 @@
-# updater-lib: static library of the auto-updater, mirrors updater-lib.vcxproj.
+# updater-lib: static library of the auto-updater, ported from updater-lib.vcxproj.
 # No PCH: the sources must not include util/winhdr.h (it forces WINVER 0x0501).
 add_library(updater-lib STATIC
   Crypto.cpp

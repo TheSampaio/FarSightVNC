@@ -1,4 +1,4 @@
-# config-lib: static library, mirrors config-lib.vcxproj.
+# config-lib: static library, ported from config-lib.vcxproj.
 add_library(config-lib STATIC
   ConnectionHistory.cpp
   IniFileSettingsManager.cpp

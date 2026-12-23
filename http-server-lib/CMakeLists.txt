@@ -1,4 +1,4 @@
-# http-server-lib: static library, mirrors http-server-lib.vcxproj (no PCH, like the project).
+# http-server-lib: static library, ported from http-server-lib.vcxproj (no PCH, like the project).
 add_library(http-server-lib STATIC
   AppletParameter.cpp
   ArgList.cpp

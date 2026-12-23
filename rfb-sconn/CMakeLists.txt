@@ -1,4 +1,4 @@
-# rfb-sconn: static library, mirrors rfb-sconn.vcxproj (no PCH, like the project).
+# rfb-sconn: static library, ported from rfb-sconn.vcxproj (no PCH, like the project).
 add_library(rfb-sconn STATIC
   CapContainer.cpp
   ClientInputHandler.cpp

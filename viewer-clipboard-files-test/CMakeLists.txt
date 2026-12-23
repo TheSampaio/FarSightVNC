@@ -1,4 +1,4 @@
-# viewer-clipboard-files-test: console test program, mirrors viewer-clipboard-files-test.vcxproj (no PCH).
+# viewer-clipboard-files-test: console test program, ported from viewer-clipboard-files-test.vcxproj (no PCH).
 add_executable(viewer-clipboard-files-test
   ClipboardFilesTest.cpp
   ClipboardFilesSessionTest.cpp)

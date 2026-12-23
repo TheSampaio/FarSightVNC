@@ -1,4 +1,4 @@
-# updater-test: console test program of updater-lib, mirrors updater-test.vcxproj
+# updater-test: console test program of updater-lib, ported from updater-test.vcxproj
 # (no PCH). Exit code 0 = all checks passed.
 add_executable(updater-test
   main.cpp
