@@ -62,7 +62,6 @@
 
 #include <time.h>
 
-#include "FsWarningDialog.h"
 #include "NamingDefs.h"
 #include "ReconnectDialog.h"
 #include "ReconnectPolicy.h"
@@ -413,8 +412,6 @@ bool ViewerWindow::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
   case WM_USER_STOP:
     SendMessage(m_hWnd, WM_DESTROY, 0, 0);
     return true;
-  case WM_USER_FS_WARNING:
-    return onFsWarning();
   case WM_USER_CONNECTED:
     return onSessionShown();
   case WM_USER_PASSWORD_PROMPT:
@@ -1092,10 +1089,6 @@ void ViewerWindow::doFullScr()
   m_fsToolbar.setState(toolbarState());
   m_fsToolbar.create(m_host->rootHwnd(), getHWnd(), this, m_dsktWnd.getHWnd(),
                      fullScreenToolbarMonitor());
-
-  if (config->isPromptOnFullscreenEnabled()) {
-    postMessage(WM_USER_FS_WARNING);
-  }
 
   try {
     // Registration of keyboard hook.
@@ -1787,14 +1780,6 @@ bool ViewerWindow::onError()
              MB_OK | MB_ICONERROR);
 
   endSession();
-  return true;
-}
-
-bool ViewerWindow::onFsWarning()
-{
-  FsWarningDialog fsWarning;
-  fsWarning.setParent(&m_control);
-  fsWarning.showModal();
   return true;
 }
 

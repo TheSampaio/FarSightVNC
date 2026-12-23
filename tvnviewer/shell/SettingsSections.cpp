@@ -126,7 +126,6 @@ enum ControlId
   CTL_RENDERER_AUTO,
   CTL_RENDERER_GPU,
   CTL_SHOW_TOOLBAR,
-  CTL_WARN_FULLSCREEN,
   CTL_HISTORY_LIMIT,
   CTL_CLEAR_HISTORY,
   CTL_LISTEN_PORT,
@@ -617,8 +616,6 @@ public:
     form->header(L"Interface");
     check(form->checkBox(CTL_SHOW_TOOLBAR, L"Show the toolbar in new sessions"),
           config->isToolbarShown());
-    check(form->checkBox(CTL_WARN_FULLSCREEN, L"Explain how to leave full screen when entering it"),
-          config->isPromptOnFullscreenEnabled());
     form->header(L"Home page");
     check(form->checkBox(CTL_ONLINE_STATUS, L"Show online status of saved computers"),
           HostMetadata().isOnlineStatusShown());
@@ -644,10 +641,8 @@ public:
     ViewerConfig *config = ViewerConfig::getInstance();
     switch (controlId) {
     case CTL_SHOW_TOOLBAR:
-    case CTL_WARN_FULLSCREEN:
       if (notification == BN_CLICKED) {
         config->showToolbar(isChecked(m_form->control(CTL_SHOW_TOOLBAR)));
-        config->promptOnFullscreen(isChecked(m_form->control(CTL_WARN_FULLSCREEN)));
         changed();
       }
       break;

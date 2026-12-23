@@ -14,7 +14,6 @@ add_executable(tvnviewer WIN32
   FileInfoListView.cpp
   FileRenameDialog.cpp
   FileTransferMainDialog.cpp
-  FsWarningDialog.cpp
   FullScreenToolbar.cpp
   ReconnectDialog.cpp
   HelpDialog.cpp

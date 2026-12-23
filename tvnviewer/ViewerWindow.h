@@ -161,7 +161,6 @@ public:
   static const int WM_USER_STOP = WM_USER + 2;
   static const int WM_USER_DISCONNECT = WM_USER + 3;
   static const int WM_USER_AUTH_ERROR = WM_USER + 4;
-  static const int WM_USER_FS_WARNING = WM_USER + 5;
   static const int WM_USER_CONNECTED = WM_USER + 6;
   // wParam: serial of the password request (PasswordPromptBroker).
   static const int WM_USER_PASSWORD_PROMPT = WM_USER + 7;
@@ -180,7 +179,6 @@ protected:
   bool onAuthError(WPARAM wParam);
   bool onError();
 
-  bool onFsWarning();
   // Shows the password panel for request serial (window thread).
   bool onPasswordPrompt(WPARAM serial);
   // Hides the panel and gives the session area back to the remote desktop.

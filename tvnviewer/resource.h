@@ -77,7 +77,6 @@
 #define IDS_TB_CONFIGURATION            216
 #define IDS_CHECK_FOR_UPDATES           217
 #define IDS_TB_RELEASE_KEYBOARD         218
-#define IDD_FS_WARNING                  230
 #define IDD_CLIPBOARD_PASTE             237
 #define IDD_OPTIONS_DISPLAY             232
 #define IDD_OPTIONS_INPUT               233
@@ -167,7 +166,6 @@
 #define IDC_SQUALITY2                   1076
 #define IDC_STQUALITY                   1077
 #define IDC_STQUALITY2                  1078
-#define IDC_CWARN_FS                    1088
 #define IDC_ID_EDIT                     1089
 #define IDC_LABEL_ID                    1090
 #define IDC_OPTIONS_TAB                 1093
