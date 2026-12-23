@@ -29,6 +29,7 @@
 #include "SettingsSections.h"
 
 #include "ConnectionOptionRows.h"
+#include "Language.h"
 #include "SettingsForm.h"
 #include "gui/d2d/Theme.h"
 #include "client-config/HostMetadata.h"
@@ -129,7 +130,8 @@ enum ControlId
   CTL_FT_ASK,
   CTL_FT_ALLOW,
   CTL_FT_NEVER,
-  CTL_ONLINE_STATUS
+  CTL_ONLINE_STATUS,
+  CTL_LANGUAGE
 };
 
 std::wstring toWide(const TCHAR *text)
@@ -591,6 +593,15 @@ public:
     m_form = form;
     ViewerConfig *config = ViewerConfig::getInstance();
     form->setHeading(SettingsSections::title(SETTINGS_GENERAL), tr(T::SetGeneralSubtitle));
+    // The language of the interface (FarSightVNC's own key).
+    form->header(tr(T::LanguageHeader));
+    HWND language = form->comboBox(CTL_LANGUAGE, tr(T::LanguageLabel), 260.0f);
+    const T choices[3] = { T::LanguageAutomatic, T::LanguageEnglish, T::LanguagePortuguese };
+    for (int i = 0; i < 3; i++) {
+      SendMessage(language, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(tr(choices[i])));
+    }
+    SendMessage(language, CB_SETCURSEL, static_cast<WPARAM>(UiLanguage::loadSetting()), 0);
+    form->note(tr(T::LanguageNote));
     form->header(tr(T::SetInterface));
     check(form->checkBox(CTL_SHOW_TOOLBAR, tr(T::SetShowToolbar)),
           config->isToolbarShown());
@@ -618,6 +629,16 @@ public:
   {
     ViewerConfig *config = ViewerConfig::getInstance();
     switch (controlId) {
+    case CTL_LANGUAGE:
+      if (notification == CBN_SELCHANGE) {
+        LRESULT index = SendMessage(m_form->control(CTL_LANGUAGE), CB_GETCURSEL, 0, 0);
+        if (index >= 0 && index <= 2) {
+          // Saved at once; the windows change their texts when the posted
+          // message arrives (this section is built again then).
+          UiLanguage::change(static_cast<fsv::i18n::LanguageSetting>(index));
+        }
+      }
+      break;
     case CTL_SHOW_TOOLBAR:
       if (notification == BN_CLICKED) {
         config->showToolbar(isChecked(m_form->control(CTL_SHOW_TOOLBAR)));

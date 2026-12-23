@@ -399,6 +399,25 @@ void SessionActionStrip::createTooltips()
   }
 }
 
+void SessionActionStrip::onLanguageChanged()
+{
+  if (m_tooltip == 0) {
+    return;
+  }
+  for (int i = 0; i < SESSION_ACTION_COUNT; i++) {
+    if (!isPlaced(i)) {
+      continue;
+    }
+    TOOLINFOW tool;
+    ZeroMemory(&tool, sizeof(tool));
+    tool.cbSize = sizeof(tool);
+    tool.hwnd = m_hwnd;
+    tool.uId = static_cast<UINT_PTR>(i);
+    tool.lpszText = const_cast<wchar_t *>(tr(kActions[i].tooltip));
+    SendMessage(m_tooltip, TTM_UPDATETIPTEXTW, 0, reinterpret_cast<LPARAM>(&tool));
+  }
+}
+
 void SessionActionStrip::updateTooltipRects()
 {
   if (m_tooltip == 0) {

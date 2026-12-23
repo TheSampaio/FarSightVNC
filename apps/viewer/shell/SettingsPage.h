@@ -51,6 +51,9 @@ public:
 
   void setDpi(UINT dpi);
   void showSection(SettingsSectionId section);
+  // UiLanguage::changedMessage(): the navigation and the section in the new
+  // language.
+  void onLanguageChanged();
   SettingsSectionId section() const { return m_sectionId; }
   // Applies what is pending (an edit field being typed in).
   void commit();

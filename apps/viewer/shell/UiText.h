@@ -323,10 +323,12 @@ inline constexpr TextEntry kTexts[] = {
   { T::LanguageEnglish, L"English", L"English" },
   { T::LanguagePortuguese, L"Português (Brasil)", L"Português (Brasil)" },
   { T::LanguageNote,
-    L"Automatic uses Português (Brasil) when Windows is in Portuguese and English otherwise. "
-    L"The legacy dialogs inherited from TightVNC stay in English.",
-    L"Automático usa o Português (Brasil) quando o Windows está em português e o inglês nos "
-    L"outros casos. As janelas antigas herdadas do TightVNC continuam em inglês." },
+    L"Automatic follows the display language of Windows: Português (Brasil) when it is "
+    L"Portuguese, English otherwise. The change applies at once to every window. A few "
+    L"dialogs inherited from TightVNC stay in English.",
+    L"Automático segue o idioma de exibição do Windows: Português (Brasil) quando ele está em "
+    L"português, inglês nos outros casos. A mudança vale na hora para todas as janelas. "
+    L"Algumas janelas herdadas do TightVNC continuam em inglês." },
   { T::HomeHeading, L"Connect to a remote computer", L"Conectar a um computador remoto" },
   { T::HomeSubtitle,
     L"Enter the address of a computer that runs a VNC server.",
@@ -411,8 +413,8 @@ inline constexpr TextEntry kTexts[] = {
     L"e a colagem de arquivos fica desligada." },
   { T::SetDisplaySubtitle, L"How the remote screen is drawn.", L"Como a tela remota é desenhada." },
   { T::SetGeneralSubtitle,
-    L"Toolbar, Home page, history, listening mode and logging.",
-    L"Barra de ferramentas, página inicial, histórico, modo de escuta e log." },
+    L"Language, toolbar, Home page, history, listening mode and logging.",
+    L"Idioma, barra de ferramentas, página inicial, histórico, modo de escuta e log." },
   { T::SetOnlineStatusNote,
     L"Every minute while the Home page is shown, FarSightVNC checks whether each favorite on "
     L"the screen accepts connections on its VNC port. The connection is closed at once; "

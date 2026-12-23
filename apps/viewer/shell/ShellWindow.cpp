@@ -39,6 +39,7 @@
 #include "../NamingDefs.h"
 #include "../resource.h"
 
+#include "Language.h"
 #include "UiText.h"
 
 #include <CommCtrl.h>
@@ -309,6 +310,27 @@ bool ShellWindow::onFrameMessage(UINT message, WPARAM wParam, LPARAM lParam, LRE
     if (m_settings != 0 && reinterpret_cast<HWND>(wParam) == m_settings->viewHwnd()) {
       closeTab(m_tabs.indexOf(m_settings));
     }
+    *result = 0;
+    return true;
+  }
+  if (message == UiLanguage::changedMessage()) {
+    // The title of the Settings tab and the tooltip of "+"; the pages
+    // change their own texts.
+    if (m_settings != 0) {
+      m_settings->setTitles(StringStorage(WindowNames::TVN_WINDOW_TITLE_NAME),
+                            tr(T::ShellSettingsTab));
+    }
+    if (m_tooltip != 0) {
+      TOOLINFOW tool;
+      ZeroMemory(&tool, sizeof(tool));
+      tool.cbSize = sizeof(tool);
+      tool.hwnd = m_hWnd;
+      tool.uId = kNewTabToolId;
+      tool.lpszText = const_cast<wchar_t *>(tr(T::ShellNewTabTooltip));
+      SendMessage(m_tooltip, TTM_UPDATETIPTEXTW, 0, reinterpret_cast<LPARAM>(&tool));
+    }
+    refreshTabBar();
+    applyWindowTitle();
     *result = 0;
     return true;
   }

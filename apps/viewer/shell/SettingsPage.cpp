@@ -27,6 +27,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include "Language.h"
 #include "UiText.h"
 
 using fsv::i18n::T;
@@ -164,6 +165,32 @@ std::unique_ptr<SettingsSection> SettingsPage::createSection(SettingsSectionId s
   return SettingsSections::create(section, &m_defaultConfig, m_actions);
 }
 
+void SettingsPage::onLanguageChanged()
+{
+  if (m_hwnd == 0 || !m_back || !m_nav) {
+    return;
+  }
+  std::vector<std::wstring> back(1, tr(T::SettingsBack));
+  m_back->setLabels(back);
+  std::vector<std::wstring> sections;
+  for (int i = 0; i < SETTINGS_SECTION_COUNT; i++) {
+    sections.push_back(SettingsSections::title(static_cast<SettingsSectionId>(i)));
+  }
+  m_nav->setLabels(sections);
+  SetWindowTextW(m_hwnd, tr(T::SettingsTitle));
+  // The section is built again in the new language; the focus stays on the
+  // same control when it was in the form (the Language box, usually).
+  HWND focus = GetFocus();
+  UINT focusId = focus != 0 && m_form && IsChild(m_form->getHWnd(), focus)
+                   ? static_cast<UINT>(GetDlgCtrlID(focus))
+                   : 0;
+  showSection(m_sectionId);
+  if (focusId != 0 && m_form->control(focusId) != 0) {
+    SetFocus(m_form->control(focusId));
+  }
+  InvalidateRect(m_hwnd, 0, FALSE);
+}
+
 void SettingsPage::showSection(SettingsSectionId section)
 {
   if (m_hwnd == 0 || !m_form || section >= SETTINGS_SECTION_COUNT) {
@@ -192,6 +219,10 @@ LRESULT CALLBACK SettingsPage::windowProc(HWND hwnd, UINT message, WPARAM wParam
   }
   if (page == 0) {
     return DefWindowProc(hwnd, message, wParam, lParam);
+  }
+  if (message == UiLanguage::changedMessage()) {
+    page->onLanguageChanged();
+    return 0;
   }
   if (message == WM_NCDESTROY) {
     SetWindowLongPtr(hwnd, GWLP_USERDATA, 0);

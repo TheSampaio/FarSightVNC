@@ -27,6 +27,7 @@
 //
 
 #include "FullScreenToolbar.h"
+#include "shell/Language.h"
 
 #include "gui/d2d/Theme.h"
 #include "gui/DpiUtils.h"
@@ -443,6 +444,11 @@ LRESULT FullScreenToolbar::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
   // pill is a layered window: it never gets a WM_PAINT, so it is drawn again
   // here instead of being invalidated.
   if (message == Theme::changedMessage()) {
+    render();
+    return 0;
+  }
+  if (message == UiLanguage::changedMessage()) {
+    m_strip.onLanguageChanged();
     render();
     return 0;
   }

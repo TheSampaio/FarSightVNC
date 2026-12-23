@@ -298,6 +298,8 @@ private:
   // Theme::changedMessage(): the GDI brush and the native fields follow the
   // new palette, the drawn part is painted again.
   void onThemeChanged();
+  // UiLanguage::changedMessage(): the texts in the new language.
+  void onLanguageChanged();
   void invalidate();
 
   HWND m_hwnd;

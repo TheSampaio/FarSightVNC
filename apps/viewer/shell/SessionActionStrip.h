@@ -126,6 +126,9 @@ public:
   // The window is being destroyed (WM_NCDESTROY).
   void detach();
   void setFocusTarget(HWND hwnd) { m_focusTarget = hwnd; }
+  // UiLanguage::changedMessage(): the tooltips in the new language (the
+  // owner calls it, then repaints).
+  void onLanguageChanged();
 
   // Returns true if the state changed (the strip is then invalidated).
   bool setState(const SessionToolbarState &state);

@@ -21,6 +21,7 @@
 #include "HomeLayout.h"
 #include "HostAddress.h"
 #include "HostDisplay.h"
+#include "Language.h"
 #include "SettingsSections.h"
 
 #include "gui/d2d/Theme.h"
@@ -589,6 +590,10 @@ LRESULT HomePage::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
   // Not a constant (RegisterWindowMessage), so it cannot be a case label.
   if (message == Theme::changedMessage()) {
     onThemeChanged();
+    return 0;
+  }
+  if (message == UiLanguage::changedMessage()) {
+    onLanguageChanged();
     return 0;
   }
   switch (message) {
@@ -2547,6 +2552,27 @@ void HomePage::onThemeChanged()
   if (m_search != 0) {
     InvalidateRect(m_search, 0, TRUE);
   }
+}
+
+void HomePage::onLanguageChanged()
+{
+  // The inline options are built again in the new language when they are
+  // expanded next (or at once when they are).
+  bool expanded = m_optionsExpanded;
+  if (m_optionsView) {
+    if (expanded) {
+      setOptionsExpanded(false);
+    }
+    m_optionsView.reset();
+    if (expanded) {
+      setOptionsExpanded(true);
+    }
+  }
+  if (m_labelEdit != 0) {
+    SendMessage(m_labelEdit, EM_SETCUEBANNER, TRUE, reinterpret_cast<LPARAM>(tr(T::HomeLabelCue)));
+  }
+  // The placeholders (placeEdits()) and the drawn texts.
+  layout();
 }
 
 void HomePage::invalidate()
