@@ -16,7 +16,8 @@ add_executable(viewer-favorites-test
   HomeCardTextTest.cpp
   HomeListsTest.cpp
   ThemeContrastTest.cpp
-  ReconnectPromptStateTest.cpp)
+  ReconnectPromptStateTest.cpp
+  UiTextTest.cpp)
 
 fsv_configure_executable(viewer-favorites-test)
 target_include_directories(viewer-favorites-test PRIVATE ${FSV_INCLUDE_ROOTS})

@@ -36,6 +36,7 @@
 #include "DefaultConnectionConfig.h"
 #include "util/ResourceLoader.h"
 #include "UpdateController.h"
+#include "shell/Language.h"
 
 int APIENTRY _tWinMain(HINSTANCE hInstance, HINSTANCE,
                        LPTSTR lpCmdLine, int nCmdShow)
@@ -47,6 +48,8 @@ int APIENTRY _tWinMain(HINSTANCE hInstance, HINSTANCE,
   config.loadFromStorage(sm);
   // Before any window exists, so none of them is created light and repainted.
   Theme::setMode(config.getTheme());
+  // The language of the interface (FarSightVNC's own key), before any window too.
+  UiLanguage::applyStored();
 
   // A connection from the command line starts from the options of new
   // connections (Settings); the command line options apply over them.
