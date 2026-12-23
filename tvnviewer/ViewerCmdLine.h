@@ -28,7 +28,7 @@
 #define _VIEWER_CMD_LINE_H_
 
 #include "win-system/WinProcessCommandLine.h"
-#include "client-config-lib/ViewerConfig.h"
+#include "client-config/ViewerConfig.h"
 #include "util/CommandLineFormatException.h"
 #include "util/CommandLineFormatHelp.h"
 #include "HelpDialog.h"

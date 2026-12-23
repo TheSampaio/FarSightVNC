@@ -28,10 +28,10 @@
 #include "viewer-core/ClipboardFilesCapability.h"
 #include "win-system/DropFilesBuffer.h"
 
-#include "io-lib/DataInputStream.h"
-#include "io-lib/DataOutputStream.h"
-#include "io-lib/InputStream.h"
-#include "io-lib/OutputStream.h"
+#include "io/DataInputStream.h"
+#include "io/DataOutputStream.h"
+#include "io/InputStream.h"
+#include "io/OutputStream.h"
 #include "util/Exception.h"
 
 #include <shlobj.h>

@@ -3,7 +3,7 @@
 
 #include "TestHarness.h"
 
-#include "updater-lib/UpdateTypes.h"
+#include "updater/UpdateTypes.h"
 
 #include <string_view>
 

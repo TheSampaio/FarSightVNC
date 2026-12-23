@@ -21,12 +21,12 @@
 
 #include <shellapi.h>
 
-#include "updater-lib/Crypto.h"
-#include "updater-lib/FsUtil.h"
-#include "updater-lib/Installer.h"
-#include "updater-lib/UpdateService.h"
-#include "updater-lib/UpdaterCommandLine.h"
-#include "updater-lib/Win32Util.h"
+#include "updater/Crypto.h"
+#include "updater/FsUtil.h"
+#include "updater/Installer.h"
+#include "updater/UpdateService.h"
+#include "updater/UpdaterCommandLine.h"
+#include "updater/Win32Util.h"
 
 #include <cstdint>
 #include <cstdio>

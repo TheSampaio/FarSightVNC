@@ -2,9 +2,9 @@
 // Licensed under the GNU GPL, version 2 or (at your option) any later version.
 
 // Standard and updater-lib headers first (see UpdateDialog.cpp).
-#include "updater-lib/FsUtil.h"
-#include "updater-lib/Installer.h"
-#include "updater-lib/UpdateService.h"
+#include "updater/FsUtil.h"
+#include "updater/Installer.h"
+#include "updater/UpdateService.h"
 
 #include "UpdateController.h"
 #include "UpdateDialog.h"

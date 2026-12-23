@@ -30,10 +30,10 @@
 
 #include "viewer-security-test/SecurityTestHarness.h"
 
-#include "file-lib/File.h"
-#include "file-lib/WinFileChannel.h"
-#include "ft-client-lib/FileInfoList.h"
-#include "ft-client-lib/FileTransferOperation.h"
+#include "file/File.h"
+#include "file/WinFileChannel.h"
+#include "ft-client/FileInfoList.h"
+#include "ft-client/FileTransferOperation.h"
 #include "ft-common/FileInfo.h"
 #include "log-writer/LogWriter.h"
 #include "util/WindowsFileName.h"

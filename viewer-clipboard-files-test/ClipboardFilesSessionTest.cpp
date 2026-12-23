@@ -55,8 +55,8 @@
 #include "viewer-core/PasteKeystroke.h"
 #include "viewer-core/RemoteViewerCore.h"
 
-#include "io-lib/InputStream.h"
-#include "io-lib/OutputStream.h"
+#include "io/InputStream.h"
+#include "io/OutputStream.h"
 #include "log-writer/LogWriter.h"
 #include "network/RfbInputGate.h"
 #include "network/RfbOutputGate.h"

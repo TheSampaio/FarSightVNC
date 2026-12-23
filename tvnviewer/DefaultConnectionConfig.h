@@ -20,8 +20,8 @@
 #ifndef _DEFAULT_CONNECTION_CONFIG_H_
 #define _DEFAULT_CONNECTION_CONFIG_H_
 
-#include "client-config-lib/ConnectionConfig.h"
-#include "client-config-lib/ConnectionConfigSM.h"
+#include "client-config/ConnectionConfig.h"
+#include "client-config/ConnectionConfigSM.h"
 #include "NamingDefs.h"
 
 // Options of new connections (Settings, Connection and Input sections). They

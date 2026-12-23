@@ -17,13 +17,13 @@
 // 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 //
 
-// Test of the host metadata of the Home page (client-config-lib/HostMetadata):
+// Test of the host metadata of the Home page (client-config/HostMetadata):
 // the canonical address, and the labels, last connection times and online
 // status setting round-tripped through a throwaway registry key of the test
 // (HKCU\Software\FarSightVNC\Tests\HostMetadata-<process id>, deleted at the
 // end). The viewer's own keys are never touched.
 
-#include "client-config-lib/HostMetadata.h"
+#include "client-config/HostMetadata.h"
 
 #include <tchar.h>
 

@@ -4,55 +4,55 @@
 # compiled straight into this test executable instead of linking the server
 # libraries:
 #
-#   tvnserver-app/NamingDefs.cpp      the identity constants themselves. It only
+#   server-app/NamingDefs.cpp         the identity constants themselves. It only
 #                                     defines constants (plus two
 #                                     RegisterWindowMessage calls at static
 #                                     initialization), and its header pulls in
 #                                     util/CommonHeader.h and nothing else, so
 #                                     nothing of the server is dragged along.
-#   server-config-lib/ServerConfig.cpp
+#   server-config/ServerConfig.cpp
 #                                     the default ports and switches. Its
 #                                     constructor needs the constructors of its
 #                                     members, hence the five other
-#                                     server-config-lib sources below and no
+#                                     server-config sources below and no
 #                                     more: ServerConfig.cpp includes only
 #                                     ServerConfig.h, win-system/Environment.h,
-#                                     file-lib/File.h and io-lib/DataCopy.h, and
+#                                     file/File.h and io/DataCopy.h, and
 #                                     references neither Configurator nor
 #                                     RegistrySecurityAttributes, so the registry
-#                                     side of server-config-lib stays out.
+#                                     side of server-config stays out.
 #
-# Compiling them in (rather than linking tvnserver-app and server-config-lib)
+# Compiling them in (rather than linking server-app and server-config)
 # keeps the test small and honest: it reads the very same sources that are
 # compiled into tvnserver.exe, so the two cannot drift apart.
 #
 # Everything else is a library shared by the viewer and the server: util,
-# thread, io-lib, file-lib, region and win-system.
+# thread, io, file, region and win-system.
 add_executable(server-identity-test
   ServerIdentityTest.cpp
-  "${FSV_ROOT}/tvnserver-app/NamingDefs.cpp"
-  "${FSV_ROOT}/server-config-lib/ServerConfig.cpp"
-  "${FSV_ROOT}/server-config-lib/PortMapping.cpp"
-  "${FSV_ROOT}/server-config-lib/PortMappingContainer.cpp"
-  "${FSV_ROOT}/server-config-lib/PortMappingRect.cpp"
-  "${FSV_ROOT}/server-config-lib/IpAccessControl.cpp"
-  "${FSV_ROOT}/server-config-lib/IpAccessRule.cpp")
+  "${FSV_ROOT}/libs/server-app/NamingDefs.cpp"
+  "${FSV_ROOT}/libs/server-config/ServerConfig.cpp"
+  "${FSV_ROOT}/libs/server-config/PortMapping.cpp"
+  "${FSV_ROOT}/libs/server-config/PortMappingContainer.cpp"
+  "${FSV_ROOT}/libs/server-config/PortMappingRect.cpp"
+  "${FSV_ROOT}/libs/server-config/IpAccessControl.cpp"
+  "${FSV_ROOT}/libs/server-config/IpAccessRule.cpp")
 
 fsv_configure_executable(server-identity-test)
-target_include_directories(server-identity-test PRIVATE ${FSV_ROOT})
+target_include_directories(server-identity-test PRIVATE ${FSV_INCLUDE_ROOTS})
 
 # desktop/HookInstaller.cpp keeps its DLL name in a private static constant whose
 # owning class loads the library in its constructor, so the requirement on that
 # name is checked by reading the source text. The path comes from here so the
 # test runs from any working directory.
 target_compile_definitions(server-identity-test PRIVATE
-  "FSV_HOOKINSTALLER_SOURCE=\"${FSV_ROOT}/desktop/HookInstaller.cpp\"")
+  "FSV_HOOKINSTALLER_SOURCE=\"${FSV_ROOT}/libs/desktop/HookInstaller.cpp\"")
 
 # Ws2_32: IpAccessRule.cpp (a ServerConfig member) parses addresses with
 # inet_addr/inet_ntoa/htonl.
 target_link_libraries(server-identity-test PRIVATE
-  file-lib
-  io-lib
+  file
+  io
   region
   thread
   util

@@ -24,7 +24,7 @@
 #include "SettingsForm.h"
 #include "SettingsNav.h"
 #include "SettingsSection.h"
-#include "client-config-lib/ConnectionConfig.h"
+#include "client-config/ConnectionConfig.h"
 #include "gui/d2d/ChromeRenderer.h"
 
 #include <memory>

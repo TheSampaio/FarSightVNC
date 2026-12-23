@@ -32,7 +32,7 @@
 #include "NewFolderDialog.h"
 #include "FileRenameDialog.h"
 
-#include "file-lib/File.h"
+#include "file/File.h"
 
 #include "resource.h"
 #include "gui/DpiUtils.h"

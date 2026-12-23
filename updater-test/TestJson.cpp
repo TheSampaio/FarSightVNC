@@ -3,7 +3,7 @@
 
 #include "TestHarness.h"
 
-#include "updater-lib/Json.h"
+#include "updater/Json.h"
 
 #include <cmath>
 #include <string>

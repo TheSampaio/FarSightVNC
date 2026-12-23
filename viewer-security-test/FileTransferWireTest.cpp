@@ -31,13 +31,13 @@
 
 #include "viewer-security-test/SecurityTestHarness.h"
 
-#include "ft-client-lib/DownloadOperation.h"
-#include "ft-client-lib/FileTransferMessageProcessor.h"
-#include "ft-client-lib/FileTransferReplyBuffer.h"
-#include "ft-client-lib/OperationEventListener.h"
+#include "ft-client/DownloadOperation.h"
+#include "ft-client/FileTransferMessageProcessor.h"
+#include "ft-client/FileTransferReplyBuffer.h"
+#include "ft-client/OperationEventListener.h"
 #include "ft-common/FTMessage.h"
-#include "io-lib/DataInputStream.h"
-#include "io-lib/InputStream.h"
+#include "io/DataInputStream.h"
+#include "io/InputStream.h"
 #include "log-writer/LogWriter.h"
 #include "util/Exception.h"
 

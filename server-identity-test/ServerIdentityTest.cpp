@@ -36,8 +36,8 @@
 // never touches the registry, never touches a service, never binds a socket and
 // never starts a process.
 
-#include "tvnserver-app/NamingDefs.h"
-#include "server-config-lib/ServerConfig.h"
+#include "server-app/NamingDefs.h"
+#include "server-config/ServerConfig.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -128,7 +128,7 @@ void checkClean(const TCHAR *value, const char *name)
 }
 
 // ---------------------------------------------------------------------------
-// Change 1: the server's own identity (tvnserver-app/NamingDefs.cpp).
+// Change 1: the server's own identity (server-app/NamingDefs.cpp).
 // ---------------------------------------------------------------------------
 
 // Every constant is listed, so that a name added to NamingDefs.cpp later and
@@ -257,7 +257,7 @@ void testMirrorDriverClassNameIsUnchanged()
 }
 
 // ---------------------------------------------------------------------------
-// Change 2: own defaults (server-config-lib/ServerConfig.cpp).
+// Change 2: own defaults (server-config/ServerConfig.cpp).
 // ---------------------------------------------------------------------------
 
 // A second bind on 5900 fails with WSAEADDRINUSE and

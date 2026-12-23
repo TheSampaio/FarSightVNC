@@ -3,8 +3,8 @@
 
 #include "TestKeys.h"
 
-#include "updater-lib/Crypto.h"
-#include "updater-lib/FsUtil.h"
+#include "updater/Crypto.h"
+#include "updater/FsUtil.h"
 
 #include <windows.h>
 

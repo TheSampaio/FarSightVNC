@@ -37,7 +37,7 @@
 #include "region/Rect.h"
 #include "region/Dimension.h"
 #include "ScaleManager.h"
-#include "client-config-lib/ConnectionConfig.h"
+#include "client-config/ConnectionConfig.h"
 #include "gui/PaintWindow.h"
 #include "gui/ScrollBar.h"
 #include "gui/drawing/SolidBrush.h"

@@ -4,10 +4,10 @@ add_executable(viewer-keysym-test
   viewer-keysym-test.cpp)
 
 fsv_configure_executable(viewer-keysym-test)
-target_include_directories(viewer-keysym-test PRIVATE ${FSV_ROOT})
+target_include_directories(viewer-keysym-test PRIVATE ${FSV_INCLUDE_ROOTS})
 target_link_libraries(viewer-keysym-test PRIVATE
-  file-lib
-  io-lib
+  file
+  io
   log-server
   log-writer
   rfb

@@ -25,8 +25,8 @@
 #include "NameLookup.h"
 #include "OnlineProbe.h"
 #include "OnlineProbeSchedule.h"
-#include "client-config-lib/ConnectionConfig.h"
-#include "client-config-lib/ConnectionFavorites.h"
+#include "client-config/ConnectionConfig.h"
+#include "client-config/ConnectionFavorites.h"
 #include "gui/d2d/ChromeRenderer.h"
 
 #include <map>

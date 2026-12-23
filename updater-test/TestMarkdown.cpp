@@ -3,7 +3,7 @@
 
 #include "TestHarness.h"
 
-#include "updater-lib/MarkdownLite.h"
+#include "updater/MarkdownLite.h"
 
 #include <chrono>
 #include <cstdint>

@@ -10,7 +10,7 @@
        farsightvnc-update.manifest and farsightvnc-update.manifest.sig;
     2. the signature (64 bytes, raw P1363) verifies over the exact manifest
        bytes with one of the public keys compiled into the viewer
-       (updater-lib/TrustedKeys.cpp), using ECDsaCng / SHA-256;
+       (libs/updater/TrustedKeys.cpp), using ECDsaCng / SHA-256;
     3. the manifest header is "FarSightVNC-Update-Manifest 1", its version
        equals the tag without the "v", and its package line names the zip
        asset with exactly the asset's size;
@@ -37,7 +37,7 @@
 
 .PARAMETER PublicKeyPath
   Test mode: verify with this BCRYPT_ECCPUBLIC_BLOB file instead of the keys of
-  updater-lib/TrustedKeys.cpp.
+  libs/updater/TrustedKeys.cpp.
 
 .EXAMPLE
   .\tools\release\Test-ReleaseAssets.ps1 -Tag v1.2.1a
@@ -70,10 +70,10 @@ function Assert-That([bool]$Condition, [string]$Message) {
   }
 }
 
-# The public blobs of updater-lib/TrustedKeys.cpp (every "kKeyN[72] = {...};").
+# The public blobs of libs/updater/TrustedKeys.cpp (every "kKeyN[72] = {...};").
 function Get-TrustedKeys {
   if ($PublicKeyPath) { return , @(, [System.IO.File]::ReadAllBytes($PublicKeyPath)) }
-  $source = [System.IO.File]::ReadAllText((Join-Path $repoRoot 'updater-lib\TrustedKeys.cpp'))
+  $source = [System.IO.File]::ReadAllText((Join-Path $repoRoot 'libs\updater\TrustedKeys.cpp'))
   $keys = @()
   foreach ($match in [regex]::Matches($source, 'kKey\w*\[72\]\s*=\s*\{([^}]*)\}')) {
     $bytes = [byte[]]@([regex]::Matches($match.Groups[1].Value, '0x([0-9a-fA-F]{2})') |

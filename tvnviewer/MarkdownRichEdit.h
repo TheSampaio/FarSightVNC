@@ -2,7 +2,7 @@
 // Licensed under the GNU GPL, version 2 or (at your option) any later version.
 //
 // Read-only RichEdit 4.1 control (MSFTEDIT_CLASS) that shows a Markdown
-// document parsed by updater-lib/MarkdownLite: the text goes in as plain
+// document parsed by updater/MarkdownLite: the text goes in as plain
 // Unicode text (EM_STREAMIN SF_TEXT, never RTF, so untrusted text cannot
 // inject RTF or OLE objects) and each range is styled with CHARFORMAT2 and
 // PARAFORMAT2. Colors and fonts follow ThemeTokens.
@@ -17,7 +17,7 @@
 
 // Standard and updater-lib headers first: they must not see the min/max
 // macros of <windows.h>.
-#include "updater-lib/MarkdownLite.h"
+#include "updater/MarkdownLite.h"
 
 #include <string>
 #include <vector>

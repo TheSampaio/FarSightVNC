@@ -26,9 +26,9 @@
 #include "MsiProperties.h"
 #include "util/AnsiStringStorage.h"
 #include "util/VncPassCrypt.h"
-#include "server-config-lib/Configurator.h"
-#include "config-lib/RegistrySettingsManager.h"
-#include "tvnserver-app/NamingDefs.h"
+#include "server-config/Configurator.h"
+#include "config/RegistrySettingsManager.h"
+#include "server-app/NamingDefs.h"
 
 #include <msiquery.h>
 #include <shlwapi.h>

@@ -35,9 +35,9 @@
 
 #include "viewer-security-test/SecurityTestHarness.h"
 
-#include "io-lib/DataInputStream.h"
-#include "io-lib/IOException.h"
-#include "io-lib/InputStream.h"
+#include "io/DataInputStream.h"
+#include "io/IOException.h"
+#include "io/InputStream.h"
 #include "log-writer/LogWriter.h"
 #include "network/RfbInputGate.h"
 #include "region/Dimension.h"

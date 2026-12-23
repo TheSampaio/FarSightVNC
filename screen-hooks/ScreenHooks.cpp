@@ -24,7 +24,7 @@
 
 #include "ScreenHooks.h"
 #include "util/CommonHeader.h"
-#include "tvnserver-app/NamingDefs.h"
+#include "server-app/NamingDefs.h"
 #include "region/Point.h"
 #include "region/Region.h"
 

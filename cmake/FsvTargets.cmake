@@ -54,9 +54,9 @@ function(fsv_enable_pch target)
   endforeach()
 endfunction()
 
-# Settings of the updater targets (updater-lib, farsight-updater, updater-test):
+# Settings of the updater targets (updater, farsight-updater, updater-test):
 # they target Windows 7 (_WIN32_WINNT 0x0601), never include util/winhdr.h or any
-# project header outside updater-lib, build without PCH, and compile at /W4 /WX.
+# project header outside updater, build without PCH, and compile at /W4 /WX.
 function(fsv_configure_updater_target target)
   target_compile_definitions(${target} PRIVATE
     UNICODE _UNICODE

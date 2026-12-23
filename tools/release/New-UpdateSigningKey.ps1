@@ -6,7 +6,7 @@
   Writes update-key-<Id>.private.blob (BCRYPT_ECCPRIVATE_BLOB, ACL restricted
   to the current user) and update-key-<Id>.public.blob (BCRYPT_ECCPUBLIC_BLOB,
   72 bytes) into -OutDirectory, then prints the public blob as a C++ byte
-  array to paste into updater-lib/TrustedKeys.cpp.
+  array to paste into libs/updater/TrustedKeys.cpp.
 
   When the script creates -OutDirectory, the directory is also restricted to
   the current user (inheritance removed, full control for the user only). The

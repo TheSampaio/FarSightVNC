@@ -4,10 +4,10 @@
 #include "TestHarness.h"
 #include "TestKeys.h"
 
-#include "updater-lib/Crypto.h"
-#include "updater-lib/FsUtil.h"
-#include "updater-lib/UpdateService.h"
-#include "updater-lib/UpdaterCommandLine.h"
+#include "updater/Crypto.h"
+#include "updater/FsUtil.h"
+#include "updater/UpdateService.h"
+#include "updater/UpdaterCommandLine.h"
 
 #include <windows.h>
 

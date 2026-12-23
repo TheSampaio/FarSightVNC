@@ -9,12 +9,12 @@ add_executable(viewer-security-test
   PasswordPromptTest.cpp)
 
 fsv_configure_executable(viewer-security-test)
-target_include_directories(viewer-security-test PRIVATE ${FSV_ROOT})
+target_include_directories(viewer-security-test PRIVATE ${FSV_INCLUDE_ROOTS})
 target_link_libraries(viewer-security-test PRIVATE
-  file-lib
-  ft-client-lib
+  file
+  ft-client
   ft-common
-  io-lib
+  io
   log-server
   log-writer
   network

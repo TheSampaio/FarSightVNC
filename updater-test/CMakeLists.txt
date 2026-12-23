@@ -1,4 +1,4 @@
-# updater-test: console test program of updater-lib, ported from updater-test.vcxproj
+# updater-test: console test program of updater, ported from updater-test.vcxproj
 # (no PCH). Exit code 0 = all checks passed.
 add_executable(updater-test
   main.cpp
@@ -17,7 +17,7 @@ add_executable(updater-test
 
 fsv_configure_updater_executable(updater-test)
 target_compile_definitions(updater-test PRIVATE _CONSOLE)
-target_include_directories(updater-test PRIVATE ${FSV_ROOT})
-target_link_libraries(updater-test PRIVATE updater-lib zlib)
+target_include_directories(updater-test PRIVATE ${FSV_INCLUDE_ROOTS})
+target_link_libraries(updater-test PRIVATE updater zlib)
 
 add_test(NAME updater-test COMMAND updater-test)

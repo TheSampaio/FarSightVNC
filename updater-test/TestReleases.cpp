@@ -3,7 +3,7 @@
 
 #include "TestHarness.h"
 
-#include "updater-lib/Releases.h"
+#include "updater/Releases.h"
 
 #include <string>
 #include <vector>

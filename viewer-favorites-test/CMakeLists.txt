@@ -17,10 +17,10 @@ add_executable(viewer-favorites-test
   ReconnectPromptStateTest.cpp)
 
 fsv_configure_executable(viewer-favorites-test)
-target_include_directories(viewer-favorites-test PRIVATE ${FSV_ROOT})
+target_include_directories(viewer-favorites-test PRIVATE ${FSV_INCLUDE_ROOTS})
 target_link_libraries(viewer-favorites-test PRIVATE
-  client-config-lib
-  config-lib
+  client-config
+  config
   log-writer
   thread
   util

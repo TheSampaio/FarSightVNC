@@ -36,13 +36,13 @@
 
 #include "ft-common/FileInfo.h"
 
-#include "io-lib/IOException.h"
+#include "io/IOException.h"
 
 #include "FileInfoListView.h"
 #include "FileExistDialog.h"
 #include "DialogTheme.h"
 #include "thread/Thread.h"
-#include "ft-client-lib/FileTransferInterface.h"
+#include "ft-client/FileTransferInterface.h"
 
 #include <vector>
 

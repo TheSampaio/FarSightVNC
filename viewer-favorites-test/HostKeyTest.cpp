@@ -18,13 +18,13 @@
 //
 
 // Deterministic test of which host strings name the same computer
-// (config-lib/HostKey.h) and of what the favorites and the history do with
+// (config/HostKey.h) and of what the favorites and the history do with
 // it. No registry is touched: load() and save() are not called.
 
-#include "client-config-lib/ConnectionFavorites.h"
-#include "client-config-lib/HostMetadata.h"
-#include "config-lib/ConnectionHistory.h"
-#include "config-lib/HostKey.h"
+#include "client-config/ConnectionFavorites.h"
+#include "client-config/HostMetadata.h"
+#include "config/ConnectionHistory.h"
+#include "config/HostKey.h"
 
 #include <string>
 #include <vector>

@@ -4,10 +4,10 @@ add_executable(viewer-clipboard-files-test
   ClipboardFilesSessionTest.cpp)
 
 fsv_configure_executable(viewer-clipboard-files-test)
-target_include_directories(viewer-clipboard-files-test PRIVATE ${FSV_ROOT})
+target_include_directories(viewer-clipboard-files-test PRIVATE ${FSV_INCLUDE_ROOTS})
 target_link_libraries(viewer-clipboard-files-test PRIVATE
-  file-lib
-  io-lib
+  file
+  io
   log-server
   log-writer
   network

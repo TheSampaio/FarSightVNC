@@ -3,10 +3,10 @@ add_executable(viewer-keyboard-test
   KeyboardTest.cpp)
 
 fsv_configure_executable(viewer-keyboard-test)
-target_include_directories(viewer-keyboard-test PRIVATE ${FSV_ROOT})
+target_include_directories(viewer-keyboard-test PRIVATE ${FSV_INCLUDE_ROOTS})
 target_link_libraries(viewer-keyboard-test PRIVATE
-  file-lib
-  io-lib
+  file
+  io
   log-server
   log-writer
   rfb

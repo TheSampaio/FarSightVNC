@@ -1,6 +1,6 @@
 # tvnserver: the FarSightVNC server, tvnserver.exe (Windows subsystem); mirrors
 # tvnserver.vcxproj (no PCH). It also runs the control interface
-# (tvncontrol-app) and links every server library. The resources include the
+# (control-app) and links every server library. The resources include the
 # event log messages that win-event-log generates with mc.exe.
 add_executable(tvnserver WIN32
   BuildTime.cpp
@@ -10,20 +10,20 @@ add_executable(tvnserver WIN32
   DPIAware.manifest)
 
 fsv_configure_executable(tvnserver)
-target_include_directories(tvnserver PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${FSV_ROOT})
+target_include_directories(tvnserver PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${FSV_INCLUDE_ROOTS})
 add_dependencies(tvnserver win-event-log-messages)
 
 target_link_libraries(tvnserver PRIVATE
-  config-lib
+  config
   desktop-ipc
   desktop
   fb-update-sender
-  file-lib
+  file
   ft-common
-  ft-server-lib
+  ft-server
   gui
-  http-server-lib
-  io-lib
+  http-server
+  io
   libjpeg
   log-server
   log-writer
@@ -31,14 +31,14 @@ target_link_libraries(tvnserver PRIVATE
   region
   rfb-sconn
   rfb
-  server-config-lib
+  server-config
   win-event-log
   thread
-  tvncontrol-app
-  tvnserver-app
+  control-app
+  server-app
   util
   win-system
-  wsconfig-lib
+  wsconfig
   zlib
   comctl32)
 # The hook DLL is loaded at run time (desktop/HookInstaller.cpp), not linked;

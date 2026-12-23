@@ -6,9 +6,9 @@
 #include "TestHarness.h"
 #include "TestKeys.h"
 
-#include "updater-lib/Crypto.h"
-#include "updater-lib/FsUtil.h"
-#include "updater-lib/Installer.h"
+#include "updater/Crypto.h"
+#include "updater/FsUtil.h"
+#include "updater/Installer.h"
 
 #include <windows.h>
 

@@ -26,7 +26,7 @@
 // Modified for FarSightVNC on 2026-11-12: the stored theme is applied before any window exists.
 //
 
-#include "client-config-lib/ViewerConfig.h"
+#include "client-config/ViewerConfig.h"
 #include "gui/d2d/Theme.h"
 #include "log-writer/LogWriter.h"
 #include "TvnViewer.h"

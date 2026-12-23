@@ -35,7 +35,7 @@
 // comparison, deduplication, ordering and limits. The registry is never
 // touched: load() and save() are not called.
 
-#include "client-config-lib/ConnectionFavorites.h"
+#include "client-config/ConnectionFavorites.h"
 #include "tvnviewer/FullScreenToolbarLogic.h"
 #include "tvnviewer/ReconnectPolicy.h"
 

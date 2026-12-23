@@ -24,7 +24,7 @@
 
 #include "HookLoaderApplication.h"
 #include "util/StringParser.h"
-#include "tvnserver-app/NamingDefs.h"
+#include "server-app/NamingDefs.h"
 #include "desktop/HookInstaller.h"
 
 HookLoaderApplication::HookLoaderApplication(HINSTANCE appInstance,

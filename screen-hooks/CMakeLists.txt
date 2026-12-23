@@ -6,7 +6,7 @@ add_library(screenhooks SHARED
 
 fsv_configure_executable(screenhooks)
 target_compile_definitions(screenhooks PRIVATE _USRDLL SCREENHOOKS_EXPORTS)
-target_include_directories(screenhooks PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${FSV_ROOT})
+target_include_directories(screenhooks PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${FSV_INCLUDE_ROOTS})
 if(CMAKE_SIZEOF_VOID_P EQUAL 8)
   set_target_properties(screenhooks PROPERTIES OUTPUT_NAME screenhooks64)
 else()
@@ -14,4 +14,4 @@ else()
 endif()
 target_link_libraries(screenhooks PRIVATE
   region
-  tvnserver-app)
+  server-app)

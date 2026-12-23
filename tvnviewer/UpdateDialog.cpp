@@ -3,9 +3,9 @@
 
 // Standard and updater-lib headers first: they must see <windows.h> macros
 // (min/max) only after they are parsed.
-#include "updater-lib/FsUtil.h"
-#include "updater-lib/MarkdownLite.h"
-#include "updater-lib/UpdateTypes.h"
+#include "updater/FsUtil.h"
+#include "updater/MarkdownLite.h"
+#include "updater/UpdateTypes.h"
 
 #include "UpdateDialog.h"
 

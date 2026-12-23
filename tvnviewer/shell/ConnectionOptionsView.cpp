@@ -20,7 +20,7 @@
 #include "ConnectionOptionsView.h"
 
 #include "ConnectionOptionRows.h"
-#include "client-config-lib/ConnectionConfig.h"
+#include "client-config/ConnectionConfig.h"
 
 ConnectionOptionsView::ConnectionOptionsView(HWND parent, ConnectionOptionsViewListener *listener)
 : m_listener(listener),

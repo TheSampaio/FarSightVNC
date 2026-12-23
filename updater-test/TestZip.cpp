@@ -4,9 +4,9 @@
 #include "TestHarness.h"
 #include "TestKeys.h"
 
-#include "updater-lib/Crypto.h"
-#include "updater-lib/FsUtil.h"
-#include "updater-lib/ZipReader.h"
+#include "updater/Crypto.h"
+#include "updater/FsUtil.h"
+#include "updater/ZipReader.h"
 
 #include "vendor/zlib/zlib.h"
 

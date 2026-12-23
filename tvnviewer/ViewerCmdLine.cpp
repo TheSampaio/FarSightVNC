@@ -25,7 +25,7 @@
 //
 
 #include "ViewerCmdLine.h"
-#include "config-lib/IniFileSettingsManager.h"
+#include "config/IniFileSettingsManager.h"
 #include "win-system/SystemException.h"
 #include "RenderSettings.h"
 

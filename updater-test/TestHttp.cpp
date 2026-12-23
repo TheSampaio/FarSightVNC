@@ -8,9 +8,9 @@
 #include "TestHarness.h"
 #include "TestKeys.h"
 
-#include "updater-lib/FsUtil.h"
-#include "updater-lib/Releases.h"
-#include "updater-lib/UpdateService.h"
+#include "updater/FsUtil.h"
+#include "updater/Releases.h"
+#include "updater/UpdateService.h"
 
 #include <windows.h>
 

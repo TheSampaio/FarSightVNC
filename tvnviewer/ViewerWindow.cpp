@@ -52,9 +52,9 @@
 // Modified for FarSightVNC on 2026-12-05: a disconnection or an error that ends the session is shown in the status panel (the message box is the fallback).
 //
 
-#include "client-config-lib/HostMetadata.h"
+#include "client-config/HostMetadata.h"
 #include "shell/HostDisplay.h"
-#include "config-lib/IniFileSettingsManager.h"
+#include "config/IniFileSettingsManager.h"
 #include "gui/DpiUtils.h"
 #include "util/Exception.h"
 #include "util/ResourceLoader.h"

@@ -56,26 +56,26 @@ add_executable(tvnviewer WIN32
 
 fsv_configure_executable(tvnviewer)
 set_target_properties(tvnviewer PROPERTIES OUTPUT_NAME fsvncviewer)
-target_include_directories(tvnviewer PRIVATE ${FSV_ROOT})
+target_include_directories(tvnviewer PRIVATE ${FSV_INCLUDE_ROOTS})
 
 # The libraries of the ProjectReference items; comctl32 and the Direct2D,
 # DirectWrite and DWM system libraries of the window chrome come from
 # AdditionalDependencies.
 target_link_libraries(tvnviewer PRIVATE
-  client-config-lib
-  config-lib
-  file-lib
-  ft-client-lib
+  client-config
+  config
+  file
+  ft-client
   ft-common
   gui
-  io-lib
+  io
   libjpeg
   log-writer
   network
   region
   rfb
   thread
-  updater-lib
+  updater
   util
   viewer-core
   win-system

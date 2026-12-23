@@ -27,24 +27,24 @@
 #include "util/CommandLine.h"
 #include "win-system/WinCommandLineArgs.h"
 
-#include "tvnserver-app/TvnService.h"
-#include "tvnserver-app/TvnServerApplication.h"
-#include "tvnserver-app/QueryConnectionApplication.h"
-#include "tvnserver-app/DesktopServerApplication.h"
-#include "tvnserver-app/AdditionalActionApplication.h"
-#include "tvnserver-app/ServiceControlApplication.h"
-#include "tvnserver-app/ServiceControlCommandLine.h"
-#include "tvnserver-app/QueryConnectionCommandLine.h"
-#include "tvnserver-app/DesktopServerCommandLine.h"
+#include "server-app/TvnService.h"
+#include "server-app/TvnServerApplication.h"
+#include "server-app/QueryConnectionApplication.h"
+#include "server-app/DesktopServerApplication.h"
+#include "server-app/AdditionalActionApplication.h"
+#include "server-app/ServiceControlApplication.h"
+#include "server-app/ServiceControlCommandLine.h"
+#include "server-app/QueryConnectionCommandLine.h"
+#include "server-app/DesktopServerCommandLine.h"
 
-#include "tvncontrol-app/ControlApplication.h"
-#include "tvncontrol-app/ControlCommandLine.h"
+#include "control-app/ControlApplication.h"
+#include "control-app/ControlCommandLine.h"
 
 #include "tvnserver/resource.h"
-#include "tvnserver-app/CrashHook.h"
-#include "tvnserver-app/NamingDefs.h"
+#include "server-app/CrashHook.h"
+#include "server-app/NamingDefs.h"
 
-#include "tvnserver-app/WinEventLogWriter.h"
+#include "server-app/WinEventLogWriter.h"
 
 int APIENTRY _tWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
                        LPTSTR lpCmdLine, int nCmdShow)

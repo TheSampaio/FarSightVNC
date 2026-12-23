@@ -4,7 +4,7 @@
 #include "TestHarness.h"
 #include "TestKeys.h"
 
-#include "updater-lib/FsUtil.h"
+#include "updater/FsUtil.h"
 
 #include <windows.h>
 

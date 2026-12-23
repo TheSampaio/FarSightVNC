@@ -25,7 +25,7 @@
 
 #include "ClipboardPasteDialog.h"
 
-#include "ft-client-lib/FileTransferInterface.h"
+#include "ft-client/FileTransferInterface.h"
 #include "log-writer/LogWriter.h"
 #include "thread/LocalMutex.h"
 #include "thread/Thread.h"

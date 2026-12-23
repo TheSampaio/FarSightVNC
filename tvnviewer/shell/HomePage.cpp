@@ -26,10 +26,10 @@
 
 #include "gui/d2d/Theme.h"
 
-#include "client-config-lib/ConnectionConfigSM.h"
-#include "client-config-lib/HostMetadata.h"
-#include "config-lib/HostKey.h"
-#include "client-config-lib/ViewerConfig.h"
+#include "client-config/ConnectionConfigSM.h"
+#include "client-config/HostMetadata.h"
+#include "config/HostKey.h"
+#include "client-config/ViewerConfig.h"
 #include "gui/DpiUtils.h"
 #include "../ConnectionData.h"
 #include "../DefaultConnectionConfig.h"

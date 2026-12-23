@@ -7,11 +7,11 @@ add_executable(hookldr WIN32
   ParentWatcher.cpp)
 
 fsv_configure_executable(hookldr)
-target_include_directories(hookldr PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${FSV_ROOT})
+target_include_directories(hookldr PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${FSV_INCLUDE_ROOTS})
 target_link_libraries(hookldr PRIVATE
   desktop
   log-server
   thread
-  tvnserver-app
+  server-app
   util
   win-system)

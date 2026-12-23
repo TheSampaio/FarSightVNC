@@ -20,7 +20,7 @@
 #ifndef _CONNECTION_OPTIONS_FORM_H_
 #define _CONNECTION_OPTIONS_FORM_H_
 
-#include "client-config-lib/ConnectionConfig.h"
+#include "client-config/ConnectionConfig.h"
 #include "gui/CheckBox.h"
 #include "gui/ComboBox.h"
 #include "gui/Control.h"

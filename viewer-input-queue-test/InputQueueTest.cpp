@@ -30,7 +30,7 @@
 #include "viewer-core/TcpConnection.h"
 #include "network/socket/SocketIPv4.h"
 #include "network/RfbOutputGate.h"
-#include "io-lib/OutputStream.h"
+#include "io/OutputStream.h"
 #include "log-writer/LogWriter.h"
 #include "util/Exception.h"
 

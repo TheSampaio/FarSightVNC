@@ -38,7 +38,7 @@
 
 #include "TvnViewer.h"
 #include "shell/SessionTab.h"
-#include "client-config-lib/ConnectionConfigSM.h"
+#include "client-config/ConnectionConfigSM.h"
 #include "network/socket/WindowsSocket.h"
 #include "util/ResourceLoader.h"
 #include "resource.h"

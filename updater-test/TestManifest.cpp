@@ -4,8 +4,8 @@
 #include "TestHarness.h"
 #include "TestKeys.h"
 
-#include "updater-lib/FsUtil.h"
-#include "updater-lib/Manifest.h"
+#include "updater/FsUtil.h"
+#include "updater/Manifest.h"
 
 #include <cstdlib>
 #include <string>

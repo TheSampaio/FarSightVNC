@@ -1,14 +1,14 @@
 # Release signing tools
 
 Windows PowerShell 5.1, no extra modules. The design is in `docs/updater/DESIGN.md`;
-the manifest grammar is in `updater-lib/Manifest.h`.
+the manifest grammar is in `libs/updater/Manifest.h`.
 
 ## Scripts
 
 - `New-UpdateSigningKey.ps1 -OutDirectory <dir> [-Id 1]`
   Generates an ECDSA P-256 key pair: `update-key-<Id>.private.blob` (ACL restricted to the
   current user, no inherited entry; a directory the script creates is restricted too) and `update-key-<Id>.public.blob` (72-byte `BCRYPT_ECCPUBLIC_BLOB`). It prints
-  the public key as a C++ array for `updater-lib/TrustedKeys.cpp`. It refuses to write inside the
+  the public key as a C++ array for `libs/updater/TrustedKeys.cpp`. It refuses to write inside the
   repository or to overwrite existing files. Keep the private blob offline and back it up
   (for example in `%USERPROFILE%\.farsightvnc-signing\`). Never commit it.
 - `New-UpdateManifest.ps1 -ShippingDirectory <dir> -ZipPath <zip> -Version <x.y.z[a|b]> -PrivateKeyPath <blob> [-OutDirectory <dir>]`
@@ -22,7 +22,7 @@ the manifest grammar is in `updater-lib/Manifest.h`.
 - `Test-ReleaseAssets.ps1 -Tag v<version> [-DownloadZip]`
   Read-only check of a published GitHub release (gh CLI): the zip, `farsightvnc-update.manifest`
   and `farsightvnc-update.manifest.sig` are attached, the signature verifies with a public key of
-  `updater-lib/TrustedKeys.cpp`, the manifest version equals the tag and its package size equals
+  `libs/updater/TrustedKeys.cpp`, the manifest version equals the tag and its package size equals
   the zip asset size (with `-DownloadZip`, also the SHA-256). Must pass after every upload.
   `-LocalDirectory`/`-PublicKeyPath` are a test mode used by `Test-ReleaseScripts.ps1`.
 - `Test-EndToEndInstall.ps1 -ReleaseDir <dir> -OldShipping <dir>`

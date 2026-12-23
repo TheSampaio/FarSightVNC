@@ -5,9 +5,9 @@
 
 #include "TestHarness.h"
 
-#include "updater-lib/Crypto.h"
-#include "updater-lib/FsUtil.h"
-#include "updater-lib/UpdateService.h"
+#include "updater/Crypto.h"
+#include "updater/FsUtil.h"
+#include "updater/UpdateService.h"
 
 #include <windows.h>
 #include <shellapi.h>

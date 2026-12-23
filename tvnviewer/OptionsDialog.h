@@ -31,12 +31,12 @@
 #ifndef _OPTIONS_DIALOG_H_
 #define _OPTIONS_DIALOG_H_
 
-#include "client-config-lib/ViewerConfig.h"
-#include "client-config-lib/ConnectionConfig.h"
-#include "client-config-lib/ConnectionConfigSM.h"
+#include "client-config/ViewerConfig.h"
+#include "client-config/ConnectionConfig.h"
+#include "client-config/ConnectionConfigSM.h"
 #include "ConnectionOptionsForm.h"
 #include "DialogTheme.h"
-#include "client-config-lib/ViewerSettingsManager.h"
+#include "client-config/ViewerSettingsManager.h"
 #include "util/StringParser.h"
 #include "gui/BaseDialog.h"
 #include "gui/TextBox.h"
