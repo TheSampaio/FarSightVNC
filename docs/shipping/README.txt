@@ -1,4 +1,4 @@
-FarSightVNC Viewer v1.8.0
+FarSightVNC Viewer v1.9.0
 ========================
 
 VNC client for Windows based on TightVNC Viewer 2.8.90.
@@ -14,7 +14,7 @@ Security fixes in file transfer, and a switch for it (v1.4.0a).
 Browser-style tabs and the new look in every window, the password prompt
 included (v1.5.0a). Single window with the FarSightVNC identity, a new
 start page and panels inside the window (v1.6.0a). Everything from earlier
-versions is retained. See CHANGES IN v1.8.0 below.
+versions is retained. See CHANGES IN v1.9.0 below.
 
 
 *** BREAKING CHANGE in v1.0.0a (still applies) ***
@@ -86,6 +86,26 @@ can ignore it and keep the files where they are.
   (README.txt, ...) is ever written there, so a README.txt of your own stays
   as it is.
 
+
+CHANGES IN v1.9.0
+-----------------
+- New Home design. A side panel in neutral colors holds Home, Favorites,
+  Recent, Settings and, at the bottom, Listening Mode with a switch. A
+  status bar shows the version (click it to open Settings > Updates) and,
+  while listening mode is on, the port it listens on.
+- Home shows your favorites as cards with their online status, a play
+  button that connects and a menu. A search box and an All / Online /
+  Offline filter sit above them.
+- Home also shows the five most recent connections in a table: name,
+  address, last connection and status. Click Name or Last Connected to
+  sort. "See All" opens the full list.
+- Favorites and Recent in the side panel show the full lists, with search
+  and filter, in the same tab.
+- The Connect button is always blue. With an empty address it puts the
+  cursor in the address field.
+- Tabs show an icon: the logo on the Home tab, now named FarSightVNC, and a
+  monitor on session tabs. Every tab has its own close button.
+- New light and dark colors. Text keeps a contrast of at least 4.5:1.
 
 CHANGES IN v1.8.0
 -----------------
