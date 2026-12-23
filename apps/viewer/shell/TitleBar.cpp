@@ -38,7 +38,7 @@ const float kTabIconGap = 8.0f;
 const float kTabPadding = 10.0f;
 // Room left of the first tab.
 const float kStripInset = 8.0f;
-const float kTabVerticalMargin = 6.0f;
+const float kTabVerticalMargin = 5.0f;
 const float kCaptionGlyphSize = 10.0f;
 const float kNewTabIconSize = 16.0f;
 const float kCloseIconSize = 12.0f;
