@@ -133,11 +133,11 @@ const float kHomeSidebarWidth = 255.0f;
 // stretched to fill the row. Grid coordinates start at the top left corner of
 // the first card (unscrolled).
 
-// The cards of the Favorites grid: three columns at the 540 DIP wide content
-// of the reference window (FarSightVNC v1.9.0), more in a wider one.
-const float kFavoriteCardMinWidth = 168.0f;
-const float kFavoriteCardHeight = 124.0f;
-const float kFavoriteCardGap = 14.0f;
+// The cards of the Favorites grid, about 1.3 times the v1.9.0 card: two
+// columns in the 489 DIP content of an 800 DIP window, five at 1650 DIPs.
+const float kFavoriteCardMinWidth = 220.0f;
+const float kFavoriteCardHeight = 162.0f;
+const float kFavoriteCardGap = 18.0f;
 
 // Columns of cards of at least minCard (plus gap between them) in width;
 // never fewer than one, so a narrow window shows one squeezed column.

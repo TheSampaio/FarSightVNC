@@ -187,6 +187,9 @@ private:
   // The navigation panel and the status bar for a page of width x height
   // DIPs; the panel is empty when the window is too narrow for it.
   void layoutChrome(float width, float height);
+  // Width of the search box of a section header titled title, between left
+  // and right.
+  float searchWidth(const wchar_t *title, float left, float right);
   // Places a native child at a rectangle of the content (content
   // coordinates), clipped to the viewport.
   void placeChild(HWND child, const D2D1_RECT_F &contentRect, bool show);
@@ -210,7 +213,8 @@ private:
   void paintTable();
   void paintRow(size_t index, const D2D1_RECT_F &rect);
   void paintEmpty(const D2D1_RECT_F &area, int iconId, const wchar_t *title, const wchar_t *line);
-  void paintStatusDot(float x, float centerY, fsv::shell::HostStatus status, bool chip);
+  void paintStatusDot(float x, float centerY, fsv::shell::HostStatus status, bool chip,
+                      bool withText = true);
   // Lucide icon resourceId, or glyph of the system icon font without SVG.
   void paintIcon(int resourceId, wchar_t glyph, const D2D1_RECT_F &box, ThemeColor color,
                  float glyphSize, bool filled = false);

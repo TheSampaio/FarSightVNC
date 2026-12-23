@@ -188,15 +188,23 @@ void testLastConnectedText(void (*check)(bool, const char *))
 
 void testTableGeometry(void (*check)(bool, const char *))
 {
-  TableColumns columns = tableColumns(540.0f);
+  TableColumns columns = tableColumns(800.0f);
+  check(!columns.compact, "a wide table has every column");
   check(closeTo(columns.name, kTablePadding), "Name column after the padding");
   check(columns.name < columns.address && columns.address < columns.lastConnected &&
           columns.lastConnected < columns.status && columns.status < columns.menu,
         "columns from left to right");
-  check(closeTo(columns.menu, 540.0f - kTableMenuWidth), "menu column at the right edge");
-  check(closeTo(columns.address, 162.0f) && closeTo(columns.lastConnected, 291.6f) &&
-          closeTo(columns.status, 415.8f),
-        "columns at the reference width");
+  check(closeTo(columns.menu, 800.0f - kTableMenuWidth), "menu column at the right edge");
+  check(closeTo(columns.address, 240.0f) && closeTo(columns.lastConnected, 432.0f) &&
+          closeTo(columns.status, 616.0f),
+        "columns of a wide table");
+  // The table of an 800 DIP window (489 DIPs) is compact.
+  TableColumns compact = tableColumns(489.0f);
+  check(compact.compact, "a narrow table is compact");
+  check(closeTo(compact.address, compact.lastConnected), "a compact table has no Address column");
+  check(compact.lastConnected - compact.name >= 230.0f, "the name keeps room in a compact table");
+  check(compact.status - compact.lastConnected >= 140.0f, "a full date fits in a compact table");
+  check(compact.menu > compact.status, "compact table keeps the menu after the status");
   TableColumns narrow = tableColumns(100.0f);
   check(narrow.menu >= narrow.status, "narrow table keeps the menu after the status");
 
@@ -221,15 +229,17 @@ void testTableGeometry(void (*check)(bool, const char *))
 
 void testFavoriteGrid(void (*check)(bool, const char *))
 {
-  // The content column of the reference window is 540 DIPs wide.
-  int columns = gridColumns(540.0f, kFavoriteCardMinWidth, kFavoriteCardGap);
-  check(columns == 3, "three favorite cards per row at the reference width");
-  float width = gridCardWidth(540.0f, columns, kFavoriteCardGap);
-  check(closeTo(width, (540.0f - 2.0f * kFavoriteCardGap) / 3.0f), "cards fill the row");
-  check(gridColumns(530.0f, kFavoriteCardMinWidth, kFavoriteCardGap) == 2,
-        "a narrower column reflows to two cards");
-  check(gridColumns(1400.0f, kFavoriteCardMinWidth, kFavoriteCardGap) == 7,
-        "a wide window shows more cards per row");
+  // The content column of an 800 DIP window is 489 DIPs wide (255 DIP panel,
+  // 28 DIP margins): two cards per row.
+  int columns = gridColumns(489.0f, kFavoriteCardMinWidth, kFavoriteCardGap);
+  check(columns == 2, "two favorite cards per row in an 800 DIP window");
+  float width = gridCardWidth(489.0f, columns, kFavoriteCardGap);
+  check(closeTo(width, (489.0f - kFavoriteCardGap) / 2.0f), "cards fill the row");
+  check(width >= 1.3f * 168.0f, "cards are about 1.3 times the v1.9.0 minimum");
+  check(gridColumns(450.0f, kFavoriteCardMinWidth, kFavoriteCardGap) == 1,
+        "a narrower column reflows to one card");
+  check(gridColumns(1339.0f, kFavoriteCardMinWidth, kFavoriteCardGap) == 5,
+        "a 1650 DIP window shows five cards per row");
   check(gridColumns(120.0f, kFavoriteCardMinWidth, kFavoriteCardGap) == 1,
         "a very narrow column keeps one card");
   check(closeTo(gridContentHeight(3, 3, kFavoriteCardHeight, kFavoriteCardGap), kFavoriteCardHeight),

@@ -322,15 +322,20 @@ inline std::wstring twentyFourHourTime(int hour, int minute)
 // The Recent Connections table: a header row and one row per host, in DIPs
 // from the top left corner of the table.
 
-const float kTableHeaderHeight = 32.0f;
-const float kTableRowHeight = 32.0f;
+const float kTableHeaderHeight = 40.0f;
+const float kTableRowHeight = 44.0f;
 // Room at the right of a row for its menu button.
-const float kTableMenuWidth = 44.0f;
+const float kTableMenuWidth = 52.0f;
 // Space before the monitor icon of the Name column.
-const float kTablePadding = 16.0f;
+const float kTablePadding = 18.0f;
+
+// A table narrower than this is compact: no Address column (the address
+// goes under the name, on a second line) and the status as a dot only.
+const float kTableCompactWidth = 640.0f;
 
 // Left edges of the columns of a table width wide, from its left edge; the
-// menu column is the last kTableMenuWidth DIPs.
+// menu column is the last kTableMenuWidth DIPs. In a compact table the
+// Address column is empty (address == lastConnected).
 struct TableColumns
 {
   float name;
@@ -338,15 +343,23 @@ struct TableColumns
   float lastConnected;
   float status;
   float menu;
+  bool compact;
 };
 
 inline TableColumns tableColumns(float width)
 {
   TableColumns columns;
   columns.name = kTablePadding;
-  columns.address = width * 0.30f;
-  columns.lastConnected = width * 0.54f;
-  columns.status = width * 0.77f;
+  columns.compact = width < kTableCompactWidth;
+  if (columns.compact) {
+    columns.address = width * 0.52f;
+    columns.lastConnected = columns.address;
+    columns.status = width * 0.82f;
+  } else {
+    columns.address = width * 0.30f;
+    columns.lastConnected = width * 0.54f;
+    columns.status = width * 0.77f;
+  }
   columns.menu = (std::max)(columns.status, width - kTableMenuWidth);
   return columns;
 }
