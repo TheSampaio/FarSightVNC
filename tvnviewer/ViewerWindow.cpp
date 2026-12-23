@@ -53,6 +53,7 @@
 //
 
 #include "client-config-lib/HostMetadata.h"
+#include "shell/HostDisplay.h"
 #include "config-lib/IniFileSettingsManager.h"
 #include "gui/DpiUtils.h"
 #include "util/Exception.h"
@@ -1329,7 +1330,7 @@ void ViewerWindow::showConnectingPanel()
   content.glyph = attempt > 0 ? kGlyphRefresh : kGlyphMonitor;
   content.danger = false;
   content.title = attempt > 0 ? L"Reconnecting\x2026" : L"Connecting\x2026";
-  StringStorage host = m_conData->getDisplayHost();
+  StringStorage host = panelAddress();
   content.host = host.getString();
   if (attempt > 0) {
     ReconnectPolicy policy;
@@ -1495,7 +1496,7 @@ void ViewerWindow::showPasswordRetry()
     m_statusPanel.hide();
   }
   m_statusMode = STATUS_NONE;
-  StringStorage host = m_conData->getDisplayHost();
+  StringStorage host = panelAddress();
   m_passwordPanel.show(host.getString());
   m_passwordPanel.setError(kWrongPassword);
   onSize(0, 0);
@@ -1532,7 +1533,7 @@ bool ViewerWindow::showEndMessage(int icon, wchar_t glyph, bool danger, const wc
   content.glyph = glyph;
   content.danger = danger;
   content.title = title;
-  StringStorage host = m_conData->getDisplayHost();
+  StringStorage host = panelAddress();
   content.host = host.getString();
   content.detail = text != 0 ? text : _T("");
   SessionStatusPanel::Button close = { STATUS_BUTTON_CLOSE, L"Close", true };
@@ -1553,7 +1554,7 @@ void ViewerWindow::showAuthErrorPanel()
   content.glyph = kGlyphError;
   content.danger = true;
   content.title = L"Authentication failed";
-  StringStorage host = m_conData->getDisplayHost();
+  StringStorage host = panelAddress();
   content.host = host.getString();
   content.detail = m_error.getMessage();
   if (m_conData->isIncoming()) {
@@ -1673,7 +1674,7 @@ bool ViewerWindow::offerReconnect(bool sessionWasEstablished, const StringStorag
       swprintf_s(title, L"Reconnection attempt %u failed", attemptsMade);
       content.title = title;
     }
-    StringStorage host = m_conData->getDisplayHost();
+    StringStorage host = panelAddress();
     content.host = host.getString();
     content.detail = reason->getString();
     content.note = reconnectNote(m_reconnectShownSeconds);
@@ -1854,7 +1855,7 @@ bool ViewerWindow::onPasswordPrompt(WPARAM serial)
   if (frameWasHidden) {
     showConnecting();
   }
-  StringStorage host = m_conData->getDisplayHost();
+  StringStorage host = panelAddress();
   // The password panel takes the place of the connecting panel for a
   // while (hidePasswordPanel() shows it again).
   if (m_statusPanel.isShown()) {
@@ -1958,8 +1959,12 @@ void ViewerWindow::onConnected(RfbOutputGate *output)
     m_conData->getReducedHost(&host);
     StringStorage address = HostMetadata::canonicalAddress(host.getString(), m_conData->getPort());
     if (!address.isEmpty()) {
-      HostMetadata().setLastConnected(address.getString(),
-                                      static_cast<unsigned long long>(_time64(0)));
+      HostMetadata metadata;
+      metadata.setLastConnected(address.getString(), static_cast<unsigned long long>(_time64(0)));
+      // The desktop name of the server (TightVNC: the computer name) names the
+      // computer on the Home cards, also when it is reached by its IP address.
+      StringStorage desktopName = m_viewerCore->getRemoteDesktopName();
+      metadata.setMachineName(address.getString(), desktopName.getString());
     }
   }
 
@@ -2265,20 +2270,57 @@ void ViewerWindow::onToolbarMenu(SessionAction action, const RECT &anchor)
 
 StringStorage ViewerWindow::formatSessionName() const
 {
-  if (!m_conData->getHost().isEmpty()) {
-    StringStorage host;
-    m_conData->getReducedHost(&host);
-    StringStorage key = HostMetadata::canonicalAddress(host.getString(), m_conData->getPort());
-    StringStorage nickname;
-    if (!key.isEmpty() && HostMetadata().getLabel(key.getString(), &nickname) && !nickname.isEmpty()) {
-      return nickname;
-    }
-  }
+  // What the session showed before the machine name: the desktop name, else
+  // the host.
   StringStorage desktopName = m_viewerCore->getRemoteDesktopName();
   if (desktopName.isEmpty() && !m_conData->getHost().isEmpty()) {
     desktopName = m_conData->getDisplayHost();
   }
-  return desktopName;
+  if (m_conData->getHost().isEmpty()) {
+    return desktopName;
+  }
+  StringStorage host;
+  m_conData->getReducedHost(&host);
+  StringStorage key = HostMetadata::canonicalAddress(host.getString(), m_conData->getPort());
+  StringStorage nickname;
+  if (!key.isEmpty()) {
+    HostMetadata().getLabel(key.getString(), &nickname);
+  }
+  std::wstring title = fsv::shell::sessionTitle(nickname.getString(), machineName(), host.getString(),
+                                                desktopName.getString());
+  return StringStorage(title.c_str());
+}
+
+std::wstring ViewerWindow::machineName() const
+{
+  if (m_conData->isIncoming() || m_conData->getHost().isEmpty()) {
+    return std::wstring();
+  }
+  StringStorage host;
+  m_conData->getReducedHost(&host);
+  StringStorage key = HostMetadata::canonicalAddress(host.getString(), m_conData->getPort());
+  StringStorage stored;
+  StringStorage dns;
+  unsigned long long checked = 0;
+  if (!key.isEmpty()) {
+    HostMetadata metadata;
+    metadata.getMachineName(key.getString(), &stored);
+    metadata.getDnsName(key.getString(), &dns, &checked);
+  }
+  StringStorage live = m_viewerCore->getRemoteDesktopName();
+  return fsv::shell::chooseMachineName(
+    live.getString(), fsv::shell::chooseMachineName(stored.getString(), dns.getString()));
+}
+
+StringStorage ViewerWindow::panelAddress() const
+{
+  if (m_conData->isIncoming() || m_conData->getHost().isEmpty()) {
+    return m_conData->getDisplayHost();
+  }
+  StringStorage host;
+  m_conData->getReducedHost(&host);
+  std::wstring text = fsv::shell::panelAddress(machineName(), host.getString(), m_conData->getPort());
+  return StringStorage(text.c_str());
 }
 
 StringStorage ViewerWindow::formatWindowName() const

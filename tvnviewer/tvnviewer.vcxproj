@@ -342,6 +342,7 @@
     <ClCompile Include="ViewerWindow.cpp" />
     <ClCompile Include="shell\HomePage.cpp" />
     <ClCompile Include="shell\OnlineProbe.cpp" />
+    <ClCompile Include="shell\NameLookup.cpp" />
     <ClCompile Include="shell\PasswordPanel.cpp" />
     <ClCompile Include="shell\SessionStatusPanel.cpp" />
     <ClCompile Include="shell\OptionsDrawer.cpp" />
@@ -410,6 +411,7 @@
     <ClInclude Include="shell\HomeLayout.h" />
     <ClInclude Include="shell\HomePage.h" />
     <ClInclude Include="shell\OnlineProbe.h" />
+    <ClInclude Include="shell\NameLookup.h" />
     <ClInclude Include="shell\OnlineProbeSchedule.h" />
     <ClInclude Include="shell\HomeTab.h" />
     <ClInclude Include="shell\SessionHost.h" />
@@ -421,6 +423,7 @@
     <ClInclude Include="shell\TabStripLayout.h" />
     <ClInclude Include="shell\FrameGeometry.h" />
     <ClInclude Include="shell\TabClosePolicy.h" />
+    <ClInclude Include="shell\HostDisplay.h" />
     <ClInclude Include="shell\ReconnectTab.h" />
     <ClInclude Include="shell\ShellShortcuts.h" />
     <ClInclude Include="shell\ShellWindow.h" />

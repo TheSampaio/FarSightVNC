@@ -89,6 +89,32 @@ void testHostMetadata(void (*check)(bool, const char *))
         "last connection keeps 64 bits");
   check(!store.getLastConnected(_T("other:5900"), &when), "other host has no time");
 
+  // Machine name from ServerInit and from the reverse DNS.
+  StringStorage machine;
+  StringStorage dns;
+  unsigned long long checked = 0;
+  check(!store.getMachineName(address, &machine), "no machine name before a connection");
+  check(!store.getDnsName(address, &dns, &checked), "no DNS lookup recorded yet");
+  store.setMachineName(address, _T("NDS-004"));
+  check(store.getMachineName(address, &machine) && machine == StringStorage(_T("NDS-004")),
+        "machine name kept");
+  store.setMachineName(address, _T(""));
+  check(store.getMachineName(address, &machine) && machine == StringStorage(_T("NDS-004")),
+        "an empty machine name does not replace the one kept");
+  store.setMachineName(address, _T("NDS-004B"));
+  check(store.getMachineName(address, &machine) && machine == StringStorage(_T("NDS-004B")),
+        "machine name replaced");
+  store.setDnsName(address, _T("nds-004"), 1764950000ULL);
+  check(store.getDnsName(address, &dns, &checked) && dns == StringStorage(_T("nds-004")) &&
+        checked == 1764950000ULL, "DNS name and time kept");
+  store.setDnsName(address, _T(""), 1764960000ULL);
+  check(store.getDnsName(address, &dns, &checked) && dns.isEmpty() && checked == 1764960000ULL,
+        "a lookup that found nothing is recorded with its time");
+  check(store.getMachineName(address, &machine) && machine == StringStorage(_T("NDS-004B")),
+        "the DNS lookup leaves the ServerInit name alone");
+  check(store.getLabel(address, &label) == false, "the machine names are not the label");
+  check(!store.getMachineName(_T("other:5900"), &machine), "other host has no machine name");
+
   store.setOnlineStatusShown(false);
   check(!store.isOnlineStatusShown(), "online status can be hidden");
   store.setOnlineStatusShown(true);

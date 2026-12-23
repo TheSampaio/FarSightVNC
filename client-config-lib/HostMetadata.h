@@ -33,6 +33,11 @@
  * TightVNC Viewer:
  *   Hosts\<address>\Label          REG_SZ, absent without a label
  *   Hosts\<address>\LastConnected  REG_QWORD, Unix time in seconds (UTC)
+ *   Hosts\<address>\MachineName    REG_SZ, the desktop name the server sent in
+ *                                  ServerInit (TightVNC: the computer name)
+ *   Hosts\<address>\MachineNameDns REG_SZ, the short name that the reverse DNS
+ *                                  gave an IP address (may be empty: none found)
+ *   Hosts\<address>\MachineNameDnsChecked REG_QWORD, Unix time of that lookup
  *   ShowOnlineStatus               REG_DWORD, 1 or 0 (absent: shown)
  * where <address> is canonicalAddress() of the computer, so the hosts
  * "Host:1", "host:5901" and "host::5901" share their data.
@@ -61,12 +66,26 @@ public:
   bool getLastConnected(const TCHAR *address, unsigned long long *unixSeconds) const;
   void setLastConnected(const TCHAR *address, unsigned long long unixSeconds) const;
 
+  // The name of the computer as its server sent it. Empty names are not kept.
+  bool getMachineName(const TCHAR *address, StringStorage *name) const;
+  void setMachineName(const TCHAR *address, const TCHAR *name) const;
+
+  // The name of the computer from the reverse DNS lookup of its IP address
+  // and the Unix time of that lookup. False when no lookup was recorded; name
+  // is empty when it found none.
+  bool getDnsName(const TCHAR *address, StringStorage *name, unsigned long long *checkedAt) const;
+  void setDnsName(const TCHAR *address, const TCHAR *name, unsigned long long checkedAt) const;
+
   // "Show online status of saved computers" (Settings); on by default.
   bool isOnlineStatusShown() const;
   void setOnlineStatusShown(bool shown) const;
 
 private:
   StringStorage hostKeyPath(const TCHAR *address) const;
+  bool readString(const TCHAR *address, const TCHAR *valueName, StringStorage *value) const;
+  void writeString(const TCHAR *address, const TCHAR *valueName, const TCHAR *value) const;
+  bool readQword(const TCHAR *address, const TCHAR *valueName, unsigned long long *value) const;
+  void writeQword(const TCHAR *address, const TCHAR *valueName, unsigned long long value) const;
 
   StringStorage m_registryPath;
 };

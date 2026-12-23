@@ -100,6 +100,9 @@
     <ClCompile Include="shell\OnlineProbe.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="shell\NameLookup.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="shell\SessionActionStrip.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -291,6 +294,9 @@
     <ClInclude Include="shell\OnlineProbe.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="shell\NameLookup.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="shell\OnlineProbeSchedule.h">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -322,6 +328,9 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="shell\TabClosePolicy.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="shell\HostDisplay.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="shell\ReconnectTab.h">

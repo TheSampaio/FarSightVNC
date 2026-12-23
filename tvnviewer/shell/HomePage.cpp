@@ -21,6 +21,7 @@
 #include "HomeCardText.h"
 #include "HomeLayout.h"
 #include "HostAddress.h"
+#include "HostDisplay.h"
 #include "SettingsSections.h"
 
 #include "gui/d2d/Theme.h"
@@ -225,6 +226,9 @@ enum MenuCommand
 // Results of the online probes (OnlineProbe), and the timer that checks
 // whether a round is due (the rounds themselves are kProbeIntervalMs apart).
 const UINT kProbeMessage = WM_APP + 1;
+// Results of the reverse DNS lookups (NameLookup); at most this many at once.
+const UINT kNameLookupMessage = WM_APP + 2;
+const size_t kMaxNameLookups = 8;
 const UINT_PTR kProbeTimer = 1;
 const UINT kProbeTimerMs = 5000;
 // How long a connection started from the page blocks another one (a double
@@ -354,6 +358,7 @@ HomePage::HomePage(HWND shell, HomeActions *actions)
   }
   m_chrome.attach(m_hwnd, DpiUtils::getDpiForWindow(m_hwnd));
   m_probe.reset(new OnlineProbe(m_hwnd, kProbeMessage));
+  m_nameLookup.reset(new NameLookup(m_hwnd, kNameLookupMessage));
   SetTimer(m_hwnd, kProbeTimer, kProbeTimerMs, 0);
   createEdit();
   loadHosts();
@@ -368,6 +373,9 @@ HomePage::~HomePage()
   if (m_probe) {
     // The probes still running drop their results.
     m_probe->detach();
+  }
+  if (m_nameLookup) {
+    m_nameLookup->detach();
   }
   if (m_hwnd != 0) {
     KillTimer(m_hwnd, kProbeTimer);
@@ -506,6 +514,9 @@ LRESULT HomePage::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
     break;
   case kProbeMessage:
     onProbeResult(reinterpret_cast<OnlineProbeResult *>(lParam));
+    return 0;
+  case kNameLookupMessage:
+    onNameLookupResult(reinterpret_cast<NameLookupResult *>(lParam));
     return 0;
   case WM_ERASEBKGND:
     return 1;
@@ -863,7 +874,6 @@ void HomePage::loadHosts()
       row.name = row.host;
     }
     row.port = data.getPort();
-    row.address = row.name + L":" + std::to_wstring(row.port);
     row.tunneled = row.host.find(L'/') != std::wstring::npos;
     StringStorage key = HostMetadata::canonicalAddress(reduced.getString(), row.port);
     row.key = toWide(key.getString());
@@ -874,6 +884,17 @@ void HomePage::loadHosts()
     row.lastConnected = 0;
     row.hasLastConnected = !key.isEmpty() &&
                            metadata.getLastConnected(key.getString(), &row.lastConnected);
+    // The machine name: from ServerInit, else from the reverse DNS.
+    StringStorage serverName;
+    StringStorage dnsName;
+    row.hasServerName = !key.isEmpty() && metadata.getMachineName(key.getString(), &serverName);
+    row.dnsChecked = 0;
+    if (!key.isEmpty()) {
+      metadata.getDnsName(key.getString(), &dnsName, &row.dnsChecked);
+    }
+    row.machine = fsv::shell::chooseMachineName(toWide(serverName.getString()),
+                                                toWide(dnsName.getString()));
+    updateRowTexts(row);
     m_hosts.push_back(row);
   }
   if (m_hostFocus >= m_hosts.size()) {
@@ -1779,10 +1800,57 @@ void HomePage::endLabelEdit(bool save)
     for (size_t i = 0; i < m_hosts.size(); i++) {
       if (m_hosts[i].key == m_labelKey) {
         m_hosts[i].label = text;
+        updateRowTexts(m_hosts[i]);
       }
     }
   }
   m_labelKey.clear();
+  invalidate();
+}
+
+void HomePage::updateRowTexts(HostRow &row)
+{
+  row.title = fsv::shell::cardTitle(row.label, row.machine, row.name);
+  row.address = fsv::shell::cardAddress(row.label, row.machine, row.name, row.port);
+}
+
+void HomePage::startNameLookups()
+{
+  if (m_hwnd == 0 || !m_nameLookup) {
+    return;
+  }
+  unsigned long long now = static_cast<unsigned long long>(_time64(0));
+  for (size_t i = 0; i < m_hosts.size() && m_lookingUp.size() < kMaxNameLookups; i++) {
+    const HostRow &row = m_hosts[i];
+    if (row.key.empty() || row.tunneled || m_lookingUp.count(row.key) != 0 ||
+        !fsv::shell::dnsLookupDue(row.name, row.hasServerName, row.dnsChecked, now)) {
+      continue;
+    }
+    m_lookingUp.insert(row.key);
+    m_nameLookup->lookup(row.key, row.name);
+  }
+}
+
+void HomePage::onNameLookupResult(NameLookupResult *result)
+{
+  std::unique_ptr<NameLookupResult> owned(result);
+  if (result == 0) {
+    return;
+  }
+  m_lookingUp.erase(result->address);
+  // Recorded even when nothing was found: the lookup runs once a day.
+  unsigned long long now = static_cast<unsigned long long>(_time64(0));
+  StringStorage key = toStorage(result->address);
+  StringStorage name = toStorage(result->name);
+  HostMetadata().setDnsName(key.getString(), name.getString(), now);
+  for (size_t i = 0; i < m_hosts.size(); i++) {
+    if (m_hosts[i].key == result->address) {
+      m_hosts[i].dnsChecked = now;
+      m_hosts[i].machine = fsv::shell::chooseMachineName(
+        m_hosts[i].hasServerName ? m_hosts[i].machine : std::wstring(), result->name);
+      updateRowTexts(m_hosts[i]);
+    }
+  }
   invalidate();
 }
 
@@ -1791,6 +1859,7 @@ void HomePage::updateOnlineStatus(fsv::shell::ProbeTrigger trigger)
   if (m_hwnd == 0 || !m_probe) {
     return;
   }
+  startNameLookups();
   // Only the favorites show a status, and only while the setting is on and
   // the page is on screen.
   HWND root = GetAncestor(m_hwnd, GA_ROOT);
@@ -2369,8 +2438,7 @@ void HomePage::paintHost(size_t index)
   float textLeft = rect.left + kCardPadding;
   float textRight = rect.right - kCardPadding;
   float nameTop = icon.bottom + 12.0f;
-  const std::wstring &name = row.label.empty() ? row.name : row.label;
-  m_chrome.drawText(name.c_str(), D2D1::RectF(textLeft, nameTop, textRight, nameTop + 22.0f),
+  m_chrome.drawText(row.title.c_str(), D2D1::RectF(textLeft, nameTop, textRight, nameTop + 22.0f),
                     theme.text, kCardNameSize, DWRITE_FONT_WEIGHT_BOLD);
   m_chrome.drawText(row.address.c_str(),
                     D2D1::RectF(textLeft, nameTop + 22.0f, textRight, nameTop + 42.0f),

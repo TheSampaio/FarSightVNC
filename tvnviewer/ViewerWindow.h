@@ -420,6 +420,13 @@ private:
   void adjustWindowSize();
   // Remote desktop name, or the host while it is unknown (tab title).
   StringStorage formatSessionName() const;
+  // The name of the computer: what its server sent in ServerInit (this
+  // session or an earlier one), else what the reverse DNS gave; empty when
+  // unknown or for an incoming connection.
+  std::wstring machineName() const;
+  // The computer as the connecting, password and reconnect panels name it:
+  // the machine name, a middle dot and "host:port" when the name is known, else "host:port".
+  StringStorage panelAddress() const;
   StringStorage formatWindowName() const;
   // formatWindowName() with the connection state when it is not "connected".
   StringStorage formatWindowTitle() const;

@@ -22,6 +22,7 @@
 
 #include "ConnectionOptionsView.h"
 #include "HomeActions.h"
+#include "NameLookup.h"
 #include "OnlineProbe.h"
 #include "OnlineProbeSchedule.h"
 #include "client-config-lib/ConnectionConfig.h"
@@ -127,7 +128,12 @@ private:
   {
     std::wstring host;     // As saved and connected to.
     std::wstring name;     // Host without the port.
-    std::wstring address;  // "host:port", as shown.
+    std::wstring address;  // Second line of the card ("host:port", HostDisplay.h).
+    std::wstring title;    // First line of the card.
+    // The computer's own name: ServerInit's, else the reverse DNS's.
+    std::wstring machine;
+    bool hasServerName;
+    unsigned long long dnsChecked;  // Unix time of the reverse DNS lookup, 0 = never.
     // HostMetadata::canonicalAddress(): the key of its label, last
     // connection and online status; empty when the host cannot be parsed.
     std::wstring key;
@@ -232,6 +238,11 @@ private:
   // first probe of any card on screen without a status yet.
   void updateOnlineStatus(fsv::shell::ProbeTrigger trigger);
   void onProbeResult(OnlineProbeResult *result);
+  // The texts of a card from its label, machine name and host.
+  static void updateRowTexts(HostRow &row);
+  // Starts the reverse DNS lookup of the IP hosts that have no name yet.
+  void startNameLookups();
+  void onNameLookupResult(NameLookupResult *result);
   std::wstring fieldText() const;
   // Theme::changedMessage(): the GDI brush and the native field follow the
   // new palette, the drawn part is painted again.
@@ -327,6 +338,9 @@ private:
   // still running and the rounds.
   bool m_showStatus;
   std::unique_ptr<OnlineProbe> m_probe;
+  std::unique_ptr<NameLookup> m_nameLookup;
+  // Keys of the reverse DNS lookups in progress.
+  std::set<std::wstring> m_lookingUp;
   std::map<std::wstring, bool> m_online;
   std::set<std::wstring> m_probing;
   fsv::shell::ProbeRounds m_rounds;
