@@ -22,7 +22,7 @@
 // involved.
 //
 
-#include "viewer-security-test/SecurityTestHarness.h"
+#include "SecurityTestHarness.h"
 
 #include <stdio.h>
 

@@ -28,7 +28,7 @@
 // nothing is written into the repository or into a real user folder.
 //
 
-#include "viewer-security-test/SecurityTestHarness.h"
+#include "SecurityTestHarness.h"
 
 #include "file/File.h"
 #include "file/WinFileChannel.h"

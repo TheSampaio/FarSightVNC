@@ -33,7 +33,7 @@
 // by review, not by a test.
 //
 
-#include "viewer-security-test/SecurityTestHarness.h"
+#include "SecurityTestHarness.h"
 
 #include "io/DataInputStream.h"
 #include "io/IOException.h"

@@ -24,7 +24,7 @@
 // threads, no window; every wait has a time limit so a broken broker fails
 // instead of hanging the run.
 
-#include "viewer-security-test/SecurityTestHarness.h"
+#include "SecurityTestHarness.h"
 #include "viewer/PasswordPromptBroker.h"
 
 #include <atomic>

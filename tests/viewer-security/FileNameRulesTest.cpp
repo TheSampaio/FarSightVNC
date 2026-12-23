@@ -22,7 +22,7 @@
 // functions over strings: no file is created, written or deleted.
 //
 
-#include "viewer-security-test/SecurityTestHarness.h"
+#include "SecurityTestHarness.h"
 
 #include "util/WindowsFileName.h"
 

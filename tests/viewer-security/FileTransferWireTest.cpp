@@ -29,7 +29,7 @@
 // viewer-clipboard-files-test drives the clipboard messages.
 //
 
-#include "viewer-security-test/SecurityTestHarness.h"
+#include "SecurityTestHarness.h"
 
 #include "ft-client/DownloadOperation.h"
 #include "ft-client/FileTransferMessageProcessor.h"

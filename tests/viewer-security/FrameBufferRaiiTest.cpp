@@ -22,7 +22,7 @@
 // section.
 //
 
-#include "viewer-security-test/SecurityTestHarness.h"
+#include "SecurityTestHarness.h"
 
 #include "rfb/FrameBuffer.h"
 #include "rfb/PixelFormat.h"
