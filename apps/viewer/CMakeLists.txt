@@ -27,6 +27,7 @@ add_executable(tvnviewer WIN32
   TvnViewer.cpp
   UpdateController.cpp
   UpdateDialog.cpp
+  UpdateHeaderView.cpp
   ViewerCmdLine.cpp
   ViewerCollector.cpp
   ViewerInstance.cpp

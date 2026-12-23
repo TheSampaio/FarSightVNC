@@ -4,6 +4,13 @@
 // The update notification dialog: one modeless window that walks through
 // checking, available, downloading and ready (and the failure states). It
 // holds no update logic; UpdateController feeds it and receives its requests.
+//
+// The top of the window is drawn in the theme of the viewer
+// (UpdateHeaderView): the title and the message of the state, the installed
+// and the new version, the steps download, verify and install, and a
+// progress bar with its status. Under it come the release notes (a RichEdit
+// that renders the Markdown), the options of the checks and the buttons of
+// the state, which are native controls with the themed colors.
 
 #ifndef _UPDATE_DIALOG_H_
 #define _UPDATE_DIALOG_H_
@@ -13,7 +20,10 @@
 #include "DialogTheme.h"
 #include "MarkdownRichEdit.h"
 
+#include "UpdateHeaderView.h"
+
 #include <cstdint>
+#include <memory>
 #include <string>
 
 class UpdateDialog : public BaseDialog
@@ -57,8 +67,11 @@ public:
     virtual void onUpdateDownloadRequested() = 0;
     virtual void onUpdateCancelDownload() = 0;
     virtual void onUpdateCancelStaged() = 0;
-    // "Restart and Install Now" in the Ready state.
+    // "Restart and install" in the Ready state.
     virtual void onUpdateRestartRequested() = 0;
+    // "Try again" after a failed check (a new check) or a failed download
+    // (the download again).
+    virtual void onUpdateRetryRequested() = 0;
     virtual void onUpdateSkipRequested() = 0;
     virtual void onUpdateAutoCheckToggled(bool enabled) = 0;
     virtual void onUpdatePrereleaseToggled(bool enabled) = 0;
@@ -90,12 +103,27 @@ protected:
 
 private:
   void apply();
-  void layout(const UINT *buttons, int buttonCount, UINT defaultButton, int contentBottom);
+  // The drawn part for the current state.
+  UpdateHeaderView::Model headerModel() const;
   void showControl(UINT id, bool visible);
-  void moveControl(UINT id, int x, int y, int width, int height);
+  // Places a control at a rectangle in DIPs of the client area.
+  void place(UINT id, float x, float y, float width, float height);
   void setText(UINT id, const std::wstring &text);
-  void updateProgressControls();
+  HWND window() const;
+  // DIPs to pixels at the DPI of the window.
+  int px(float dips) const;
+  float contentWidth() const;
+  // Width in DIPs of a button (its text and padding) or a check box.
+  float buttonWidth(UINT id) const;
+  float checkWidth(UINT id) const;
+  // The fonts of the controls at the DPI of the window.
+  void updateFonts();
+  void deleteFonts();
+  // Over the owner shell, or the work area of the monitor.
+  void centerWindow();
   void openUrl(const std::wstring &url);
+  // NM_CUSTOMDRAW of the main button of the state (m_primary).
+  LRESULT paintPrimary(const NMCUSTOMDRAW *draw);
   // Release notes: a RichEdit that renders the Markdown replaces the plain
   // EDIT of the template when msftedit.dll is available.
   void createNotesControl();
@@ -109,7 +137,6 @@ private:
   bool m_includePrereleases;
   std::uint64_t m_received;
   std::uint64_t m_total;
-  bool m_marquee;
   HWND m_owner;
   MarkdownRichEdit m_notesView;
   bool m_richNotes;
@@ -117,6 +144,15 @@ private:
   fsv::update::Document m_notes;
   // Colors of the current theme (Light, Dark or Auto) on the dialog.
   DialogTheme m_theme;
+  std::unique_ptr<UpdateHeaderView> m_header;
+  HFONT m_font;
+  HFONT m_headingFont;
+  HFONT m_boldFont = 0;
+  UINT m_fontDpi = 0;
+  // Placed over its owner once after it was created.
+  bool m_centered;
+  // The button drawn as the main action, 0 for none.
+  UINT m_primary = 0;
 };
 
 #endif

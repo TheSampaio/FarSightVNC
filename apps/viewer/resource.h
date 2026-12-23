@@ -199,6 +199,8 @@
 #define IDC_UPDATE_CANCEL_DOWNLOAD      1121
 #define IDC_UPDATE_CANCEL_STAGED        1122
 #define IDC_UPDATE_RESTART              1123
+// Created at run time by UpdateDialog (not in the dialog template).
+#define IDC_UPDATE_RETRY                1150
 #define IDC_CLIPPASTE_STATUS            1124
 #define IDC_CLIPPASTE_PROGRESS          1125
 #define IDC_AUTH_HEADING                1126

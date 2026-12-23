@@ -511,6 +511,22 @@ struct UpdateController::Impl : public UpdateDialog::Host
     host->updateCloseAllWindows();
   }
 
+  void onUpdateRetryRequested()
+  {
+    if (busy || !available) {
+      return;
+    }
+    // A failed download is tried again; anything else checks again.
+    if (dialog.state() == UpdateDialog::State::StageFailed && release) {
+      onUpdateDownloadRequested();
+      return;
+    }
+    settings = store.load();
+    presentDialog(UpdateDialog::State::Checking, L"Checking for updates...",
+                  UpdateDialog::Focus::Keep);
+    startCheck(true);
+  }
+
   // Each change reloads the stored settings first and saves only its own
   // value, so a schedule saved meanwhile (worker thread, other process) is kept.
   void onUpdateSkipRequested()
@@ -701,10 +717,71 @@ void UpdateController::onDeferredTimer()
   d.presentDialog(waiting.first, waiting.second, UpdateDialog::Focus::NoActivate);
 }
 
+#ifdef _DEBUG
+namespace {
+
+// Debug builds only: FARSIGHTVNC_UPDATE_PREVIEW=<state> makes Check for
+// Updates show that state of the update window with sample data, without
+// any request, so its layout can be looked at (checking, uptodate, failed,
+// disabled, available, downloading, verifying, ready, stagefailed, updated).
+bool showPreview(UpdateDialog &dialog, HWND owner)
+{
+  wchar_t name[32] = L"";
+  if (GetEnvironmentVariableW(L"FARSIGHTVNC_UPDATE_PREVIEW", name, 32) == 0) {
+    return false;
+  }
+  std::wstring state(name);
+  UpdateDialog::AvailableInfo info;
+  info.currentVersion = L"1.9.0";
+  info.availableVersion = L"1.10.0";
+  info.releaseDate = L"2026-12-23";
+  info.channel = L"stable";
+  info.notesMarkdown =
+    "## What changed\n\n- A larger Home page.\n- Search by nickname from Home.\n"
+    "- The interface in Brazilian Portuguese.\n- A new update window.\n\n"
+    "## Not verified\n\n- Windows 10 1607.\n";
+  info.releaseUrl = L"https://github.com/TheSampaio/FarSightVNC/releases/tag/v1.10.0";
+  dialog.setOptions(true, false);
+  dialog.setOwner(owner);
+  dialog.setAvailable(info);
+  using S = UpdateDialog::State;
+  using F = UpdateDialog::Focus;
+  if (state == L"checking") {
+    dialog.present(S::Checking, L"", F::Activate);
+  } else if (state == L"uptodate") {
+    dialog.present(S::UpToDate, L"FarSightVNC 1.9.0 is the latest version for the stable channel.", F::Activate);
+  } else if (state == L"failed") {
+    dialog.present(S::Failed, L"FarSightVNC could not reach GitHub. Check your internet connection and try again.", F::Activate);
+  } else if (state == L"disabled") {
+    dialog.present(S::Disabled, L"Update checks are disabled by your administrator.", F::Activate);
+  } else if (state == L"downloading" || state == L"verifying") {
+    dialog.present(S::Downloading, L"", F::Activate);
+    std::uint64_t total = 10 * 1024 * 1024 + 512 * 1024;
+    dialog.setProgress(state == L"verifying" ? total : total * 2 / 5, total);
+  } else if (state == L"ready") {
+    dialog.present(S::Ready, L"FarSightVNC 1.10.0 has been downloaded and verified.", F::Activate);
+  } else if (state == L"stagefailed") {
+    dialog.present(S::StageFailed, L"The downloaded update failed verification and was discarded.", F::Activate);
+  } else if (state == L"updated") {
+    dialog.present(S::Updated, L"FarSightVNC was updated to 1.10.0.", F::Activate);
+  } else {
+    dialog.present(S::Available, L"", F::Activate);
+  }
+  return true;
+}
+
+}
+#endif
+
 void UpdateController::requestManualCheck()
 {
   Impl &d = *m_impl;
   d.ensureInitialized();
+#ifdef _DEBUG
+  if (showPreview(d.dialog, d.dialogOwner())) {
+    return;
+  }
+#endif
   if (!d.available) {
     MessageBoxW(0, L"Update checks are not available in this build of FarSightVNC.",
                 L"FarSightVNC", MB_OK | MB_ICONINFORMATION);
