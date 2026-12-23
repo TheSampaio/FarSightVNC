@@ -128,6 +128,12 @@ inline bool scrollThumb(float scroll, float content, float viewport, float minTh
 // stretched to fill the row. Grid coordinates start at the top left corner of
 // the first card (unscrolled).
 
+// The cards of the Favorites grid: three columns at the 540 DIP wide content
+// of the reference window (FarSightVNC v1.9.0), more in a wider one.
+const float kFavoriteCardMinWidth = 168.0f;
+const float kFavoriteCardHeight = 124.0f;
+const float kFavoriteCardGap = 14.0f;
+
 // Columns of cards of at least minCard (plus gap between them) in width;
 // never fewer than one, so a narrow window shows one squeezed column.
 inline int gridColumns(float width, float minCard, float gap)

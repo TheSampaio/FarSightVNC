@@ -22,6 +22,7 @@
 // Modified for FarSightVNC on 2026-11-23: tab keyboard shortcuts (onShortcutKey()).
 // Modified for FarSightVNC on 2026-12-05: the tab shortcuts also work on a session tab whose password panel is up.
 // Modified for FarSightVNC on 2026-12-22: the framed window fills the work area of the monitor, not the whole monitor (taskbar stays visible).
+// Modified for FarSightVNC on 2026-12-23: the Home tab is titled "FarSightVNC"; each tab gets its icon in the title bar.
 //
 
 #include "ShellWindow.h"
@@ -55,7 +56,7 @@ const TCHAR kShellProperty[] = _T("FarSightVNC.ShellWindow");
 const int kTopResizeEdge = 5;
 // Title of the Home tab and size of the content of a new Home window, in
 // DIPs.
-const TCHAR kHomeTitle[] = _T("Home");
+const TCHAR kHomeTitle[] = _T("FarSightVNC");
 // Title of the Settings tab.
 const wchar_t kSettingsTitle[] = L"Settings";
 // Mark of the items the shell copies into its system menu (dwItemData).
@@ -706,7 +707,7 @@ void ShellWindow::updateTabTooltip()
   size_t index = m_titleBar.hoverTab();
   if (index != TitleBar::kNoTab && index < m_titleBar.tabCount()) {
     const std::wstring &title = m_titleBar.tabTitle(index);
-    float width = m_chrome.measureText(title.c_str(), currentTheme().fontSizeSmall);
+    float width = m_chrome.measureText(title.c_str(), currentTheme().fontSizeSmall + 1.0f);
     if (width > m_titleBar.tabLabelWidth(index)) {
       const D2D1_RECT_F &rect = m_titleBar.tabRect(index);
       tool.rect.left = m_chrome.dipsToPixels(rect.left);
@@ -1143,6 +1144,7 @@ void ShellWindow::openSettings(SettingsSectionId section)
 void ShellWindow::refreshTabBar()
 {
   std::vector<std::wstring> titles;
+  std::vector<int> icons;
   for (size_t i = 0; i < m_tabs.size(); i++) {
     const ShellTab *tab = m_tabs.at(i);
     std::wstring title = tab->tabTitle();
@@ -1150,8 +1152,10 @@ void ShellWindow::refreshTabBar()
       title = toWide(tab->windowTitle().getString());
     }
     titles.push_back(title);
+    icons.push_back(tab->isHome() ? TAB_ICON_APP
+                    : tab == m_settings ? TAB_ICON_SETTINGS : TAB_ICON_SESSION);
   }
-  m_titleBar.setTabs(titles, m_tabs.empty() ? 0 : m_tabs.activeIndex());
+  m_titleBar.setTabs(titles, icons, m_tabs.empty() ? 0 : m_tabs.activeIndex());
   updateTooltipRect();
   updateTabTooltip();
   invalidateTitleBar();

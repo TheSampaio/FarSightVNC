@@ -1,4 +1,4 @@
-FarSightVNC Viewer v1.8.0
+FarSightVNC Viewer v1.9.0
 ========================
 
 Cliente VNC para Windows baseado no TightVNC Viewer 2.8.90.
@@ -14,7 +14,7 @@ Correções de segurança na transferência de arquivos e um interruptor
 para ela (v1.4.0a). Abas no estilo navegador e o visual novo em todas as
 janelas, inclusive a de senha (v1.5.0a). Janela única com a identidade do
 FarSightVNC, nova tela inicial e painéis dentro da janela (v1.6.0a). Tudo
-das versões anteriores continua aqui. Ver O QUE MUDOU NA v1.8.0 abaixo.
+das versões anteriores continua aqui. Ver O QUE MUDOU NA v1.9.0 abaixo.
 
 
 *** MUDANÇA INCOMPATÍVEL na v1.0.0a (continua valendo) ***
@@ -91,6 +91,27 @@ pode ignorá-lo e manter os arquivos onde estão.
   documento (README.txt, ...) é gravado ali, então um README.txt seu continua
   como está.
 
+
+O QUE MUDOU NA v1.9.0
+---------------------
+- Home com visual novo. Um painel lateral em cores neutras reúne Home,
+  Favorites, Recent, Settings e, embaixo, Listening Mode com um botão de
+  liga/desliga. Uma barra de status mostra a versão (clique nela para abrir
+  Settings > Updates) e, com o modo escuta ligado, a porta em que ele escuta.
+- A Home mostra os favoritos em cartões com o status online, um botão de
+  play que conecta e um menu. Acima deles ficam uma caixa de busca e um
+  filtro All / Online / Offline.
+- A Home também mostra as cinco conexões mais recentes em uma tabela: nome,
+  endereço, última conexão e status. Clique em Name ou Last Connected para
+  ordenar. "See All" abre a lista completa.
+- Favorites e Recent no painel lateral mostram as listas completas, com
+  busca e filtro, na mesma aba.
+- O botão Connect fica sempre azul. Com o endereço vazio, ele leva o cursor
+  para o campo de endereço.
+- As abas têm ícone: o logo na aba Home, que agora se chama FarSightVNC, e um
+  monitor nas abas de sessão. Cada aba tem o seu botão de fechar.
+- Cores novas nos temas claro e escuro. O texto mantém contraste de pelo
+  menos 4,5:1.
 
 O QUE MUDOU NA v1.8.0
 ---------------------
