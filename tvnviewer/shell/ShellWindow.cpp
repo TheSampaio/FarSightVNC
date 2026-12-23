@@ -30,6 +30,7 @@
 #include "HomeTab.h"
 #include "ReconnectTab.h"
 #include "FrameGeometry.h"
+#include "TabClosePolicy.h"
 #include "ShellShortcuts.h"
 #include "../ViewerInstance.h"
 
@@ -900,8 +901,14 @@ void ShellWindow::removeTab(size_t index)
   }
   bool active = index == m_tabs.activeIndex();
   bool session = tab->asSession() != 0;
-  bool returnHome = !m_closingFrame && !tab->isHome() && tab != m_settings &&
-                    sessionCount() == 1;
+  // A session leaves its tab: back to Home (the Home tab that is there or a
+  // new one when it was the last session).
+  size_t homeTab = homeIndex();
+  fsv::shell::AfterSessionClosed next = fsv::shell::AfterSessionClosed::ActivateNeighbour;
+  if (!tab->isHome() && tab != m_settings) {
+    next = fsv::shell::afterSessionClosed(m_closingFrame, active, sessionCount(),
+                                          homeTab != TabModel::npos);
+  }
   if (tab == m_settings) {
     s_lastSection = m_settings->section();
     m_settings = 0;
@@ -918,19 +925,18 @@ void ShellWindow::removeTab(size_t index)
   if (session && view != 0) {
     DestroyWindow(view);
   }
-  if (returnHome) {
-    for (size_t i = 0; i < m_tabs.size(); i++) {
-      if (m_tabs.at(i)->isHome()) {
-        if (active) {
-          m_tabs.activate(i);
-          presentActive(0, false);
-        } else {
-          activateTab(i);
-          refreshTabBar();
-        }
-        return;
-      }
+  if (next == fsv::shell::AfterSessionClosed::ActivateHome) {
+    size_t home = homeIndex();
+    if (active) {
+      m_tabs.activate(home);
+      presentActive(0, false);
+    } else {
+      activateTab(home);
+      refreshTabBar();
     }
+    return;
+  }
+  if (next == fsv::shell::AfterSessionClosed::ShowHome) {
     showHome();
     return;
   }
@@ -984,27 +990,19 @@ void ShellWindow::showHome()
   InvalidateRect(m_hWnd, 0, FALSE);
 }
 
-bool ShellWindow::isShowingHome() const
-{
-  ShellTab *tab = m_tabs.active();
-  return tab != 0 && tab->isHome();
-}
-
-unsigned ShellWindow::activeTabId() const
-{
-  ShellTab *tab = m_tabs.active();
-  return tab != 0 ? tab->id() : 0;
-}
-
 bool ShellWindow::hasTab(unsigned id) const
 {
   return id != 0 && indexOfId(id) != TabModel::npos;
 }
 
-bool ShellWindow::hasHomeTab(unsigned id) const
+size_t ShellWindow::homeIndex() const
 {
-  size_t index = id != 0 ? indexOfId(id) : TabModel::npos;
-  return index != TabModel::npos && m_tabs.at(index)->isHome();
+  for (size_t i = 0; i < m_tabs.size(); i++) {
+    if (m_tabs.at(i)->isHome()) {
+      return i;
+    }
+  }
+  return TabModel::npos;
 }
 
 size_t ShellWindow::sessionCount() const
@@ -1427,7 +1425,8 @@ void ShellWindow::frameSessionEnded(const ShellTab *tab, bool reconnecting)
     return;
   }
   ShellTab *ended = m_tabs.at(index);
-  if (!reconnecting && (ended->isClosing() || sessionCount() == 1)) {
+  if (fsv::shell::endedSessionLeavesTab(reconnecting, ended->isClosing(), sessionCount(),
+                                        homeIndex() != TabModel::npos)) {
     removeTab(index);
     return;
   }

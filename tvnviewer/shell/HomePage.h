@@ -313,7 +313,10 @@ private:
   size_t m_hostFocus;
   bool m_trackingMouse;
   // A connection was asked for: the session replaces the page soon.
+  // A connection was just started from this page (until the session takes
+  // over the window or kConnectGuardMs pass).
   bool m_connecting;
+  DWORD m_connectTick;
   // Cleared by the destructor: the menu of a host runs a modal loop.
   std::shared_ptr<bool> m_alive;
 

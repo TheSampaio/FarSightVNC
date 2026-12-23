@@ -66,20 +66,15 @@ public:
   // Creates the tab of a session that is about to start, to be passed to its
   // ViewerInstance as the host, and then shown with attachSession(). With
   // replaceId the session takes the place of the tab with that id (the tab
-  // of a session that ended to reconnect, or a Home tab); else it is a new
-  // tab.
+  // of a session that ended to reconnect); else it is a new tab right after
+  // the active one (a session started from Home leaves the Home tab alone).
   SessionTab *beginSessionTab(unsigned replaceId = 0);
   // Shows the session of instance in tab, which beginSessionTab() returned.
   void attachSession(SessionTab *tab, ViewerInstance *instance);
   // Adds and activates a Home tab, opening the frame if necessary.
   void showHome();
-  // The active tab is a Home page.
-  bool isShowingHome() const;
-  // Id of the active tab, 0 when there is none.
-  unsigned activeTabId() const;
-  // The shell has a tab with this id, or a Home tab with it.
+  // The shell has a tab with this id.
   bool hasTab(unsigned id) const;
-  bool hasHomeTab(unsigned id) const;
   // Live sessions and sessions waiting to reconnect.
   size_t sessionCount() const;
   // The state of the application shown by the tabs changed.
@@ -151,6 +146,8 @@ private:
   // active one, or the frame has no other tab, or was never shown.
   bool isFrameOwner(const ShellTab *tab) const;
   size_t indexOfId(unsigned id) const;
+  // Index of the Home tab, TabModel::npos without one.
+  size_t homeIndex() const;
   // Adds tab after the active one and shows it, or puts it in the place of
   // the tab with replaceId (0: add). A new session is not "uncovered".
   void insertTab(std::unique_ptr<ShellTab> tab, unsigned replaceId);

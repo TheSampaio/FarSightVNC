@@ -6,6 +6,7 @@ add_executable(viewer-favorites-test
   TabStripLayoutTest.cpp
   FrameGeometryTest.cpp
   HostKeyTest.cpp
+  TabClosePolicyTest.cpp
   ShellShortcutsTest.cpp
   HostAddressTest.cpp
   HostMetadataTest.cpp

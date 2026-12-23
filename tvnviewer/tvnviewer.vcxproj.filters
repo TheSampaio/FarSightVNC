@@ -321,6 +321,9 @@
     <ClInclude Include="shell\FrameGeometry.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="shell\TabClosePolicy.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="shell\ReconnectTab.h">
       <Filter>Header Files</Filter>
     </ClInclude>

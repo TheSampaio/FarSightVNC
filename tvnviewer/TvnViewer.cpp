@@ -201,11 +201,9 @@ void TvnViewer::connectFromHome(HWND shell, const StringStorage *host,
 
   ConnectionData conData;
   conData.setHost(host);
-  // The Home page that asks is the one shown: the session takes its tab.
-  ShellWindow *frame = findShell(shell);
-  unsigned tab = frame != nullptr && frame->isShowingHome() ? frame->activeTabId() : 0;
+  // The session opens in a tab of its own, after the Home tab that asked.
   postMessage(WM_USER_HOME_CONNECT, 0,
-              reinterpret_cast<LPARAM>(new ReconnectRequest(conData, conConfig, shell, tab)));
+              reinterpret_cast<LPARAM>(new ReconnectRequest(conData, conConfig, shell, 0)));
 }
 
 void TvnViewer::openHome()
@@ -702,10 +700,10 @@ LRESULT CALLBACK TvnViewer::wndProc(HWND hWnd, UINT msg, WPARAM wparam, LPARAM l
 
       case WM_USER_HOME_CONNECT: {
         std::unique_ptr<ReconnectRequest> request(reinterpret_cast<ReconnectRequest *>(lparam));
-        // Only a shell that still has the Home tab takes the session in it.
+        // Only a shell that is still there takes the session, in a new tab.
         ShellWindow *shell = _this->findShell(request->shell);
-        if (shell != nullptr && shell->hasHomeTab(request->tabId)) {
-          _this->runInstance(&request->conData, &request->conConfig, shell, request->tabId);
+        if (shell != nullptr) {
+          _this->runInstance(&request->conData, &request->conConfig, shell, 0);
         }
         break;
       }

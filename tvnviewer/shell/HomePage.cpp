@@ -227,6 +227,9 @@ enum MenuCommand
 const UINT kProbeMessage = WM_APP + 1;
 const UINT_PTR kProbeTimer = 1;
 const UINT kProbeTimerMs = 5000;
+// How long a connection started from the page blocks another one (a double
+// click or a repeated Enter), in milliseconds.
+const DWORD kConnectGuardMs = 3000;
 
 COLORREF toColorRef(ThemeColor color)
 {
@@ -327,6 +330,7 @@ HomePage::HomePage(HWND shell, HomeActions *actions)
   m_hostFocus(0),
   m_trackingMouse(false),
   m_connecting(false),
+  m_connectTick(0),
   m_alive(new bool(true)),
   m_showStatus(true)
 {
@@ -895,6 +899,8 @@ void HomePage::refresh()
   }
   // A label being edited is saved before the cards are rebuilt.
   endLabelEdit(true);
+  // Back on the page (or another refresh): a new connection may start.
+  m_connecting = false;
   loadHosts();
   layout();
   updateOnlineStatus(fsv::shell::ProbeTrigger::Shown);
@@ -1421,12 +1427,15 @@ void HomePage::connectFromField()
 
 void HomePage::connect(const std::wstring &host, const ConnectionConfig &config, bool viewOnly)
 {
-  // A double click or a repeated Enter must not start a second session in
-  // the shell: the session replaces this page a moment later.
-  if (m_connecting) {
+  // A double click or a repeated Enter must not start two sessions: the new
+  // session covers this page a moment later. After that (or a few seconds,
+  // when the session never came) the page connects again.
+  DWORD now = GetTickCount();
+  if (m_connecting && now - m_connectTick < kConnectGuardMs) {
     return;
   }
   m_connecting = true;
+  m_connectTick = now;
   StringStorage hostName = toStorage(host);
   m_actions->connectFromHome(m_shell, &hostName, &config, viewOnly);
 }
