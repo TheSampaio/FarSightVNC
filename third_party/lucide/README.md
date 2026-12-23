@@ -35,3 +35,8 @@ resources (`apps/viewer/tvnviewer.rc`) and drawn with Direct2D
 | `icons/refresh-cw.svg` | `refresh-cw` (reconnect panel of a session tab) |
 | `icons/wifi-off.svg` | `wifi-off` (connection lost state of the reconnect panel) |
 | `icons/circle-alert.svg` | `circle-alert` (authentication error panel of a session tab) |
+| `icons/arrow-right.svg` | `arrow-right` (Connect button and "See All" link of the Home page) |
+| `icons/play.svg` | `play` (connect button of a favorite card) |
+| `icons/search.svg` | `search` (search boxes of the Favorites and Recent lists) |
+| `icons/filter.svg` | `filter` (status filter button of the Favorites and Recent lists) |
+| `icons/chevrons-up-down.svg` | `chevrons-up-down` (sortable column that is not the sort key in the Recent table) |
