@@ -1,0 +1,71 @@
+# desktop: static library, mirrors desktop.vcxproj (no PCH, like the project).
+add_library(desktop STATIC
+  ApplicationDesktopFactory.cpp
+  ClipboardListener.cpp
+  ConsolePoller.cpp
+  CopyRectDetector.cpp
+  DesktopBaseImpl.cpp
+  ClipboardStaging.cpp
+  DesktopClientImpl.cpp
+  DesktopConfigLocal.cpp
+  DesktopServerWatcher.cpp
+  DesktopWinImpl.cpp
+  DummyScreenDriver.cpp
+  Win8CursorShape.cpp
+  Win8DeskDuplicationThread.cpp
+  WinCursorShapeUtils.cpp
+  WinDxCriticalException.cpp
+  WinDxException.cpp
+  WinDxgiAcquiredFrame.cpp
+  WinDxgiOutput.cpp
+  WinDxgiOutput1.cpp
+  WinDxgiOutputDuplication.cpp
+  WinDxRecoverableException.cpp
+  GrabOptimizator.cpp
+  HookInstaller.cpp
+  HooksUpdateDetector.cpp
+  HookUpdateTimer.cpp
+  InputBlocker.cpp
+  MirrorDriverClient.cpp
+  MirrorScreenDriver.cpp
+  CursorPositionDetector.cpp
+  CursorShapeGrabber.cpp
+  CursorShapeDetector.cpp
+  Poller.cpp
+  SasUserInput.cpp
+  ScreenGrabber.cpp
+  UpdateContainer.cpp
+  UpdateDetector.cpp
+  UpdateFilter.cpp
+  UpdateHandler.cpp
+  UpdateHandlerImpl.cpp
+  UpdateKeeper.cpp
+  UpdateListener.cpp
+  UpdateSendingListener.cpp
+  UserInput.cpp
+  WallpaperUtil.cpp
+  Win32MirrorScreenDriver.cpp
+  Win32ScreenDriver.cpp
+  Win32ScreenDriverBaseImpl.cpp
+  Win32ScreenDriverFactory.cpp
+  Win8ScreenDriver.cpp
+  Win8ScreenDriverImpl.cpp
+  WinAutoMapDxgiSurface.cpp
+  WinCustomD3D11Texture2D.cpp
+  WindowsClipboard.cpp
+  WindowsInputBlocker.cpp
+  WindowsCursorShapeGrabber.cpp
+  WindowsScreenGrabber.cpp
+  WindowsUserInput.cpp
+  WinD3D11Device.cpp
+  WinDxgiAdapter.cpp
+  WinDxgiDevice.cpp
+  WinDxgiSurface.cpp
+  WinD3D11Texture2D.cpp
+  WinServiceDesktopFactory.cpp
+  WinVideoRegionUpdaterImpl.cpp)
+
+fsv_configure_target(desktop)
+target_compile_definitions(desktop PRIVATE _LIB)
+target_include_directories(desktop PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${FSV_ROOT})
+target_link_libraries(desktop PUBLIC dxgi d3d11)

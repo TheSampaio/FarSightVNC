@@ -1,9 +1,8 @@
-# FarSightVNC - experimental CMake build of the viewer (tvnviewer) and its tests.
-#
-# The official build is still tightvnc2017.sln / MSBuild (tools/build.ps1). This
-# tree mirrors the .vcxproj settings of the viewer, the libraries it links
-# (including vendor/zlib and vendor/libjpeg) and the three viewer test programs.
-# The server projects are not covered yet; see README.md.
+# FarSightVNC - CMake build of every project: the viewer (tvnviewer), the
+# updater (farsight-updater), the server (tvnserver, hookldr, screenhooks,
+# setup-helper), every library they link (including vendor/zlib and
+# vendor/libjpeg) and the test programs. Each target mirrors the settings of its
+# .vcxproj in tightvnc2017.sln.
 #
 # Minimum versions:
 #   * 3.25 - target_precompile_headers needs 3.16, CMAKE_MSVC_DEBUG_INFORMATION_FORMAT
@@ -72,17 +71,34 @@ add_subdirectory(gui)
 add_subdirectory(viewer-core)
 add_subdirectory(updater-lib)
 
+# Libraries of the server.
+add_subdirectory(server-config-lib)
+add_subdirectory(wsconfig-lib)
+add_subdirectory(ft-server-lib)
+add_subdirectory(http-server-lib)
+add_subdirectory(desktop-ipc)
+add_subdirectory(desktop)
+add_subdirectory(fb-update-sender)
+add_subdirectory(rfb-sconn)
+add_subdirectory(win-event-log)
+add_subdirectory(tvnserver-app)
+add_subdirectory(tvncontrol-app)
+
 # Applications.
 add_subdirectory(tvnviewer)
+add_subdirectory(tvnserver)
+add_subdirectory(screen-hooks)
+add_subdirectory(hookldr)
+add_subdirectory(setup-helper)
 add_subdirectory(viewer-keyboard-test)
 add_subdirectory(viewer-input-queue-test)
 add_subdirectory(viewer-favorites-test)
 add_subdirectory(viewer-clipboard-files-test)
 add_subdirectory(viewer-security-test)
-# Tests only: this does not port the server to CMake. server-identity-test
-# compiles the handful of server translation units that hold the identity
-# constants and the default ports straight into the test executable; the server
-# itself still builds through tightvnc2017.sln / MSBuild.
+add_subdirectory(viewer-keysym-test)
+# server-identity-test compiles the handful of server translation units that
+# hold the identity constants and the default ports straight into the test
+# executable (see its CMakeLists.txt).
 add_subdirectory(server-identity-test)
 add_subdirectory(farsight-updater)
 add_subdirectory(updater-test)

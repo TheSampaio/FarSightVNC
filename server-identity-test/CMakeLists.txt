@@ -1,9 +1,8 @@
 # server-identity-test: console test program (no PCH, no .vcxproj counterpart).
 #
-# The CMake tree covers the viewer only; the server still builds through
-# tightvnc2017.sln / MSBuild (tools/build.ps1 -Project tvnserver). The server is
-# NOT ported here. Instead, the few server translation units that define the
-# constants under test are compiled straight into this test executable:
+# The few server translation units that define the constants under test are
+# compiled straight into this test executable instead of linking the server
+# libraries:
 #
 #   tvnserver-app/NamingDefs.cpp      the identity constants themselves. It only
 #                                     defines constants (plus two
@@ -23,14 +22,12 @@
 #                                     RegistrySecurityAttributes, so the registry
 #                                     side of server-config-lib stays out.
 #
-# Compiling them in (rather than linking a server .lib) keeps the viewer-only
-# CMake tree intact and keeps the test honest: it reads the very same sources
-# that MSBuild compiles into fsvncserver.exe, in the same repository, so the two
-# builds cannot drift apart.
+# Compiling them in (rather than linking tvnserver-app and server-config-lib)
+# keeps the test small and honest: it reads the very same sources that are
+# compiled into tvnserver.exe, so the two cannot drift apart.
 #
-# Everything else is an existing viewer CMake target: util, thread, io-lib,
-# file-lib, region and win-system are shared libraries of both products and are
-# already built by this tree.
+# Everything else is a library shared by the viewer and the server: util,
+# thread, io-lib, file-lib, region and win-system.
 add_executable(server-identity-test
   ServerIdentityTest.cpp
   "${FSV_ROOT}/tvnserver-app/NamingDefs.cpp"
