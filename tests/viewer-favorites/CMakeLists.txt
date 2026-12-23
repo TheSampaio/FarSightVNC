@@ -14,6 +14,7 @@ add_executable(viewer-favorites-test
   HostMetadataTest.cpp
   OnlineProbeTest.cpp
   HomeCardTextTest.cpp
+  HomeListsTest.cpp
   ReconnectPromptStateTest.cpp)
 
 fsv_configure_executable(viewer-favorites-test)
