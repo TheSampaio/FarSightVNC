@@ -35,8 +35,8 @@ const float NOTE_HEIGHT = 40.0f;
 const float CHECK_HEIGHT = 24.0f;
 const float BUTTON_HEIGHT = 34.0f;
 const float BUTTON_GAP = 8.0f;
-const float BUTTON_MIN_WIDTH = 96.0f;
-const float BUTTON_PADDING = 20.0f;
+const float BUTTON_MIN_WIDTH = 88.0f;
+const float BUTTON_PADDING = 16.0f;
 const float FONT_SIZE = 14.0f;
 const float HEADING_SIZE = 15.5f;
 
@@ -590,6 +590,7 @@ UpdateHeaderView::Model UpdateDialog::headerModel() const
     wchar_t line[128];
     if (verifying) {
       model.title = tr(T::UpdTitleVerifying);
+      model.message = tr(T::UpdVerifyingMessage);
       model.indeterminate = true;
       model.steps[0] = Step::Done;
       model.steps[1] = Step::Active;
