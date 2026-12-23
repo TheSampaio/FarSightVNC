@@ -65,16 +65,9 @@ add_test(NAME server-identity-test COMMAND server-identity-test)
 # source: it catches a stale object file or a resource script that the
 # source-level test above cannot see. The script only reads files (no registry,
 # no service, no process), and it exits 0 with a SKIPPED message when the server
-# has not been built, because the server is built by MSBuild and not by this
-# tree. It is scoped to the MSBuild output directory of this platform and
+# has not been built. It is scoped to the output directory of this platform and
 # configuration, so a stale binary from another configuration is not scanned.
-if(CMAKE_SIZEOF_VOID_P EQUAL 8)
-  set(FSV_SERVER_BIN_PLATFORM x64)
-else()
-  set(FSV_SERVER_BIN_PLATFORM Win32)
-endif()
-
 add_test(NAME server-identity-strings
   COMMAND powershell -NoProfile -ExecutionPolicy Bypass
           -File "${FSV_ROOT}/tools/scan-server-identity.ps1"
-          -Path "${FSV_ROOT}/build/bin/${FSV_SERVER_BIN_PLATFORM}/$<CONFIG>")
+          -Path "${FSV_ROOT}/build/bin/${FSV_PLATFORM}/$<CONFIG>")

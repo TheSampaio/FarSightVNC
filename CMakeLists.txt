@@ -38,9 +38,20 @@ set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT
 string(REPLACE "/D_WINDOWS" "" CMAKE_C_FLAGS "${CMAKE_C_FLAGS}")
 string(REPLACE "/D_WINDOWS" "" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
 
-# Executables and static libraries of every target land in <build>/bin/<config>.
-set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
-set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
+# Executables, DLLs and static libraries of every target land in
+# build/bin/<platform>/<config>/ of the source tree (fsvncviewer.exe,
+# fsvncupdater.exe, tvnserver.exe, the tests...), the folder that
+# tools/release/*.ps1 and the docs use. The genex keeps the Visual Studio
+# generator from appending another <config> and gives Ninja the same layout.
+if(CMAKE_SIZEOF_VOID_P EQUAL 8)
+  set(FSV_PLATFORM x64)
+else()
+  set(FSV_PLATFORM Win32)
+endif()
+set(FSV_BIN_DIR "${CMAKE_CURRENT_SOURCE_DIR}/build/bin/${FSV_PLATFORM}/$<CONFIG>")
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${FSV_BIN_DIR}")
+set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${FSV_BIN_DIR}")
+set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY "${FSV_BIN_DIR}")
 
 set(FSV_ROOT "${CMAKE_CURRENT_SOURCE_DIR}")
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
