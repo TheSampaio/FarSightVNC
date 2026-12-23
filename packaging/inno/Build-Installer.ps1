@@ -2,9 +2,9 @@
 .SYNOPSIS
   Validates the flat x64 shipping payload and builds its per-user Inno installer.
 .EXAMPLE
-  .\tools\installer\Build-Installer.ps1 -ShippingDirectory .\build\shipping\FarSightVNC-v1.3.0a
+  .\packaging\inno\Build-Installer.ps1 -ShippingDirectory .\build\shipping\FarSightVNC-v1.3.0a
 .EXAMPLE
-  .\tools\installer\Build-Installer.ps1 -ShippingDirectory C:\release\FarSightVNC-v1.3.0a -ValidateOnly
+  .\packaging\inno\Build-Installer.ps1 -ShippingDirectory C:\release\FarSightVNC-v1.3.0a -ValidateOnly
 #>
 [CmdletBinding()]
 param(

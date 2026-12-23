@@ -17,7 +17,7 @@
   <?endif?>
   <?define Manufacturer='GlavSoft LLC.' ?>
 
-  <?define SrcFolder = "..\" ?>
+  <?define SrcFolder = "..\..\" ?>
 
   <!-- This name must be synchronized to the source code name -->
   <?define AllUsersProgramDataFolderName = "$(var.ProductNameStub)"?>
