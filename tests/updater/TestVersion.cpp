@@ -79,6 +79,8 @@ void runVersionTests() {
   CHECK(v("0.2.1a") < v("0.3.0a"));
   CHECK(v("1.0.0") > v("0.99.99"));
   CHECK(v("0.10.0") > v("0.9.0")); // numeric, never lexicographic
+  CHECK(v("1.10.0") > v("1.9.0")); // the v1.10.0 release over v1.9.0
+  CHECK(v("v1.10.0") > v("v1.9.0b") && v("1.10.0") < v("1.11.0a"));
   CHECK(v("0.0.10a") > v("0.0.9"));
   CHECK(v("2.0.0a") > v("1.99.99"));
   CHECK(!(v("0.2.1") < v("0.2.1")));

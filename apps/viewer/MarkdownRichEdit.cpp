@@ -353,6 +353,8 @@ void MarkdownRichEdit::render()
     }
   }
 
+  // WM_SETREDRAW TRUE sets WS_VISIBLE: a hidden control stays hidden.
+  const bool visible = (GetWindowLongPtrW(m_hwnd, GWL_STYLE) & WS_VISIBLE) != 0;
   SendMessageW(m_hwnd, WM_SETREDRAW, FALSE, 0);
 
   // Plain Unicode text only: SF_TEXT never runs the RTF reader, whatever the
@@ -414,5 +416,8 @@ void MarkdownRichEdit::render()
   SendMessageW(m_hwnd, EM_SETMARGINS, EC_LEFTMARGIN | EC_RIGHTMARGIN, MAKELPARAM(margin, margin));
   SendMessageW(m_hwnd, WM_VSCROLL, SB_TOP, 0);
   SendMessageW(m_hwnd, WM_SETREDRAW, TRUE, 0);
+  if (!visible) {
+    ShowWindow(m_hwnd, SW_HIDE);
+  }
   InvalidateRect(m_hwnd, 0, TRUE);
 }

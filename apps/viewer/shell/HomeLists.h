@@ -20,6 +20,8 @@
 #ifndef _HOME_LISTS_H_
 #define _HOME_LISTS_H_
 
+#include "UiText.h"
+
 #include <algorithm>
 #include <cstddef>
 #include <string>
@@ -29,7 +31,7 @@
 // Connections table, on Home and on their own pages), without any window or
 // registry type so that they can be tested: search, status filter, sorting,
 // the rows Home shows, the "Last Connected" text and the geometry of the
-// table. The viewer UI is in English; dates and times come formatted in the
+// table. The texts come from UiText.h; dates and times come formatted in the
 // user's locale.
 namespace fsv::shell {
 
@@ -238,6 +240,19 @@ inline std::vector<size_t> homeRecentRows(const std::vector<HostListEntry> &entr
   return sortRows(entries, rows, order);
 }
 
+// The Recent table of Home while the search box of Home has text: every host
+// of the history that matches it (by nickname, machine name, host or
+// address), not only the five most recent, in the order chosen. Without
+// text, the five most recent as above.
+inline std::vector<size_t> homeRecentRows(const std::vector<HostListEntry> &entries,
+                                          const std::wstring &search, SortOrder order)
+{
+  if (searchQuery(search).empty()) {
+    return homeRecentRows(entries, order);
+  }
+  return sortRows(entries, filterRows(entries, search, StatusFilter::All), order);
+}
+
 // The Recent page: every host that matches, in the order chosen.
 inline std::vector<size_t> recentPageRows(const std::vector<HostListEntry> &entries,
                                           const std::wstring &search, StatusFilter filter,
@@ -270,7 +285,7 @@ inline std::wstring lastConnectedText(const LocalDay &today, const LocalDay &the
                                       const std::wstring &fullDate)
 {
   if (sameDay(today, then)) {
-    return L"Today, " + time;
+    return fsv::i18n::tr(fsv::i18n::T::HomeToday) + time;
   }
   return (then.year == today.year ? monthDay : fullDate) + L", " + time;
 }
@@ -322,15 +337,20 @@ inline std::wstring twentyFourHourTime(int hour, int minute)
 // The Recent Connections table: a header row and one row per host, in DIPs
 // from the top left corner of the table.
 
-const float kTableHeaderHeight = 32.0f;
-const float kTableRowHeight = 32.0f;
+const float kTableHeaderHeight = 40.0f;
+const float kTableRowHeight = 44.0f;
 // Room at the right of a row for its menu button.
-const float kTableMenuWidth = 44.0f;
+const float kTableMenuWidth = 52.0f;
 // Space before the monitor icon of the Name column.
-const float kTablePadding = 16.0f;
+const float kTablePadding = 18.0f;
+
+// A table narrower than this is compact: no Address column (the address
+// goes under the name, on a second line) and the status as a dot only.
+const float kTableCompactWidth = 640.0f;
 
 // Left edges of the columns of a table width wide, from its left edge; the
-// menu column is the last kTableMenuWidth DIPs.
+// menu column is the last kTableMenuWidth DIPs. In a compact table the
+// Address column is empty (address == lastConnected).
 struct TableColumns
 {
   float name;
@@ -338,15 +358,23 @@ struct TableColumns
   float lastConnected;
   float status;
   float menu;
+  bool compact;
 };
 
 inline TableColumns tableColumns(float width)
 {
   TableColumns columns;
   columns.name = kTablePadding;
-  columns.address = width * 0.30f;
-  columns.lastConnected = width * 0.54f;
-  columns.status = width * 0.77f;
+  columns.compact = width < kTableCompactWidth;
+  if (columns.compact) {
+    columns.address = width * 0.52f;
+    columns.lastConnected = columns.address;
+    columns.status = width * 0.82f;
+  } else {
+    columns.address = width * 0.30f;
+    columns.lastConnected = width * 0.54f;
+    columns.status = width * 0.77f;
+  }
   columns.menu = (std::max)(columns.status, width - kTableMenuWidth);
   return columns;
 }

@@ -9,6 +9,7 @@
 #include "UpdateController.h"
 #include "UpdateDialog.h"
 #include "TvnViewer.h"
+#include "shell/UiText.h"
 
 #include <atomic>
 #include <ctime>
@@ -56,6 +57,38 @@ std::string cappedNotes(const std::string &notes)
   return notes.substr(0, cut) + kTruncatedMark;
 }
 
+using fsv::i18n::T;
+using fsv::i18n::tr;
+
+// "FarSightVNC 1.10.0 is the latest version for the stable channel."
+std::wstring latestText(const std::wstring &version, const std::wstring &channel)
+{
+  wchar_t text[256];
+  swprintf_s(text, tr(T::UpdLatest), version.c_str(), channel.c_str());
+  return text;
+}
+
+// A text of the table with one %s.
+std::wstring formatText(T id, const std::wstring &value)
+{
+  wchar_t text[512];
+  swprintf_s(text, tr(id), value.c_str());
+  return text;
+}
+
+// The name of a channel in the language of the interface.
+std::wstring channelText(fsv::update::Channel channel)
+{
+  switch (channel) {
+  case fsv::update::Channel::Alpha:
+    return tr(T::UpdChannelAlpha);
+  case fsv::update::Channel::Beta:
+    return tr(T::UpdChannelBeta);
+  default:
+    return tr(T::UpdChannelStable);
+  }
+}
+
 std::wstring releaseDate(const std::string &publishedAt)
 {
   if (publishedAt.size() >= 10 && publishedAt[4] == '-' && publishedAt[7] == '-') {
@@ -68,28 +101,28 @@ std::wstring networkReason(HttpError error)
 {
   switch (error) {
   case HttpError::Offline:
-    return L"FarSightVNC could not reach GitHub. Check your internet connection and try again.";
+    return tr(T::UpdNetOffline);
   case HttpError::Timeout:
-    return L"The connection to GitHub timed out. Try again later.";
+    return tr(T::UpdNetTimeout);
   case HttpError::Tls:
-    return L"A secure connection to GitHub could not be established (certificate or TLS error).";
+    return tr(T::UpdNetTls);
   default:
-    return L"GitHub could not be contacted. Try again later.";
+    return tr(T::UpdNetOther);
   }
 }
 
 std::wstring rateLimitReason(std::uint64_t retryAfterUnix)
 {
   if (retryAfterUnix == 0) {
-    return L"GitHub's request limit was reached; try again later.";
+    return tr(T::UpdRateLimit);
   }
   std::time_t when = static_cast<std::time_t>(retryAfterUnix);
   std::tm local = {};
   if (localtime_s(&local, &when) != 0) {
-    return L"GitHub's request limit was reached; try again later.";
+    return tr(T::UpdRateLimit);
   }
-  wchar_t text[96];
-  swprintf_s(text, L"GitHub's request limit was reached; try again after %02d:%02d.",
+  wchar_t text[160];
+  swprintf_s(text, tr(T::UpdRateLimitUntil),
              local.tm_hour, local.tm_min);
   return text;
 }
@@ -100,42 +133,43 @@ std::wstring checkFailureText(const CheckResult &result)
       result.httpError == HttpError::RateLimited) {
     return rateLimitReason(result.retryAfterUnix);
   }
-  return networkReason(result.httpError) + L"\r\n\r\nYou can also open the releases page.";
+  // The window offers Try again and the releases page.
+  return networkReason(result.httpError);
 }
 
 std::wstring stageFailureText(const StageResult &result)
 {
-  const wchar_t *hint = L"\r\n\r\nYou can download it from the releases page instead.";
+  // The window offers Try again and the releases page.
   std::wstring reason;
   switch (result.error) {
   case StageError::MissingAssets:
   case StageError::BadAssetUrl:
-    reason = L"This release cannot be installed automatically.";
+    reason = tr(T::UpdStageMissing);
     break;
   case StageError::Network:
-    reason = L"The update could not be downloaded. " + networkReason(result.httpError);
+    reason = tr(T::UpdStageNetwork) + networkReason(result.httpError);
     break;
   case StageError::BadSignature:
   case StageError::IntegrityFailed:
-    reason = L"The downloaded update failed verification and was discarded.";
+    reason = tr(T::UpdStageSignature);
     break;
   case StageError::Malformed:
   case StageError::VersionMismatch:
   case StageError::NotNewer:
   case StageError::ExtractFailed:
-    reason = L"The downloaded update is not valid and was discarded.";
+    reason = tr(T::UpdStageInvalid);
     break;
   case StageError::TooLarge:
-    reason = L"The update is larger than expected and was not downloaded.";
+    reason = tr(T::UpdStageTooLarge);
     break;
   case StageError::NoSpace:
-    reason = L"There is not enough free disk space to prepare the update.";
+    reason = tr(T::UpdStageNoSpace);
     break;
   default:
-    reason = L"The update could not be saved on this computer.";
+    reason = tr(T::UpdStageSave);
     break;
   }
-  return reason + hint;
+  return reason;
 }
 
 // Quotes one command-line argument; false if it cannot be quoted safely.
@@ -286,12 +320,9 @@ struct UpdateController::Impl : public UpdateDialog::Host
 
   std::wstring readyText() const
   {
-    std::wstring text = L"FarSightVNC " + versionText(*stagedVersion) +
-      L" has been downloaded and verified. Restart FarSightVNC now to install it, or it "
-      L"will be installed when you close all FarSightVNC windows. Connections stay open "
-      L"until then.";
+    std::wstring text = formatText(T::UpdReady, versionText(*stagedVersion));
     if (needsElevation) {
-      text += L"\r\n\r\nInstalling will ask for administrator permission.";
+      text += L"\r\n\r\n" + std::wstring(tr(T::UpdElevation));
     }
     return text;
   }
@@ -302,9 +333,9 @@ struct UpdateController::Impl : public UpdateDialog::Host
     info.currentVersion = versionText(current);
     info.availableVersion = versionText(release->version);
     info.releaseDate = releaseDate(release->publishedAt);
-    info.channel = widen(channelName(release->version.channel));
+    info.channel = channelText(release->version.channel);
     if (isPrereleaseRelease(*release)) {
-      info.channel += L" (pre-release)";
+      info.channel += tr(T::UpdPrerelease);
     }
     info.notesMarkdown = cappedNotes(release->notes);
     if (release->htmlUrl.rfind(kReleasesPageUrl, 0) == 0) {
@@ -313,11 +344,11 @@ struct UpdateController::Impl : public UpdateDialog::Host
     info.canInstall = release->findAsset(kManifestAssetName) != nullptr &&
                       release->findAsset(kSignatureAssetName) != nullptr;
     if (info.canInstall && needsElevation) {
-      info.note = L"Installing will ask for administrator permission.";
+      info.note = tr(T::UpdElevation);
     }
     dialog.setAvailable(info);
     presentDialog(UpdateDialog::State::Available,
-                  L"A new version of FarSightVNC is available.", focus);
+                  formatText(T::UpdAvailableMessage, versionText(release->version)), focus);
   }
 
   // --------------------------------------------------------------- worker
@@ -401,9 +432,7 @@ struct UpdateController::Impl : public UpdateDialog::Host
       PostMessage(window, TvnViewer::WM_USER_UPDATE_CHECK_DONE, 0, 0);
     });
     if (!started && manual) {
-      presentDialog(UpdateDialog::State::Failed,
-                    L"The update check could not be started.\r\n\r\n"
-                    L"You can also open the releases page.",
+      presentDialog(UpdateDialog::State::Failed, tr(T::UpdCheckNotStarted),
                     UpdateDialog::Focus::Activate);
     }
   }
@@ -448,9 +477,7 @@ struct UpdateController::Impl : public UpdateDialog::Host
       PostMessage(window, TvnViewer::WM_USER_UPDATE_STAGE_DONE, 0, 0);
     });
     if (!started) {
-      presentDialog(UpdateDialog::State::StageFailed,
-                    L"The download could not be started.\r\n\r\n"
-                    L"You can download it from the releases page instead.",
+      presentDialog(UpdateDialog::State::StageFailed, tr(T::UpdDownloadNotStarted),
                     UpdateDialog::Focus::Keep);
     }
   }
@@ -465,7 +492,7 @@ struct UpdateController::Impl : public UpdateDialog::Host
     needsElevation = !canWriteDirectory(target.root);
     dialog.setProgress(0, 0);
     presentDialog(UpdateDialog::State::Downloading,
-                  L"Downloading FarSightVNC " + versionText(release->version) + L"...",
+                  formatText(T::UpdDownloadingMessage, versionText(release->version)),
                   UpdateDialog::Focus::Keep);
     startStage();
   }
@@ -493,13 +520,14 @@ struct UpdateController::Impl : public UpdateDialog::Host
     }
     int sessions = host->updateOpenSessions();
     if (sessions > 0) {
-      std::wstring question = sessions == 1
-        ? std::wstring(L"1 connection is open. FarSightVNC will close it, install version ")
-        : std::to_wstring(sessions) +
-          L" connections are open. FarSightVNC will close them, install version ";
-      question += versionText(*stagedVersion) + L" and start again.\r\n\r\nRestart now?";
+      wchar_t question[512];
+      if (sessions == 1) {
+        swprintf_s(question, tr(T::UpdRestartOne), versionText(*stagedVersion).c_str());
+      } else {
+        swprintf_s(question, tr(T::UpdRestartMany), sessions, versionText(*stagedVersion).c_str());
+      }
       HWND parent = dialog.isCreated() ? dialog.getControl()->getWindow() : 0;
-      if (MessageBoxW(parent, question.c_str(), L"FarSightVNC Update",
+      if (MessageBoxW(parent, question, tr(T::UpdWindowTitle),
                       MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) != IDYES) {
         return;
       }
@@ -509,6 +537,22 @@ struct UpdateController::Impl : public UpdateDialog::Host
     g_relaunchAfterExit = true;
     dialog.close();
     host->updateCloseAllWindows();
+  }
+
+  void onUpdateRetryRequested()
+  {
+    if (busy || !available) {
+      return;
+    }
+    // A failed download is tried again; anything else checks again.
+    if (dialog.state() == UpdateDialog::State::StageFailed && release) {
+      onUpdateDownloadRequested();
+      return;
+    }
+    settings = store.load();
+    presentDialog(UpdateDialog::State::Checking, tr(T::UpdCheckingMessage),
+                  UpdateDialog::Focus::Keep);
+    startCheck(true);
   }
 
   // Each change reloads the stored settings first and saves only its own
@@ -596,6 +640,11 @@ bool UpdateController::interruptedUpdateFound()
   return m_impl->available && hasPendingJournal(m_impl->target.root);
 }
 
+std::wstring UpdateController::releasesPageUrl()
+{
+  return utf8ToWide(kReleasesPageUrl);
+}
+
 UpdateController::Preferences UpdateController::preferences()
 {
   Impl &d = *m_impl;
@@ -639,7 +688,7 @@ void UpdateController::onAutoCheckTimer()
     if (acknowledgeInstalledUpdate(d.stateDir, d.current)) {
       d.log(L"Update: FarSightVNC was updated to " + versionText(d.current));
       d.presentDialog(UpdateDialog::State::Updated,
-                      L"FarSightVNC was updated to " + versionText(d.current) + L".",
+                      formatText(T::UpdUpdatedTo, versionText(d.current)),
                       UpdateDialog::Focus::NoActivate);
     }
   }
@@ -701,18 +750,78 @@ void UpdateController::onDeferredTimer()
   d.presentDialog(waiting.first, waiting.second, UpdateDialog::Focus::NoActivate);
 }
 
+#ifdef _DEBUG
+namespace {
+
+// Debug builds only: FARSIGHTVNC_UPDATE_PREVIEW=<state> makes Check for
+// Updates show that state of the update window with sample data, without
+// any request, so its layout can be looked at (checking, uptodate, failed,
+// disabled, available, downloading, verifying, ready, stagefailed, updated).
+bool showPreview(UpdateDialog &dialog, HWND owner)
+{
+  wchar_t name[32] = L"";
+  if (GetEnvironmentVariableW(L"FARSIGHTVNC_UPDATE_PREVIEW", name, 32) == 0) {
+    return false;
+  }
+  std::wstring state(name);
+  UpdateDialog::AvailableInfo info;
+  info.currentVersion = L"1.9.0";
+  info.availableVersion = L"1.10.0";
+  info.releaseDate = L"2026-12-23";
+  info.channel = channelText(fsv::update::Channel::Stable);
+  info.notesMarkdown =
+    "## What changed\n\n- A larger Home page.\n- Search by nickname from Home.\n"
+    "- The interface in Brazilian Portuguese.\n- A new update window.\n\n"
+    "## Not verified\n\n- Windows 10 1607.\n";
+  info.releaseUrl = L"https://github.com/TheSampaio/FarSightVNC/releases/tag/v1.10.0";
+  dialog.setOptions(true, false);
+  dialog.setOwner(owner);
+  dialog.setAvailable(info);
+  using S = UpdateDialog::State;
+  using F = UpdateDialog::Focus;
+  if (state == L"checking") {
+    dialog.present(S::Checking, tr(T::UpdCheckingMessage), F::Activate);
+  } else if (state == L"uptodate") {
+    dialog.present(S::UpToDate, latestText(L"1.9.0", channelText(fsv::update::Channel::Stable)), F::Activate);
+  } else if (state == L"failed") {
+    dialog.present(S::Failed, tr(T::UpdNetOffline), F::Activate);
+  } else if (state == L"disabled") {
+    dialog.present(S::Disabled, tr(T::SetUpdatesPolicy), F::Activate);
+  } else if (state == L"downloading" || state == L"verifying") {
+    dialog.present(S::Downloading, formatText(T::UpdDownloadingMessage, L"1.10.0"), F::Activate);
+    std::uint64_t total = 10 * 1024 * 1024 + 512 * 1024;
+    dialog.setProgress(state == L"verifying" ? total : total * 2 / 5, total);
+  } else if (state == L"ready") {
+    dialog.present(S::Ready, formatText(T::UpdReady, L"1.10.0"), F::Activate);
+  } else if (state == L"stagefailed") {
+    dialog.present(S::StageFailed, tr(T::UpdStageSignature), F::Activate);
+  } else if (state == L"updated") {
+    dialog.present(S::Updated, formatText(T::UpdUpdatedTo, L"1.10.0"), F::Activate);
+  } else {
+    dialog.present(S::Available, formatText(T::UpdAvailableMessage, L"1.10.0"), F::Activate);
+  }
+  return true;
+}
+
+}
+#endif
+
 void UpdateController::requestManualCheck()
 {
   Impl &d = *m_impl;
   d.ensureInitialized();
+#ifdef _DEBUG
+  if (showPreview(d.dialog, d.dialogOwner())) {
+    return;
+  }
+#endif
   if (!d.available) {
-    MessageBoxW(0, L"Update checks are not available in this build of FarSightVNC.",
+    MessageBoxW(0, tr(T::UpdNotInBuild),
                 L"FarSightVNC", MB_OK | MB_ICONINFORMATION);
     return;
   }
   if (updatesDisabledByPolicy()) {
-    d.presentDialog(UpdateDialog::State::Disabled,
-                    L"Update checks are disabled by your administrator.",
+    d.presentDialog(UpdateDialog::State::Disabled, tr(T::SetUpdatesPolicy),
                     UpdateDialog::Focus::Activate);
     return;
   }
@@ -726,7 +835,7 @@ void UpdateController::requestManualCheck()
     return;
   }
   d.settings = d.store.load();
-  d.presentDialog(UpdateDialog::State::Checking, L"Checking for updates...",
+  d.presentDialog(UpdateDialog::State::Checking, tr(T::UpdCheckingMessage),
                   UpdateDialog::Focus::Activate);
   d.startCheck(true);
 }
@@ -804,9 +913,7 @@ void UpdateController::onCheckDone()
   case CheckResult::Kind::UpToDate:
     if (manual) {
       d.presentDialog(UpdateDialog::State::UpToDate,
-                      L"FarSightVNC " + versionText(d.current) +
-                      L" is the latest version for the " +
-                      widen(channelName(d.current.channel)) + L" channel.",
+                      latestText(versionText(d.current), channelText(d.current.channel)),
                       Focus::Activate);
     }
     break;

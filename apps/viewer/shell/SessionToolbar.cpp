@@ -18,6 +18,7 @@
 //
 
 #include "SessionToolbar.h"
+#include "Language.h"
 
 #include "gui/d2d/Theme.h"
 
@@ -117,6 +118,11 @@ LRESULT CALLBACK SessionToolbar::windowProc(HWND hwnd, UINT message, WPARAM wPar
 
 LRESULT SessionToolbar::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
 {
+  if (message == UiLanguage::changedMessage()) {
+    m_strip.onLanguageChanged();
+    InvalidateRect(m_hwnd, 0, FALSE);
+    return 0;
+  }
   switch (message) {
   case WM_MOUSEACTIVATE:
     // A click on the bar never activates the frame nor moves the focus.

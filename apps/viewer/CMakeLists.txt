@@ -27,6 +27,7 @@ add_executable(tvnviewer WIN32
   TvnViewer.cpp
   UpdateController.cpp
   UpdateDialog.cpp
+  UpdateHeaderView.cpp
   ViewerCmdLine.cpp
   ViewerCollector.cpp
   ViewerInstance.cpp
@@ -34,6 +35,7 @@ add_executable(tvnviewer WIN32
   ViewerVncAuthHandler.cpp
   ViewerWindow.cpp
   shell/HomePage.cpp
+  shell/Language.cpp
   shell/OnlineProbe.cpp
   shell/NameLookup.cpp
   shell/PasswordPanel.cpp

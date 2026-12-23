@@ -56,6 +56,8 @@ public:
   HWND getHWnd() const { return m_hwnd; }
   size_t selected() const { return m_selected; }
   void select(size_t index);
+  // New labels for the items, in their order (the language changed).
+  void setLabels(const std::vector<std::wstring> &labels);
   void setDpi(UINT dpi);
   // Height in DIPs of all the items.
   float contentHeight() const;

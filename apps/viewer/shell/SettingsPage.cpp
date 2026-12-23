@@ -27,12 +27,15 @@
 
 #include <algorithm>
 #include <cmath>
+#include "Language.h"
+#include "UiText.h"
+
+using fsv::i18n::T;
+using fsv::i18n::tr;
 
 namespace {
 
 const wchar_t kWindowClassName[] = L"FsvSettingsPage";
-const wchar_t kTitle[] = L"Settings";
-const wchar_t kBack[] = L"Back";
 const wchar_t kGlyphBack = 0xE72B;   // Back (Lucide: arrow-left)
 
 // Child control IDs.
@@ -62,7 +65,7 @@ SettingsPage::SettingsPage(HWND shell, SettingsActions *actions, SettingsSection
     return;
   }
   // A control parent: Tab reaches the controls of the form inside it.
-  CreateWindowExW(WS_EX_CONTROLPARENT, kWindowClassName, kTitle,
+  CreateWindowExW(WS_EX_CONTROLPARENT, kWindowClassName, tr(T::SettingsTitle),
                   WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS,
                   0, 0, 0, 0, shell, 0, GetModuleHandle(0), this);
   if (m_hwnd == 0) {
@@ -73,7 +76,7 @@ SettingsPage::SettingsPage(HWND shell, SettingsActions *actions, SettingsSection
   // Creation order is the tab order: Back, the navigation, the form.
   std::vector<SettingsNav::Item> back(1);
   back[0].glyph = kGlyphBack;
-  back[0].label = kBack;
+  back[0].label = tr(T::SettingsBack);
   m_back.reset(new SettingsNav(m_hwnd, ID_BACK, SettingsNav::MODE_BUTTON, back));
   std::vector<SettingsNav::Item> sections(SETTINGS_SECTION_COUNT);
   for (int i = 0; i < SETTINGS_SECTION_COUNT; i++) {
@@ -162,6 +165,32 @@ std::unique_ptr<SettingsSection> SettingsPage::createSection(SettingsSectionId s
   return SettingsSections::create(section, &m_defaultConfig, m_actions);
 }
 
+void SettingsPage::onLanguageChanged()
+{
+  if (m_hwnd == 0 || !m_back || !m_nav) {
+    return;
+  }
+  std::vector<std::wstring> back(1, tr(T::SettingsBack));
+  m_back->setLabels(back);
+  std::vector<std::wstring> sections;
+  for (int i = 0; i < SETTINGS_SECTION_COUNT; i++) {
+    sections.push_back(SettingsSections::title(static_cast<SettingsSectionId>(i)));
+  }
+  m_nav->setLabels(sections);
+  SetWindowTextW(m_hwnd, tr(T::SettingsTitle));
+  // The section is built again in the new language; the focus stays on the
+  // same control when it was in the form (the Language box, usually).
+  HWND focus = GetFocus();
+  UINT focusId = focus != 0 && m_form && IsChild(m_form->getHWnd(), focus)
+                   ? static_cast<UINT>(GetDlgCtrlID(focus))
+                   : 0;
+  showSection(m_sectionId);
+  if (focusId != 0 && m_form->control(focusId) != 0) {
+    SetFocus(m_form->control(focusId));
+  }
+  InvalidateRect(m_hwnd, 0, FALSE);
+}
+
 void SettingsPage::showSection(SettingsSectionId section)
 {
   if (m_hwnd == 0 || !m_form || section >= SETTINGS_SECTION_COUNT) {
@@ -190,6 +219,10 @@ LRESULT CALLBACK SettingsPage::windowProc(HWND hwnd, UINT message, WPARAM wParam
   }
   if (page == 0) {
     return DefWindowProc(hwnd, message, wParam, lParam);
+  }
+  if (message == UiLanguage::changedMessage()) {
+    page->onLanguageChanged();
+    return 0;
   }
   if (message == WM_NCDESTROY) {
     SetWindowLongPtr(hwnd, GWLP_USERDATA, 0);
@@ -351,7 +384,7 @@ void SettingsPage::paint()
   m_chrome.clear(theme.surface);
   float line = m_chrome.pixelsToDips(1);
   m_chrome.fillRect(D2D1::RectF(kColumnWidth - line, 0.0f, kColumnWidth, height), theme.border);
-  m_chrome.drawText(kTitle, D2D1::RectF(kColumnPadding + 12.0f, kTitleTop,
+  m_chrome.drawText(tr(T::SettingsTitle), D2D1::RectF(kColumnPadding + 12.0f, kTitleTop,
                                         kColumnWidth - kColumnPadding, kTitleTop + kTitleHeight),
                     theme.text, kTitleSize, DWRITE_FONT_WEIGHT_SEMI_BOLD);
   m_chrome.endDraw();

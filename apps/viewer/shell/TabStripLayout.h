@@ -38,6 +38,8 @@
 class TabStripLayout
 {
 public:
+  // Space at the left of the first tab (the title bar starts the strip here).
+  static constexpr float kStripInset = 8.0f;
   static constexpr float kTabMaxWidth = 240.0f;
   // A tab at this width still shows its close button and a few letters.
   static constexpr float kTabMinWidth = 64.0f;

@@ -26,18 +26,16 @@
 
 #include <algorithm>
 #include <vector>
+#include "UiText.h"
+
+using fsv::i18n::T;
+using fsv::i18n::tr;
 
 namespace {
 
 const wchar_t kWindowClassName[] = L"FsvPasswordPanel";
 
 // Texts of the panel (the viewer UI is in English).
-const wchar_t kTitle[] = L"Password required";
-const wchar_t kHostFormatBefore[] = L"Enter the password for ";
-const wchar_t kHostFormatAfter[] = L".";
-const wchar_t kPlaceholder[] = L"Password";
-const wchar_t kConnect[] = L"Connect";
-const wchar_t kCancel[] = L"Cancel";
 
 // System icon font glyphs: the fallback of the Lucide icons (no SVG before
 // Windows 10 1703).
@@ -132,7 +130,7 @@ bool PasswordPanel::create(HWND parent, PasswordPanelListener *listener)
     return false;
   }
   m_fieldBrush = CreateSolidBrush(toColorRef(currentTheme().field));
-  CreateWindowExW(0, kWindowClassName, L"Password required",
+  CreateWindowExW(0, kWindowClassName, tr(T::PwdTitle),
                   WS_CHILD | WS_CLIPCHILDREN | WS_CLIPSIBLINGS,
                   0, 0, 0, 0, parent, 0, GetModuleHandle(0), this);
   if (m_hwnd == 0) {
@@ -179,7 +177,7 @@ void PasswordPanel::createEdit()
   if (m_passwordChar == 0) {
     m_passwordChar = L'*';
   }
-  SendMessage(m_edit, EM_SETCUEBANNER, TRUE, reinterpret_cast<LPARAM>(kPlaceholder));
+  SendMessage(m_edit, EM_SETCUEBANNER, TRUE, reinterpret_cast<LPARAM>(tr(T::PwdPlaceholder)));
   Theme::applyControlTheme(m_edit);
   updateEditFont();
 }
@@ -427,7 +425,7 @@ void PasswordPanel::show(const std::wstring &host)
   if (m_hwnd == 0) {
     return;
   }
-  m_hostLine = std::wstring(kHostFormatBefore) + host + kHostFormatAfter;
+  m_hostLine = std::wstring(tr(T::PwdHostBefore)) + host + tr(T::PwdHostAfter);
   m_error.clear();
   wipeField();
   setRevealed(false);
@@ -732,7 +730,7 @@ void PasswordPanel::paint()
   paintIcon(IDR_LUCIDE_LOCK, kGlyphLock, inflate(m_icon, -glyphInset), theme.selectedText,
             kIconGlyph - 2.0f);
 
-  m_chrome.drawText(kTitle, m_title, theme.text, kTitleSize, DWRITE_FONT_WEIGHT_SEMI_BOLD,
+  m_chrome.drawText(tr(T::PwdTitle), m_title, theme.text, kTitleSize, DWRITE_FONT_WEIGHT_SEMI_BOLD,
                     DWRITE_TEXT_ALIGNMENT_CENTER);
   m_chrome.drawText(m_hostLine.c_str(), m_host, theme.mutedText, theme.fontSizeBody,
                     DWRITE_FONT_WEIGHT_NORMAL, DWRITE_TEXT_ALIGNMENT_CENTER);
@@ -769,8 +767,8 @@ void PasswordPanel::paint()
     m_chrome.drawRoundRect(inflate(m_toggle, -1.0f), theme.cornerRadius - 1.0f, theme.accent, 2.0f);
   }
 
-  paintButton(ITEM_CONNECT, kConnect, true);
-  paintButton(ITEM_CANCEL, kCancel, false);
+  paintButton(ITEM_CONNECT, tr(T::PwdConnect), true);
+  paintButton(ITEM_CANCEL, tr(T::PwdCancel), false);
 
   m_chrome.endDraw();
   EndPaint(m_hwnd, &ps);

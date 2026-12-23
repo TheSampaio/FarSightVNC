@@ -109,6 +109,18 @@ void SettingsNav::select(size_t index)
   invalidate();
 }
 
+void SettingsNav::setLabels(const std::vector<std::wstring> &labels)
+{
+  for (size_t i = 0; i < labels.size() && i < m_items.size(); i++) {
+    m_items[i].label = labels[i];
+  }
+  if (m_hwnd != 0 && !m_items.empty()) {
+    size_t named = m_mode == MODE_LIST && m_selected < m_items.size() ? m_selected : 0;
+    SetWindowTextW(m_hwnd, m_items[named].label.c_str());
+  }
+  invalidate();
+}
+
 void SettingsNav::setDpi(UINT dpi)
 {
   if (dpi != 0 && dpi != m_chrome.getDpi()) {

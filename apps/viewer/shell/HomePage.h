@@ -67,8 +67,10 @@ class HostMetadata;
 //
 // Mouse: a double click on a card or a row connects, as does its play
 // button; the menu button and the right button open the menu of the host,
-// where "Rename computer..." edits the label in place (Enter or leaving the
-// field saves it, Esc cancels).
+// where "Set nickname..." (or "Edit nickname...") edits the label in place
+// (Enter or leaving the field saves it, Esc cancels) and "Remove nickname"
+// clears it. The search box matches the nickname, the machine name, the host
+// and the address; on Home it searches the favorites and the whole history.
 //
 // Keyboard: Tab and Shift+Tab move between the field, the buttons, the
 // options (when expanded), the search box, the filter, the card grid and
@@ -187,6 +189,9 @@ private:
   // The navigation panel and the status bar for a page of width x height
   // DIPs; the panel is empty when the window is too narrow for it.
   void layoutChrome(float width, float height);
+  // Width of the search box of a section header titled title, between left
+  // and right.
+  float searchWidth(const wchar_t *title, float left, float right);
   // Places a native child at a rectangle of the content (content
   // coordinates), clipped to the viewport.
   void placeChild(HWND child, const D2D1_RECT_F &contentRect, bool show);
@@ -210,7 +215,8 @@ private:
   void paintTable();
   void paintRow(size_t index, const D2D1_RECT_F &rect);
   void paintEmpty(const D2D1_RECT_F &area, int iconId, const wchar_t *title, const wchar_t *line);
-  void paintStatusDot(float x, float centerY, fsv::shell::HostStatus status, bool chip);
+  void paintStatusDot(float x, float centerY, fsv::shell::HostStatus status, bool chip,
+                      bool withText = true);
   // Lucide icon resourceId, or glyph of the system icon font without SVG.
   void paintIcon(int resourceId, wchar_t glyph, const D2D1_RECT_F &box, ThemeColor color,
                  float glyphSize, bool filled = false);
@@ -270,6 +276,9 @@ private:
   // endLabelEdit() saves the text (save) or drops it.
   void beginLabelEdit(int item);
   void endLabelEdit(bool save);
+  // Saves the nickname of the host key (empty: removes it) and updates the
+  // lists.
+  void saveLabel(const std::wstring &key, const std::wstring &label);
   // The search text of the view changed (EN_CHANGE of the search box).
   void onSearchChanged();
   std::wstring &searchText();
@@ -289,6 +298,8 @@ private:
   // Theme::changedMessage(): the GDI brush and the native fields follow the
   // new palette, the drawn part is painted again.
   void onThemeChanged();
+  // UiLanguage::changedMessage(): the texts in the new language.
+  void onLanguageChanged();
   void invalidate();
 
   HWND m_hwnd;

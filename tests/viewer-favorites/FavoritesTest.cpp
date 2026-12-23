@@ -75,6 +75,7 @@ void testHomeLists(void (*check)(bool, const char *));
 void testThemeContrast(void (*check)(bool, const char *));
 // ReconnectPromptStateTest.cpp.
 void testReconnectPromptState(void (*check)(bool, const char *));
+void testUiText(void (*check)(bool, const char *));
 
 namespace {
 
@@ -341,6 +342,7 @@ int main()
   testHomeLists(check);
   testThemeContrast(check);
   testReconnectPromptState(check);
+  testUiText(check);
   printf("viewer-favorites-test: %d passed, %d failed\n", g_passed, g_failed);
   return g_failed == 0 ? 0 : 1;
 }

@@ -39,6 +39,9 @@
 #include "../NamingDefs.h"
 #include "../resource.h"
 
+#include "Language.h"
+#include "UiText.h"
+
 #include <CommCtrl.h>
 
 #ifndef SM_CXPADDEDBORDER
@@ -47,6 +50,9 @@
 #ifndef WM_NCMOUSELEAVE
 #define WM_NCMOUSELEAVE 0x02A2
 #endif
+
+using fsv::i18n::T;
+using fsv::i18n::tr;
 
 namespace {
 
@@ -57,8 +63,6 @@ const int kTopResizeEdge = 5;
 // Title of the Home tab and size of the content of a new Home window, in
 // DIPs.
 const TCHAR kHomeTitle[] = _T("FarSightVNC");
-// Title of the Settings tab.
-const wchar_t kSettingsTitle[] = L"Settings";
 // Mark of the items the shell copies into its system menu (dwItemData).
 const ULONG_PTR kSessionMenuTag = 0x46535643;
 // Section of the Settings page shown last in this process: the settings
@@ -69,7 +73,6 @@ const float kHomeHeight = 640.0f;
 
 // Tooltips: the "+" button, and the title of the tab under the pointer when
 // it is cut.
-const wchar_t kNewTabTooltip[] = L"New tab (Ctrl+T)";
 const UINT_PTR kNewTabToolId = 1;
 const UINT_PTR kTabToolId = 2;
 
@@ -307,6 +310,27 @@ bool ShellWindow::onFrameMessage(UINT message, WPARAM wParam, LPARAM lParam, LRE
     if (m_settings != 0 && reinterpret_cast<HWND>(wParam) == m_settings->viewHwnd()) {
       closeTab(m_tabs.indexOf(m_settings));
     }
+    *result = 0;
+    return true;
+  }
+  if (message == UiLanguage::changedMessage()) {
+    // The title of the Settings tab and the tooltip of "+"; the pages
+    // change their own texts.
+    if (m_settings != 0) {
+      m_settings->setTitles(StringStorage(WindowNames::TVN_WINDOW_TITLE_NAME),
+                            tr(T::ShellSettingsTab));
+    }
+    if (m_tooltip != 0) {
+      TOOLINFOW tool;
+      ZeroMemory(&tool, sizeof(tool));
+      tool.cbSize = sizeof(tool);
+      tool.hwnd = m_hWnd;
+      tool.uId = kNewTabToolId;
+      tool.lpszText = const_cast<wchar_t *>(tr(T::ShellNewTabTooltip));
+      SendMessage(m_tooltip, TTM_UPDATETIPTEXTW, 0, reinterpret_cast<LPARAM>(&tool));
+    }
+    refreshTabBar();
+    applyWindowTitle();
     *result = 0;
     return true;
   }
@@ -681,7 +705,7 @@ void ShellWindow::createTooltip()
   tool.cbSize = sizeof(tool);
   tool.hwnd = m_hWnd;
   tool.uId = kNewTabToolId;
-  tool.lpszText = const_cast<wchar_t *>(kNewTabTooltip);
+  tool.lpszText = const_cast<wchar_t *>(tr(T::ShellNewTabTooltip));
   SendMessage(m_tooltip, TTM_ADDTOOLW, 0, reinterpret_cast<LPARAM>(&tool));
   // The tooltip of the tabs has no area until a tab with a cut title is
   // under the pointer (updateTabTooltip()).
@@ -1135,7 +1159,7 @@ void ShellWindow::openSettings(SettingsSectionId section)
   if (settings->viewHwnd() == 0) {
     return;
   }
-  settings->setTitles(StringStorage(WindowNames::TVN_WINDOW_TITLE_NAME), kSettingsTitle);
+  settings->setTitles(StringStorage(WindowNames::TVN_WINDOW_TITLE_NAME), tr(T::ShellSettingsTab));
   m_settings = settings.get();
   insertTab(std::move(settings), 0);
   showFrame();

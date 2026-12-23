@@ -24,6 +24,7 @@
 // visible and the scrollbar thumb. No window is created.
 
 #include "viewer/shell/HomeLayout.h"
+#include "viewer/shell/TabStripLayout.h"
 
 using fsv::shell::HomeListGeometry;
 
@@ -129,6 +130,12 @@ void testHomeLayout(void (*check)(bool, const char *))
 // the Home page.
 void testHomeCardGrid(void (*check)(bool, const char *))
 {
+  // The navigation panel is about 255 DIPs and wider than the Home tab of
+  // the title bar at its widest.
+  check(closeTo(fsv::shell::kHomeSidebarWidth, 255.0f), "the Home panel is 255 DIPs wide");
+  check(fsv::shell::kHomeSidebarWidth > TabStripLayout::kStripInset + TabStripLayout::kTabMaxWidth,
+        "the Home panel is wider than the Home tab");
+
   const float minCard = 180.0f;
   const float gap = 16.0f;
   const float height = 120.0f;
