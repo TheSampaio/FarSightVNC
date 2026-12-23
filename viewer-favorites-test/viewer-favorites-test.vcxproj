@@ -302,6 +302,7 @@
     <ClCompile Include="TabModelTest.cpp" />
     <ClCompile Include="TabStripLayoutTest.cpp" />
     <ClCompile Include="FrameGeometryTest.cpp" />
+    <ClCompile Include="HostKeyTest.cpp" />
     <ClCompile Include="ShellShortcutsTest.cpp" />
     <ClCompile Include="HostAddressTest.cpp" />
     <ClCompile Include="HostMetadataTest.cpp" />
@@ -316,6 +317,9 @@
   <ItemGroup>
     <ProjectReference Include="..\client-config-lib\client-config-lib.vcxproj">
       <Project>{97b29c1c-a911-41ab-9c88-019d9d827bfe}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\config-lib\config-lib.vcxproj">
+      <Project>{879bd0d5-a4c5-40a3-8dc5-0a1bb6e616c7}</Project>
     </ProjectReference>
     <ProjectReference Include="..\log-writer\log-writer.vcxproj">
       <Project>{f9a69a98-b750-4242-b6af-de87e4201216}</Project>

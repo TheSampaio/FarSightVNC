@@ -19,6 +19,8 @@
 
 #include "ConnectionFavorites.h"
 
+#include "config-lib/HostKey.h"
+
 #include "win-system/Registry.h"
 #include "win-system/RegistryKey.h"
 
@@ -32,10 +34,10 @@ ConnectionFavorites::ConnectionFavorites(size_t limit)
 
 bool ConnectionFavorites::isSameHost(const TCHAR *a, const TCHAR *b)
 {
-  if (a == 0 || b == 0 || a[0] == _T('\0') || b[0] == _T('\0')) {
+  if (a == 0 || b == 0) {
     return false;
   }
-  return _tcsicmp(a, b) == 0;
+  return fsv::isSameComputer(std::basic_string<TCHAR>(a), std::basic_string<TCHAR>(b));
 }
 
 bool ConnectionFavorites::contains(const TCHAR *host) const
@@ -60,14 +62,18 @@ bool ConnectionFavorites::add(const TCHAR *host)
 
 bool ConnectionFavorites::remove(const TCHAR *host)
 {
-  for (std::vector<StringStorage>::iterator it = m_hosts.begin();
-       it != m_hosts.end(); it++) {
+  // Every spelling of the computer goes (a key written by an older version
+  // may hold more than one).
+  bool removed = false;
+  for (std::vector<StringStorage>::iterator it = m_hosts.begin(); it != m_hosts.end();) {
     if (isSameHost(it->getString(), host)) {
-      m_hosts.erase(it);
-      return true;
+      it = m_hosts.erase(it);
+      removed = true;
+    } else {
+      it++;
     }
   }
-  return false;
+  return removed;
 }
 
 size_t ConnectionFavorites::getCount() const

@@ -30,7 +30,7 @@
  * Favorites are kept in insertion order in their own registry key
  * (HKCU\Software\FarSightVNC\Viewer\Favorites, values "0".."N-1"), so the
  * TightVNC history key shared with TightVNC Viewer is not changed. Host names
- * are compared case-insensitively, like registry key names.
+ * name the same computer when their keys match (config-lib/HostKey.h).
  */
 class ConnectionFavorites
 {
@@ -40,7 +40,8 @@ public:
 
   ConnectionFavorites(size_t limit = DEFAULT_LIMIT);
 
-  // Case-insensitive host comparison; null and empty hosts never match.
+  // True when both hosts name the same computer (fsv::hostKey(): case-insensitive,
+  // the default port written or not); null and empty hosts never match.
   static bool isSameHost(const TCHAR *a, const TCHAR *b);
 
   bool contains(const TCHAR *host) const;

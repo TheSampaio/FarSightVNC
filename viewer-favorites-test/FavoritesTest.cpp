@@ -51,6 +51,8 @@ void testTabModel(void (*check)(bool, const char *));
 void testTabStripLayout(void (*check)(bool, const char *));
 // FrameGeometryTest.cpp.
 void testFrameGeometry(void (*check)(bool, const char *));
+// HostKeyTest.cpp.
+void testHostKey(void (*check)(bool, const char *));
 // ShellShortcutsTest.cpp.
 void testShellShortcuts(void (*check)(bool, const char *));
 // HostAddressTest.cpp.
@@ -317,6 +319,7 @@ int main()
   testTabModel(check);
   testTabStripLayout(check);
   testFrameGeometry(check);
+  testHostKey(check);
   testShellShortcuts(check);
   testHostAddress(check);
   testHostMetadata(check);

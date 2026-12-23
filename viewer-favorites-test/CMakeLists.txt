@@ -5,6 +5,7 @@ add_executable(viewer-favorites-test
   TabModelTest.cpp
   TabStripLayoutTest.cpp
   FrameGeometryTest.cpp
+  HostKeyTest.cpp
   ShellShortcutsTest.cpp
   HostAddressTest.cpp
   HostMetadataTest.cpp
@@ -16,6 +17,7 @@ fsv_configure_executable(viewer-favorites-test)
 target_include_directories(viewer-favorites-test PRIVATE ${FSV_ROOT})
 target_link_libraries(viewer-favorites-test PRIVATE
   client-config-lib
+  config-lib
   log-writer
   thread
   util

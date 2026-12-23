@@ -27,6 +27,7 @@
 
 #include "client-config-lib/ConnectionConfigSM.h"
 #include "client-config-lib/HostMetadata.h"
+#include "config-lib/HostKey.h"
 #include "client-config-lib/ViewerConfig.h"
 #include "gui/DpiUtils.h"
 #include "../ConnectionData.h"
@@ -805,8 +806,20 @@ void HomePage::loadHosts()
   ConnectionHistory *history = ViewerConfig::getInstance()->getConnectionHistory();
   history->load();
   m_favorites.load();
-  m_favoriteCount = m_favorites.getCount();
-  m_recentCount = history->getHostCount();
+  // The same computer written in more than one way (case, default port) is
+  // one card: the first spelling, the most recent position.
+  std::vector<std::basic_string<TCHAR>> favoriteHosts;
+  for (size_t i = 0; i < m_favorites.getCount(); i++) {
+    favoriteHosts.push_back(m_favorites.getHost(i));
+  }
+  favoriteHosts = fsv::collapseSameComputer(favoriteHosts);
+  std::vector<std::basic_string<TCHAR>> recentHosts;
+  for (size_t i = 0; i < history->getHostCount(); i++) {
+    recentHosts.push_back(history->getHost(i));
+  }
+  recentHosts = fsv::collapseSameComputer(recentHosts);
+  m_favoriteCount = favoriteHosts.size();
+  m_recentCount = recentHosts.size();
   if (!m_segmentChosen) {
     // The favorites when there are some, the recent hosts otherwise; kept
     // once a list was shown with hosts or the user picked a segment.
@@ -816,12 +829,12 @@ void HomePage::loadHosts()
 
   std::vector<StringStorage> hosts;
   if (m_segment == SEGMENT_FAVORITES) {
-    for (size_t i = 0; i < m_favoriteCount; i++) {
-      hosts.push_back(StringStorage(m_favorites.getHost(i)));
+    for (size_t i = 0; i < favoriteHosts.size(); i++) {
+      hosts.push_back(StringStorage(favoriteHosts[i].c_str()));
     }
   } else {
-    for (size_t i = 0; i < m_recentCount; i++) {
-      hosts.push_back(StringStorage(history->getHost(i)));
+    for (size_t i = 0; i < recentHosts.size(); i++) {
+      hosts.push_back(StringStorage(recentHosts[i].c_str()));
     }
   }
 

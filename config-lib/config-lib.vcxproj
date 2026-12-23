@@ -260,6 +260,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="ConnectionHistory.h" />
+    <ClInclude Include="HostKey.h" />
     <ClInclude Include="IniFileSettingsManager.h" />
     <ClInclude Include="RegistrySettingsManager.h" />
     <ClInclude Include="SettingsManager.h" />

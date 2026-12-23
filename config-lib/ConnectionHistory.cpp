@@ -26,6 +26,7 @@
 
 #include "ConnectionHistory.h"
 
+#include "HostKey.h"
 #include "win-system/Registry.h"
 
 #include <crtdbg.h>
@@ -85,6 +86,17 @@ void ConnectionHistory::save()
     m_key->setValueAsString(valueName.getString(), value);
   }
 
+  // Merging variants of one computer shortens the list: the value that held
+  // the last entry is stale.
+  StringStorage stale;
+  for (size_t i = min(count, m_limit); i < m_limit; i++) {
+    valueName.format(_T("%u"), i);
+    if (!m_key->getValueAsString(valueName.getString(), &stale)) {
+      break;
+    }
+    m_key->deleteValue(valueName.getString());
+  }
+
   if (count > m_limit) {
     truncate();
   }
@@ -137,10 +149,14 @@ void ConnectionHistory::addHost(const TCHAR *host)
 {
   StringStorage hostS(host);
 
-  for (vector<StringStorage>::iterator it = m_hosts.begin(); it != m_hosts.end(); it++) {
-    if (it->isEqualTo(&hostS)) {
-      m_hosts.erase(it);
-      break;
+  // The same computer written another way (case, default port) is replaced,
+  // not listed twice.
+  basic_string<TCHAR> added(host);
+  for (vector<StringStorage>::iterator it = m_hosts.begin(); it != m_hosts.end();) {
+    if (it->isEqualTo(&hostS) || fsv::isSameComputer(basic_string<TCHAR>(it->getString()), added)) {
+      it = m_hosts.erase(it);
+    } else {
+      it++;
     }
   }
 
