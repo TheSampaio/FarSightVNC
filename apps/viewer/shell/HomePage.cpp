@@ -121,7 +121,7 @@ const wchar_t kGlyphMore = 0xE712;        // More
 
 // Layout in DIPs, after the v1.9.0 reference design.
 // Navigation panel (hidden in a window narrower than kSidebarMinWindow).
-const float kSidebarWidth = 208.0f;
+const float kSidebarWidth = fsv::shell::kHomeSidebarWidth;
 const float kSidebarMinWindow = 560.0f;
 const float kSidebarTop = 22.0f;
 const float kLogoLeft = 18.0f;

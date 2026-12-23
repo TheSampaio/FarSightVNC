@@ -121,6 +121,11 @@ inline bool scrollThumb(float scroll, float content, float viewport, float minTh
   return true;
 }
 
+// Width of the navigation panel of the Home tab: a little wider than the
+// Home tab of the title bar at its widest (TabStripLayout::kStripInset +
+// kTabMaxWidth), so the panel reads as the column under that tab.
+const float kHomeSidebarWidth = 255.0f;
+
 // ---------------------------------------------------------------- Card grid
 //
 // The hosts of the Home page as a responsive grid of cards: as many columns
