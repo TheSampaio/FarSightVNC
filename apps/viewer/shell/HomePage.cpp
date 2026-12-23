@@ -1374,20 +1374,26 @@ void HomePage::placeEdits()
   HWND edits[2] = { m_edit, m_search };
   HFONT fonts[2] = { m_editFont, m_searchFont };
   const D2D1_RECT_F *boxes[2] = { &m_field, &m_searchBox };
-  float sizes[2] = { kFieldFontSize, kSearchFontSize };
   float insets[2] = { kFieldPadding + kFieldIcon + 12.0f, 12.0f + kSearchIcon + 10.0f };
   for (int i = 0; i < 2; i++) {
     if (edits[i] == 0) {
       continue;
     }
     const D2D1_RECT_F &box = *boxes[i];
+    const wchar_t *longCue = tr(i == 0 ? T::HomePlaceholder : T::HomeSearchHint);
     float lineHeight = 16.0f;
+    // Width of the long placeholder as the field draws it (GDI, its font).
+    float cueWidth = 1.0e6f;
     HDC dc = GetDC(edits[i]);
     if (dc != 0) {
       HGDIOBJ old = SelectObject(dc, fonts[i]);
       TEXTMETRIC metrics;
       if (GetTextMetrics(dc, &metrics)) {
         lineHeight = m_chrome.pixelsToDips(metrics.tmHeight + 2);
+      }
+      SIZE extent;
+      if (GetTextExtentPoint32W(dc, longCue, static_cast<int>(wcslen(longCue)), &extent)) {
+        cueWidth = m_chrome.pixelsToDips(extent.cx + 4);
       }
       SelectObject(dc, old);
       ReleaseDC(edits[i], dc);
@@ -1396,11 +1402,9 @@ void HomePage::placeEdits()
     D2D1_RECT_F rect = D2D1::RectF(box.left + insets[i], top, box.right - 10.0f, top + lineHeight);
     placeChild(edits[i], rect, !isEmpty(box));
     // The long placeholder only when it fits; else the short one.
-    const wchar_t *longCue = tr(i == 0 ? T::HomePlaceholder : T::HomeSearchHint);
-    const wchar_t *shortCue = tr(i == 0 ? T::HomeShortPlaceholder : T::HomeSearchShort);
-    const wchar_t *cue = m_chrome.measureText(longCue, sizes[i]) <= rect.right - rect.left
+    const wchar_t *cue = cueWidth <= rect.right - rect.left
                            ? longCue
-                           : shortCue;
+                           : tr(i == 0 ? T::HomeShortPlaceholder : T::HomeSearchShort);
     SendMessage(edits[i], EM_SETCUEBANNER, TRUE, reinterpret_cast<LPARAM>(cue));
   }
   if (m_search != 0) {
