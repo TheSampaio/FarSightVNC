@@ -304,10 +304,13 @@ void TitleBar::paintTab(ChromeRenderer *renderer, size_t index, bool active, flo
   if (selected) {
     renderer->fillRoundRect(tab, theme.cornerRadius, theme.background);
     renderer->drawRoundRect(tab, theme.cornerRadius, theme.border, line);
-  } else if (hovered) {
-    renderer->fillRoundRect(tab, theme.cornerRadius, theme.hover);
+  } else {
+    // An inactive tab has a fill of its own, so it does not vanish into the
+    // title bar.
+    renderer->fillRoundRect(tab, theme.cornerRadius, hovered ? theme.tabInactiveHover : theme.tabInactive);
   }
-  ThemeColor text = (selected && active) || hovered ? theme.text : theme.mutedText;
+  ThemeColor text = (selected && active) || hovered ? theme.text
+                    : selected ? theme.mutedText : theme.tabInactiveText;
   D2D1_RECT_F label = tabLabelRect(index);
   if (label.right > label.left) {
     renderer->drawText(m_titles[index].c_str(), label, text, theme.fontSizeSmall);

@@ -57,6 +57,9 @@ struct ThemeTokens
   ThemeColor successSurface; // Background of an "Online" chip.
   ThemeColor danger;       // Error text (wrong password) and error icons.
   ThemeColor dangerSurface; // Tile behind an error icon.
+  ThemeColor tabInactive;      // Tab of the title bar that is not the active one.
+  ThemeColor tabInactiveHover; // The same, hovered.
+  ThemeColor tabInactiveText;  // Its label (4.5:1 on tabInactive).
   float cardShadowOpacity; // Soft shadow under the cards of a page.
 
   // FarSight brand: the blues of the logo (assets/images/logo-far-sigh-vnc.png),
@@ -120,6 +123,9 @@ inline constexpr ThemeTokens kLightTheme = {
   .successSurface = 0xDCFCE7,
   .danger         = 0xDC2626,
   .dangerSurface  = 0xFEE2E2,
+  .tabInactive      = 0xE9E9EC,
+  .tabInactiveHover = 0xDEDEE2,
+  .tabInactiveText  = 0x606068,
   .cardShadowOpacity = 0.10f,
 
   .brandGradientTop    = 0x015BE5,
@@ -176,6 +182,9 @@ inline constexpr ThemeTokens kDarkTheme = {
   .successSurface = 0x12321F,
   .danger         = 0xF87171,
   .dangerSurface  = 0x3B1C1C,
+  .tabInactive      = 0x303036,
+  .tabInactiveHover = 0x3A3A41,
+  .tabInactiveText  = 0xA1A1AA,
   .cardShadowOpacity = 0.45f,
 
   .brandGradientTop    = 0x015BE5,

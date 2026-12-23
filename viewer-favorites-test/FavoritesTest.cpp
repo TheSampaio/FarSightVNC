@@ -55,6 +55,8 @@ void testFrameGeometry(void (*check)(bool, const char *));
 void testHostKey(void (*check)(bool, const char *));
 // TabClosePolicyTest.cpp.
 void testTabClosePolicy(void (*check)(bool, const char *));
+// TabColorsTest.cpp.
+void testTabColors(void (*check)(bool, const char *));
 // ShellShortcutsTest.cpp.
 void testShellShortcuts(void (*check)(bool, const char *));
 // HostAddressTest.cpp.
@@ -323,6 +325,7 @@ int main()
   testFrameGeometry(check);
   testHostKey(check);
   testTabClosePolicy(check);
+  testTabColors(check);
   testShellShortcuts(check);
   testHostAddress(check);
   testHostMetadata(check);
