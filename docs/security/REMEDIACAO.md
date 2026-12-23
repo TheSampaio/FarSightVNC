@@ -21,21 +21,21 @@ citado pela auditoria foi comparado entre o commit auditado e o HEAD atual, com
 | Área | Estado desde a auditoria | Consequência |
 |---|---|---|
 | `ft-client-lib`, `ft-common`, `file-lib`, `io-lib`, `util`, `network` | **Idênticos, byte a byte** (`git diff --stat` vazio) | Todos os achados D-*, A-05/A-06/A-07 e R7 continuam **integralmente aplicáveis** |
-| `rfb/FrameBuffer.cpp` | Inalterado | A-04, e as mitigações B-02/B-03, continuam como auditadas |
-| `viewer-core/ZrleDecoder.cpp`, `RreDecoder.cpp`, `DecoderStore.cpp`, `TightDecoder.cpp` | Inalterados | B-01 (mitigado), B-04, B-07, A-09, B-10 continuam como auditados |
-| `viewer-core/RemoteViewerCore.cpp` | Inalterado | A-02, A-07, A-08, A-10, C-04, A-15, M-1 continuam como auditados |
-| `win-system/DibSection.cpp` | Inalterado | C-04 continua aplicável |
-| `tvnviewer/ConnectionListener.cpp`, `ConnectionData.cpp`, `client-config-lib/ConnectionConfig.cpp` | Inalterados | C-03, A-06, C-02/C-05 continuam aplicáveis |
-| `win-system/WinHooks.cpp` | **271 linhas adicionadas, 10 removidas** | C-06 reavaliado: **continua aplicável**, ver abaixo |
-| `tvnviewer/DesktopWindow.cpp` | **130 linhas adicionadas, 4 removidas** | C-02/C-05 precisam de reavaliação na área de clipboard |
-| `tvnviewer/UpdateController.cpp`, `updater-lib/*` | Alterados pela v1.3.0a | E-01/E-02/E-03 precisam de reavaliação |
+| `libs/rfb/FrameBuffer.cpp` | Inalterado | A-04, e as mitigações B-02/B-03, continuam como auditadas |
+| `libs/viewer-core/ZrleDecoder.cpp`, `RreDecoder.cpp`, `DecoderStore.cpp`, `TightDecoder.cpp` | Inalterados | B-01 (mitigado), B-04, B-07, A-09, B-10 continuam como auditados |
+| `libs/viewer-core/RemoteViewerCore.cpp` | Inalterado | A-02, A-07, A-08, A-10, C-04, A-15, M-1 continuam como auditados |
+| `libs/win-system/DibSection.cpp` | Inalterado | C-04 continua aplicável |
+| `apps/viewer/ConnectionListener.cpp`, `ConnectionData.cpp`, `libs/client-config/ConnectionConfig.cpp` | Inalterados | C-03, A-06, C-02/C-05 continuam aplicáveis |
+| `libs/win-system/WinHooks.cpp` | **271 linhas adicionadas, 10 removidas** | C-06 reavaliado: **continua aplicável**, ver abaixo |
+| `apps/viewer/DesktopWindow.cpp` | **130 linhas adicionadas, 4 removidas** | C-02/C-05 precisam de reavaliação na área de clipboard |
+| `apps/viewer/UpdateController.cpp`, `libs/updater/*` | Alterados pela v1.3.0a | E-01/E-02/E-03 precisam de reavaliação |
 
 ### Reavaliação de C-06 (tecla Windows engolida pelo hook)
 
-O trabalho de teclado da v1.3.0a reescreveu `win-system/WinHooks.cpp`, então o achado foi reavaliado
+O trabalho de teclado da v1.3.0a reescreveu `libs/win-system/WinHooks.cpp`, então o achado foi reavaliado
 no código atual em vez de presumido. Veredito: **continua aplicável**.
 
-`WinHooks::decideKeyAction` (`win-system/WinHooks.cpp:112-120`) devolve ao Windows apenas eventos
+`WinHooks::decideKeyAction` (`libs/win-system/WinHooks.cpp:112-120`) devolve ao Windows apenas eventos
 injetados (`LLKHF_INJECTED`) e as teclas `VK_CAPITAL`, `VK_NUMLOCK` e `VK_SCROLL`. Todo o resto,
 `VK_LWIN` e `VK_RWIN` incluídos, vira `HOOK_KEY_POST`: é repostado para a janela da sessão e o evento
 original é consumido. Com a sessão em foco e o teclado capturado, `Win+L` vai para o servidor remoto e
@@ -83,7 +83,7 @@ correção entregue, com o restante declarado), **fora de escopo** (desta rodada
 
 | Achado | Severidade | Aplicável | Causa-raiz | Correção | Teste | Estado |
 |---|---|---|---|---|---|---|
-| — | — | — | A regra de "este nome é seguro para o sistema de arquivos" existia só como função estática em namespace anônimo em `rfb/ClipboardFilesMessage.cpp:65`, inacessível ao cliente de transferência de arquivos, e sem os nomes de dispositivo reservados do DOS | `util/WindowsFileName.{h,cpp}`: `isSafeNameComponent`, `isReservedDosDeviceName`, `canonicalize` (sem buffer `MAX_PATH`) e `isPathInsideDirectory` (canonicaliza as duas pontas, exige fronteira de separador, compara sem diferenciar maiúsculas, falha fechado). `rfb/ClipboardFilesMessage.cpp` passou a usar a regra compartilhada | `viewer-security-test/FileNameRulesTest.cpp`, 229 checagens, só strings | **corrigido** (`3ccafb6`, `d713fa5`) |
+| — | — | — | A regra de "este nome é seguro para o sistema de arquivos" existia só como função estática em namespace anônimo em `libs/rfb/ClipboardFilesMessage.cpp:65`, inacessível ao cliente de transferência de arquivos, e sem os nomes de dispositivo reservados do DOS | `libs/util/WindowsFileName.{h,cpp}`: `isSafeNameComponent`, `isReservedDosDeviceName`, `canonicalize` (sem buffer `MAX_PATH`) e `isPathInsideDirectory` (canonicaliza as duas pontas, exige fronteira de separador, compara sem diferenciar maiúsculas, falha fechado). `libs/rfb/ClipboardFilesMessage.cpp` passou a usar a regra compartilhada | `tests/viewer-security/FileNameRulesTest.cpp`, 229 checagens, só strings | **corrigido** (`3ccafb6`, `d713fa5`) |
 
 ### Prioridade 0 — transferência de arquivos
 
@@ -100,7 +100,7 @@ correção entregue, com o restante declarado), **fora de escopo** (desta rodada
 
 | Achado | Severidade | Aplicável | Causa-raiz | Correção | Teste | Estado |
 |---|---|---|---|---|---|---|
-| R3: A-07, A-08, A-10, B-04, B-07 | Baixa a Média-baixa cada, **bloqueador como política** | Sim, código idêntico | Campo u32 do fio dimensiona alocação ou laço antes de qualquer validação; em B-04 o teto `maximalUnpackedSize` já existe e é ignorado; em A-08 o teste `length > SIZE_MAX - 1` é inócuo em 64 bits | `viewer-core/RfbLimits.h` enuncia a política e reúne todos os tetos, cada um com o comentário do que o tráfego real produz: razão de autenticação 64 KiB, clipboard 64 MiB lido em blocos, contadores Tight 256, ZRLE amarrado ao que `Inflater::inflate` já aceita, RRE limitado à área do retângulo | `RfbLimitsTest.cpp` | **corrigido** (`1de5e79`) |
+| R3: A-07, A-08, A-10, B-04, B-07 | Baixa a Média-baixa cada, **bloqueador como política** | Sim, código idêntico | Campo u32 do fio dimensiona alocação ou laço antes de qualquer validação; em B-04 o teto `maximalUnpackedSize` já existe e é ignorado; em A-08 o teste `length > SIZE_MAX - 1` é inócuo em 64 bits | `libs/viewer-core/RfbLimits.h` enuncia a política e reúne todos os tetos, cada um com o comentário do que o tráfego real produz: razão de autenticação 64 KiB, clipboard 64 MiB lido em blocos, contadores Tight 256, ZRLE amarrado ao que `Inflater::inflate` já aceita, RRE limitado à área do retângulo | `RfbLimitsTest.cpp` | **corrigido** (`1de5e79`) |
 | C-04 | Média | Sim, código idêntico | `redMax`/`greenMax`/`blueMax` e os `*Shift` do `ServerInit` não são validados; o ramo de 8 bpp de `DibSection::setupBMIStruct` divide por eles | Formato recusado onde o viewer o adota (`setFbProperties`), mais guarda defensiva em `DibSection::openDIBSection` antes de tomar qualquer recurso | `RfbLimitsTest.cpp`, `FrameBufferRaiiTest.cpp` | **corrigido** (`1de5e79`, `5ba41ee`) |
 | A-04 | Média | Sim, código idêntico | `resizeBuffer()` não zera `m_buffer` entre `delete[]` e `new`; o teto de geometria permite ~2 GiB por buffer | Ponteiro zerado entre as duas operações, dimensão limpa e exceção repropagada na falha, e `delete[]` sobre `void *` corrigido com cast. Teto de geometria em 16384 por lado, com `static_assert` | `FrameBufferRaiiTest.cpp`, `RfbLimitsTest.cpp` | **corrigido** (`1de5e79`, `5ba41ee`) |
 | A-09 | Baixa | Sim, código idêntico | `delete[]` sobre objeto criado com `new` escalar em `DecoderStore::addDecoder` | Forma escalar correta, e `removeDecoder` apaga a entrada do mapa antes de liberar | `FrameBufferRaiiTest.cpp` | **corrigido** (`5ba41ee`) |
@@ -213,7 +213,7 @@ esse padrão. Fica como risco remanescente, não como corrigido.
 
 #### `File::truncate()` também mudou o servidor
 
-`truncate()` é usado pelo caminho de upload do servidor (`ft-server-lib/FileTransferRequestHandler.cpp`
+`truncate()` é usado pelo caminho de upload do servidor (`libs/ft-server/FileTransferRequestHandler.cpp`
 linha 547). A reescrita recusa diretório e reparse point e abre com `shareMode 0`, então o servidor
 FarSightVNC — autorizado em 2026-11-17 e distribuível — teve comportamento alterado por esta rodada,
 sem auditoria. O revisor não achou quebra concreta (upload para arquivo comum segue funcionando, e o
@@ -224,16 +224,16 @@ seção 4 fala só do viewer e está incompleta nesse ponto.
 
 Dois problemas que a auditoria de 13/11 não lista, encontrados ao corrigir o código:
 
-- **`FrameBuffer::getBufferSize()` trunca para `int`** (`rfb/FrameBuffer.cpp:564`): o cálculo é feito em
+- **`FrameBuffer::getBufferSize()` trunca para `int`** (`libs/rfb/FrameBuffer.cpp:564`): o cálculo é feito em
   `UINT64` e depois convertido, então uma geometria grande o bastante produziria um tamanho pequeno e
   uma alocação menor que o buffer que o resto do código acha que tem — estouro de heap em potencial.
   **Já está defendido na produção**, por dois lados independentes: `bitsPerPixel` só é aceito em
-  {8, 16, 32} (`viewer-core/RemoteViewerCore.cpp:851`) e `RfbLimits::fitsDesktopGeometry` limita cada
+  {8, 16, 32} (`libs/viewer-core/RemoteViewerCore.cpp:851`) e `RfbLimits::fitsDesktopGeometry` limita cada
   lado a 16384, com um `static_assert` que garante em tempo de compilação que 16384 × 16384 × 4 cabe em
   `INT_MAX`. O pior caso alcançável é exatamente 1 GiB. Não foi alterado: a conversão continua frágil
   se algum dia o teto de geometria subir, e o `static_assert` é justamente o que quebra o build nesse
   caso. A revisão independente completou a justificativa: existe um terceiro caminho que dimensiona um
-  `FrameBuffer`, o `viewer-core/CursorPainter.cpp:64-65` com a geometria de `RICH_CURSOR` vinda do fio,
+  `FrameBuffer`, o `libs/viewer-core/CursorPainter.cpp:64-65` com a geometria de `RICH_CURSOR` vinda do fio,
   e ele **não** passa por `fitsDesktopGeometry`. Quem o limita é
   `ViewerBufferSize::fitsDecoderBuffer(w, h, 4)` em `RemoteViewerCore.cpp:1167`, que garante área
   ≤ `INT_MAX / 4`. A conclusão se mantém, por dois mecanismos diferentes.

@@ -10,7 +10,7 @@ $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer
 $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
 if (-not $vs) { throw 'Visual Studio C++ tools not found.' }
 $devCmd = Join-Path $vs 'VC\Auxiliary\Build\vcvarsall.bat'
-$libraries = @('region', 'thread', 'log-writer', 'util', 'win-system', 'io-lib', 'file-lib')
+$libraries = @('region', 'thread', 'log-writer', 'util', 'win-system', 'io', 'file')
 foreach ($library in $libraries) {
   if (-not (Test-Path (Join-Path $libDir "$library.lib"))) {
     throw "Missing $library.lib; first run tools/build.ps1 -Configurations Release -Platforms x64."
@@ -21,10 +21,10 @@ $exe = Join-Path $buildDir 'gpu-presenter-test.exe'
 $response = Join-Path $buildDir 'compile.rsp'
 $driver = Join-Path $buildDir 'compile.cmd'
 $argsLines = @('/nologo', '/EHsc', '/O2', '/MT', '/W3', '/DWIN32', '/DNDEBUG',
-  '/DUNICODE', '/D_UNICODE', '/D_WIN32_WINNT=0x0601', "/I`"$repo`"",
+  '/DUNICODE', '/D_UNICODE', '/D_WIN32_WINNT=0x0601', "/I`"$repo\libs`"", "/I`"$repo\apps`"", "/I`"$repo`"",
   "/Fo`"$buildDir\\`"", "/Fe`"$exe`"",
   "`"$(Join-Path $PSScriptRoot 'gpu-presenter-test.cpp')`"",
-  "`"$(Join-Path $repo 'tvnviewer\GpuPresenter.cpp')`"", '/link',
+  "`"$(Join-Path $repo 'apps\viewer\GpuPresenter.cpp')`"", '/link',
   '/SUBSYSTEM:CONSOLE', "/LIBPATH:`"$libDir`"")
 $argsLines += $libraries | ForEach-Object { "$_.lib" }
 $argsLines += @('user32.lib', 'gdi32.lib', 'advapi32.lib', 'ole32.lib', 'shell32.lib', 'ws2_32.lib', 'winmm.lib', 'version.lib')

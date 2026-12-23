@@ -1,10 +1,10 @@
 # Helpers shared by the per-project CMakeLists.txt files.
 
-# Settings every .vcxproj of the viewer has in common (per configuration):
+# Settings every former .vcxproj had in common (per configuration):
 #   Unicode character set, /W3, /Zc:inline (MSBuild's default), /Gy and whole
 #   program optimization (/GL, /LTCG) in Release, _DEBUG/NDEBUG. Everything else
 #   (defines, includes, system libraries) is declared by each target, mirroring
-#   its own .vcxproj.
+#   its former .vcxproj.
 function(fsv_configure_target target)
   target_compile_definitions(${target} PRIVATE
     UNICODE _UNICODE
@@ -18,7 +18,7 @@ function(fsv_configure_target target)
 endfunction()
 
 # Linker settings of the executables (Release: /DEBUG /OPT:REF /OPT:ICF, as in
-# the .vcxproj files; Debug already links with /DEBUG).
+# the former .vcxproj files; Debug already links with /DEBUG).
 function(fsv_configure_executable target)
   fsv_configure_target(${target})
   target_compile_definitions(${target} PRIVATE _WINDOWS)
@@ -54,9 +54,9 @@ function(fsv_enable_pch target)
   endforeach()
 endfunction()
 
-# Settings of the updater targets (updater-lib, farsight-updater, updater-test):
+# Settings of the updater targets (updater, farsight-updater, updater-test):
 # they target Windows 7 (_WIN32_WINNT 0x0601), never include util/winhdr.h or any
-# project header outside updater-lib, build without PCH, and compile at /W4 /WX.
+# project header outside updater, build without PCH, and compile at /W4 /WX.
 function(fsv_configure_updater_target target)
   target_compile_definitions(${target} PRIVATE
     UNICODE _UNICODE

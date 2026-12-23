@@ -11,7 +11,7 @@ Compile primeiro os dois executáveis e monte o shipping plano com somente
 `fsvncviewer.exe`, `fsvncupdater.exe`, `LEIAME.txt`, `LICENSE.txt` e `README.txt`.
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\installer\Build-Installer.ps1 `
+powershell -NoProfile -ExecutionPolicy Bypass -File .\packaging\inno\Build-Installer.ps1 `
   -ShippingDirectory .\build\shipping\FarSightVNC-v1.3.0a
 ```
 

@@ -14,7 +14,7 @@
   with identical sizes and hashes. Any mismatch exits with code 1. The
   private key is only read, never printed or copied.
 
-  Grammar: see updater-lib/Manifest.h.
+  Grammar: see libs/updater/Manifest.h.
 
 .PARAMETER ShippingDirectory
   The folder that was zipped (flat: fsvncviewer.exe, fsvncupdater.exe, LEIAME.txt, LICENSE.txt, README.txt).
@@ -57,7 +57,7 @@ function Test-VersionText([string]$Text) {
   return $Text -cmatch '^(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{0,4})[ab]?$'
 }
 
-# Mirrors isSafeRelativePath in updater-lib/Manifest.cpp.
+# Mirrors isSafeRelativePath in libs/updater/Manifest.cpp.
 function Test-SafeSegment([string]$Segment) {
   if ($Segment.Length -eq 0 -or $Segment.StartsWith('.') -or $Segment.EndsWith('.')) { return $false }
   if ($Segment -cnotmatch '^[A-Za-z0-9._-]+$') { return $false }

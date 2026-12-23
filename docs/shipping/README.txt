@@ -1,9 +1,9 @@
-FarSightVNC Viewer v1.7.0
+FarSightVNC Viewer v1.8.0
 ========================
 
 VNC client for Windows based on TightVNC Viewer 2.8.90.
 License: GNU GPL version 2 or later (see LICENSE.txt).
-Date: 2026-12-22 - branch develop.
+Date: 2026-12-23 - branch develop.
 
 
 Pinned favorites on Home, local shortcut capture and a button to release
@@ -14,7 +14,7 @@ Security fixes in file transfer, and a switch for it (v1.4.0a).
 Browser-style tabs and the new look in every window, the password prompt
 included (v1.5.0a). Single window with the FarSightVNC identity, a new
 start page and panels inside the window (v1.6.0a). Everything from earlier
-versions is retained. See CHANGES IN v1.7.0 below.
+versions is retained. See CHANGES IN v1.8.0 below.
 
 
 *** BREAKING CHANGE in v1.0.0a (still applies) ***
@@ -86,6 +86,26 @@ can ignore it and keep the files where they are.
   (README.txt, ...) is ever written there, so a README.txt of your own stays
   as it is.
 
+
+CHANGES IN v1.8.0
+-----------------
+- The window opens inside the work area and no longer covers the Windows
+  taskbar. With the taskbar set to auto-hide, it still appears when you
+  move the pointer to the screen edge.
+- Connecting from Home opens the session in a new tab to the right of the
+  Home tab, which stays open. Closing a session makes Home the active tab.
+- Inactive tabs have a background of their own and no longer blend into
+  the title bar.
+- The same computer is listed once in Favorites and Recent, even when
+  written with different letter case or with the default port (nds-004,
+  NDS-004:5900).
+- The "Version" row of the Home sidebar opens Settings > Updates.
+- The computer name is also shown when you connect by IP address: it comes
+  from the server (TightVNC sends the computer name) or, without it, from a
+  reverse DNS lookup done in the background at most once a day. It appears
+  on the cards, in the tab title and in the connecting and password panels.
+- Entering full screen no longer shows the warning about how to leave it.
+  Ctrl+Alt+Shift+F and the full screen toolbar still work.
 
 CHANGES IN v1.7.0
 -----------------

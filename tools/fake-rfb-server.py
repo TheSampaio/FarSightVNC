@@ -29,6 +29,7 @@ It is for testing the password prompt of the viewer, never a real server.
 Example:
   python tools/fake-rfb-server.py --port 5931 --size 3840x2160 --duration 15 --out build-logs/server.json
   python tools/fake-rfb-server.py --port 5932 --password secret --duration 600 --idle-timeout 600
+  python tools/fake-rfb-server.py --port 5933 --name NDS-004 --duration 600 --idle-timeout 600
 """
 import argparse
 import json
@@ -288,7 +289,7 @@ class Server:
         if security == SEC_VNC_AUTH or minor >= 8:
             sock.sendall(struct.pack('>I', 0))        # SecurityResult OK
         recv_exact(sock, 1)                           # ClientInit (shared flag)
-        name = b'FarSightVNC fake RFB server'
+        name = self.args.name.encode('utf-8')
         sock.sendall(struct.pack('>HH', self.width, self.height) + PixelFormat.default().pack()
                      + struct.pack('>I', len(name)) + name)
 
@@ -455,6 +456,8 @@ def parse_args():
     parser.add_argument('--out', default='fake-rfb-server.json', help='JSON report path')
     parser.add_argument('--password', default=None,
                         help='offer VNC Authentication with this password instead of None (test only)')
+    parser.add_argument('--name', default='FarSightVNC fake RFB server',
+                        help='desktop name sent in ServerInit (a TightVNC server sends the computer name)')
     args = parser.parse_args()
     try:
         args.width, args.height = (int(v) for v in args.size.lower().split('x'))

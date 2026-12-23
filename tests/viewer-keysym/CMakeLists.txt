@@ -1,0 +1,19 @@
+# viewer-keysym-test: console test program, ported from viewer-keysym-test.vcxproj (no PCH).
+add_executable(viewer-keysym-test
+  KeySymTest.cpp
+  main.cpp)
+
+fsv_configure_executable(viewer-keysym-test)
+target_include_directories(viewer-keysym-test PRIVATE ${FSV_INCLUDE_ROOTS})
+target_link_libraries(viewer-keysym-test PRIVATE
+  file
+  io
+  log-server
+  log-writer
+  rfb
+  thread
+  util
+  win-system)
+
+# Not a CTest test: it is the key sequence to keysym converter inherited from
+# TightVNC (two file arguments, no pass/fail count).

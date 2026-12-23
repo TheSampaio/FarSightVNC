@@ -1,11 +1,15 @@
 {
   "version": 6,
-  "cmakeMinimumRequired": { "major": 3, "minor": 25, "patch": 0 },
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 25,
+    "patch": 0
+  },
   "configurePresets": [
     {
       "name": "vs18",
       "hidden": true,
-      "description": "Visual Studio 18 2026 (MSVC v145); output stays out of build/bin and build/obj (MSBuild).",
+      "description": "Visual Studio 18 2026 (MSVC v145). Build tree in build/cmake/<preset>; binaries in build/bin/<platform>/<config>.",
       "generator": "Visual Studio 18 2026",
       "binaryDir": "${sourceDir}/build/cmake/${presetName}",
       "cacheVariables": {
@@ -16,61 +20,164 @@
       "name": "x64-debug",
       "displayName": "x64 Debug",
       "inherits": "vs18",
-      "architecture": { "value": "x64", "strategy": "set" },
-      "cacheVariables": { "CMAKE_CONFIGURATION_TYPES": "Debug" }
+      "architecture": {
+        "value": "x64",
+        "strategy": "set"
+      },
+      "cacheVariables": {
+        "CMAKE_CONFIGURATION_TYPES": "Debug"
+      }
     },
     {
       "name": "x64-release",
       "displayName": "x64 Release",
       "inherits": "vs18",
-      "architecture": { "value": "x64", "strategy": "set" },
-      "cacheVariables": { "CMAKE_CONFIGURATION_TYPES": "Release" }
+      "architecture": {
+        "value": "x64",
+        "strategy": "set"
+      },
+      "cacheVariables": {
+        "CMAKE_CONFIGURATION_TYPES": "Release"
+      }
+    },
+    {
+      "name": "ninja",
+      "hidden": true,
+      "description": "Ninja for Visual Studio's Open Folder or a Developer PowerShell (cl, rc and mc in PATH). Binaries in build/bin/<platform>/<config>.",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/cmake/${presetName}",
+      "cacheVariables": {
+        "FSV_USE_PCH": "ON",
+        "CMAKE_C_COMPILER": "cl",
+        "CMAKE_CXX_COMPILER": "cl"
+      },
+      "architecture": {
+        "value": "x64",
+        "strategy": "external"
+      },
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Windows"
+      }
+    },
+    {
+      "name": "ninja-x64-debug",
+      "displayName": "x64 Debug (Ninja)",
+      "inherits": "ninja",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug"
+      }
+    },
+    {
+      "name": "ninja-x64-release",
+      "displayName": "x64 Release (Ninja)",
+      "inherits": "ninja",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
     },
     {
       "name": "win32-debug",
       "displayName": "Win32 Debug",
       "inherits": "vs18",
-      "architecture": { "value": "Win32", "strategy": "set" },
-      "cacheVariables": { "CMAKE_CONFIGURATION_TYPES": "Debug" }
+      "architecture": {
+        "value": "Win32",
+        "strategy": "set"
+      },
+      "cacheVariables": {
+        "CMAKE_CONFIGURATION_TYPES": "Debug"
+      }
     },
     {
       "name": "win32-release",
       "displayName": "Win32 Release",
       "inherits": "vs18",
-      "architecture": { "value": "Win32", "strategy": "set" },
-      "cacheVariables": { "CMAKE_CONFIGURATION_TYPES": "Release" }
+      "architecture": {
+        "value": "Win32",
+        "strategy": "set"
+      },
+      "cacheVariables": {
+        "CMAKE_CONFIGURATION_TYPES": "Release"
+      }
     }
   ],
   "buildPresets": [
-    { "name": "x64-debug", "configurePreset": "x64-debug", "configuration": "Debug" },
-    { "name": "x64-release", "configurePreset": "x64-release", "configuration": "Release" },
-    { "name": "win32-debug", "configurePreset": "win32-debug", "configuration": "Debug" },
-    { "name": "win32-release", "configurePreset": "win32-release", "configuration": "Release" }
+    {
+      "name": "x64-debug",
+      "configurePreset": "x64-debug",
+      "configuration": "Debug"
+    },
+    {
+      "name": "x64-release",
+      "configurePreset": "x64-release",
+      "configuration": "Release"
+    },
+    {
+      "name": "ninja-x64-debug",
+      "configurePreset": "ninja-x64-debug"
+    },
+    {
+      "name": "ninja-x64-release",
+      "configurePreset": "ninja-x64-release"
+    },
+    {
+      "name": "win32-debug",
+      "configurePreset": "win32-debug",
+      "configuration": "Debug"
+    },
+    {
+      "name": "win32-release",
+      "configurePreset": "win32-release",
+      "configuration": "Release"
+    }
   ],
   "testPresets": [
     {
       "name": "x64-debug",
       "configurePreset": "x64-debug",
       "configuration": "Debug",
-      "output": { "outputOnFailure": true }
+      "output": {
+        "outputOnFailure": true
+      }
     },
     {
       "name": "x64-release",
       "configurePreset": "x64-release",
       "configuration": "Release",
-      "output": { "outputOnFailure": true }
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "ninja-x64-debug",
+      "configurePreset": "ninja-x64-debug",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "ninja-x64-release",
+      "configurePreset": "ninja-x64-release",
+      "output": {
+        "outputOnFailure": true
+      }
     },
     {
       "name": "win32-debug",
       "configurePreset": "win32-debug",
       "configuration": "Debug",
-      "output": { "outputOnFailure": true }
+      "output": {
+        "outputOnFailure": true
+      }
     },
     {
       "name": "win32-release",
       "configurePreset": "win32-release",
       "configuration": "Release",
-      "output": { "outputOnFailure": true }
+      "output": {
+        "outputOnFailure": true
+      }
     }
   ]
 }

@@ -16,18 +16,18 @@ O protocolo RFB (RFC 6143) negocia um tipo de segurança (seção 7.1.2). O tipo
 Conclusão: sem túnel ou VPN, qualquer pessoa na rede entre cliente e servidor vê e controla a sessão.
 
 Fatos do código:
-- **[código]** A senha é truncada a 8 caracteres antes de virar chave DES: `VNC_PASSWORD_SIZE = 8` (`server-config-lib/ServerConfig.h`) e `viewer-core/VncAuthentication.cpp` (`getSubstring(..., VNC_PASSWORD_SIZE - 1)` seguido de `memcpy` em buffer de 8 bytes). Caracteres além do 8º são ignorados; uma senha de 20 caracteres vale tanto quanto os 8 primeiros.
-- **[código]** O viewer só tem os tratadores de autenticação None e VNC (mais Tight, que reutiliza o desafio VNC); não há tipo com TLS (`rfb/AuthDefs.h`). Ver a avaliação de VeNCrypt em `avaliacao-vencrypt.md`.
+- **[código]** A senha é truncada a 8 caracteres antes de virar chave DES: `VNC_PASSWORD_SIZE = 8` (`libs/server-config/ServerConfig.h`) e `libs/viewer-core/VncAuthentication.cpp` (`getSubstring(..., VNC_PASSWORD_SIZE - 1)` seguido de `memcpy` em buffer de 8 bytes). Caracteres além do 8º são ignorados; uma senha de 20 caracteres vale tanto quanto os 8 primeiros.
+- **[código]** O viewer só tem os tratadores de autenticação None e VNC (mais Tight, que reutiliza o desafio VNC); não há tipo com TLS (`libs/rfb/AuthDefs.h`). Ver a avaliação de VeNCrypt em `avaliacao-vencrypt.md`.
 
 ## 2. Opção A — Túnel SSH (recomendada para hosts pontuais)
 
 ### 2.1 Servidor (TightVNC Server) restrito ao loopback
 
-Opções reais em `server-config-lib/Configurator.cpp` (chaves de registro/configuração):
+Opções reais em `libs/server-config/Configurator.cpp` (chaves de registro/configuração):
 
 | Chave | Efeito | Observação |
 |---|---|---|
-| `LoopbackOnly` (booleano) | **[código]** o servidor RFB faz bind em `localhost` em vez de `0.0.0.0` (`tvnserver-app/TvnServer.cpp`) e `rfb-sconn/RfbInitializer.cpp` rejeita conexões não loopback | Marcar "Only allow loopback connections" na GUI do servidor (aba de controle de acesso IP) |
+| `LoopbackOnly` (booleano) | **[código]** o servidor RFB faz bind em `localhost` em vez de `0.0.0.0` (`libs/server-app/TvnServer.cpp`) e `libs/rfb-sconn/RfbInitializer.cpp` rejeita conexões não loopback | Marcar "Only allow loopback connections" na GUI do servidor (aba de controle de acesso IP) |
 | `AllowLoopback` (booleano) | **[código]** apenas permite conexões vindas de 127.0.0.1; **não** restringe as demais | Não substitui `LoopbackOnly` |
 | `AcceptHttpConnections` (booleano) / `HttpPort` | **[código]** liga/desliga o servidor HTTP do applet Java (porta padrão 5800) | Desligar se não usado |
 | `RfbPort` (padrão 5900) | **[código]** porta do servidor | |
@@ -52,7 +52,7 @@ ssh -N -L 5901:127.0.0.1:5900 -o ServerAliveInterval=30 -o ServerAliveCountMax=3
 
 ### 2.3 Conectar o viewer
 
-Sintaxe do endereço: **[código]** `tvnviewer/ViewerCmdLine.cpp` (`parseHostArg`) monta `host::porta` para porta TCP **absoluta** (`"%s::%s"`), logo:
+Sintaxe do endereço: **[código]** `apps/viewer/ViewerCmdLine.cpp` (`parseHostArg`) monta `host::porta` para porta TCP **absoluta** (`"%s::%s"`), logo:
 
 ```
 127.0.0.1::5901

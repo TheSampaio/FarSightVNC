@@ -1,9 +1,9 @@
-FarSightVNC Viewer v1.7.0
+FarSightVNC Viewer v1.8.0
 ========================
 
 Cliente VNC para Windows baseado no TightVNC Viewer 2.8.90.
 Licença: GNU GPL versão 2 ou posterior (ver LICENSE.txt).
-Data: 2026-12-22 - branch develop.
+Data: 2026-12-23 - branch develop.
 
 
 Favoritos fixos na Home, captura de atalhos locais e botão para liberar o
@@ -14,7 +14,7 @@ Correções de segurança na transferência de arquivos e um interruptor
 para ela (v1.4.0a). Abas no estilo navegador e o visual novo em todas as
 janelas, inclusive a de senha (v1.5.0a). Janela única com a identidade do
 FarSightVNC, nova tela inicial e painéis dentro da janela (v1.6.0a). Tudo
-das versões anteriores continua aqui. Ver O QUE MUDOU NA v1.7.0 abaixo.
+das versões anteriores continua aqui. Ver O QUE MUDOU NA v1.8.0 abaixo.
 
 
 *** MUDANÇA INCOMPATÍVEL na v1.0.0a (continua valendo) ***
@@ -91,6 +91,26 @@ pode ignorá-lo e manter os arquivos onde estão.
   documento (README.txt, ...) é gravado ali, então um README.txt seu continua
   como está.
 
+
+O QUE MUDOU NA v1.8.0
+---------------------
+- A janela abre dentro da área de trabalho e não cobre mais a barra de
+  tarefas do Windows. Com a barra de tarefas em ocultar automaticamente, ela
+  continua aparecendo ao encostar o mouse na borda da tela.
+- Conectar pela Home abre a sessão em uma aba nova, à direita da Home, que
+  continua aberta. Ao fechar a sessão, a Home volta a ser a aba ativa.
+- As abas inativas têm fundo próprio e não se misturam mais com a barra de
+  título.
+- O mesmo computador aparece uma vez só em Favoritos e Recentes, mesmo
+  escrito com maiúsculas diferentes ou com a porta padrão (nds-004,
+  NDS-004:5900).
+- O texto "Version" da barra lateral da Home abre Settings > Updates.
+- O nome do computador aparece também quando você conecta por IP: vem do
+  servidor (TightVNC envia o nome do computador) ou, na falta dele, de uma
+  consulta de DNS reverso feita em segundo plano, no máximo uma vez por dia.
+  Aparece nos cartões, no título da aba e nos painéis de conexão e de senha.
+- Entrar em tela cheia não mostra mais o aviso sobre como sair. Ctrl+Alt+
+  Shift+F e a barra da tela cheia continuam funcionando.
 
 O QUE MUDOU NA v1.7.0
 ---------------------

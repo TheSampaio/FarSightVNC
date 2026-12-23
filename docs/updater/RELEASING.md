@@ -7,11 +7,11 @@ with only the zip is not installable: the viewer says "This release cannot be
 installed automatically" and offers only the releases page. (v1.0.0a to
 v1.2.0a were published without the manifest and signature, so they had to be
 installed by hand.) The design and the threat model are in `DESIGN.md`; the
-manifest grammar is in `updater-lib/Manifest.h`; the scripts are described in
+manifest grammar is in `libs/updater/Manifest.h`; the scripts are described in
 `tools/release/README.md`.
 
 The public key that the viewer trusts is compiled into
-`updater-lib/TrustedKeys.cpp`. The private key never enters the repository.
+`libs/updater/TrustedKeys.cpp`. The private key never enters the repository.
 
 An optional viewer-only installer may be attached as a fourth asset, after
 compilation and install/uninstall validation described in
@@ -21,8 +21,8 @@ do not mean that a tested Setup is available.
 
 ## 1. Prepare the version
 
-1. Bump the version as `CLAUDE.md` requires (`tvnviewer/tvnviewer.rc` and
-   `farsight-updater/farsight-updater.rc`, both numeric and string fields;
+1. Bump the version as `CLAUDE.md` requires (`apps/viewer/tvnviewer.rc` and
+   `apps/updater/farsight-updater.rc`, both numeric and string fields;
    `CLAUDE.md`, `AGENTS.md`, `README.md`, `MODIFICATIONS.md`).
 2. Commit. The tag of the release must be exactly `v<version>` (for example
    `v1.0.0a`). The signed manifest version must equal the tag without the `v`,
@@ -30,15 +30,17 @@ do not mean that a tested Setup is available.
 
 ## 2. Build
 
-Release builds of all three projects. FarSightVNC is 64-bit only: x64 is the
+Release builds of the three CMake targets. FarSightVNC is 64-bit only: x64 is the
 default platform of `tools\build.ps1` and the only one that is built, tested and
-shipped (the Win32 configurations remain in the solution but are unsupported).
+shipped (the `win32-*` presets of `CMakePresets.json` remain but are unsupported).
 
 ```powershell
-powershell -NoProfile -Command "& .\tools\build.ps1 -Project updater-test, farsight-updater, tvnviewer -Configurations Release -Platforms x64"
+powershell -NoProfile -File .\tools\build.ps1 -Project updater-test,farsight-updater,tvnviewer -Configuration Release
 ```
 
-(Pass the project list with `-Command`; `-File` breaks array arguments.) Run
+(`-Project` takes a list of CMake targets; a comma separated string also works
+with `-File`. `tools\build.ps1` with no arguments builds every target in x64
+Release.) Run
 `build\bin\x64\Release\updater-test.exe` and
 `tools\release\Test-ReleaseScripts.ps1`. All must pass before signing.
 
@@ -58,7 +60,7 @@ The layout is flat (no sub-folders) and 64-bit only; there is no `bin\x86`.
 `README.txt` and `LEIAME.txt` carry the version and the changes of this release;
 their sources are in `docs/shipping/`. Copy `fsvncviewer.exe` and
 `fsvncupdater.exe` from `build\bin\x64\Release` and `LICENSE.txt` from
-`wix-installer\LICENSE.txt`. Do not add any other
+`packaging\wix\LICENSE.txt`. Do not add any other
 file: every file in the folder is listed in the signed manifest and, in a folder
 that holds a `LICENSE.txt`, installed on the user's machine (at most 64 files,
 each at most 64 MiB, paths of at most four segments of `A-Z a-z 0-9 . _ -`).
@@ -142,7 +144,7 @@ viewer), a Standalone install (only the two executables are written; a user's
    ```
 
    It verifies that the three assets are attached, that the signature verifies
-   with a key compiled into the viewer (`updater-lib/TrustedKeys.cpp`), that
+   with a key compiled into the viewer (`libs/updater/TrustedKeys.cpp`), that
    the manifest version equals the tag, and that the manifest's package size
    (and, with `-DownloadZip`, its SHA-256) matches the uploaded zip. It must
    pass; if it fails, fix the release before announcing it.
@@ -179,7 +181,7 @@ as an exploit recipe.
   second line of defence.
 - **Rotation.** Generate the next key with `tools\release\New-UpdateSigningKey.ps1
   -Id 2 -OutDirectory <outside the repository>`. Add the printed public key to
-  `updater-lib/TrustedKeys.cpp` as id 2 next to key 1, and ship one release that
+  `libs/updater/TrustedKeys.cpp` as id 2 next to key 1, and ship one release that
   is still signed with key 1. Releases after that can be signed with key 2; key 1
   can be removed from the code in a later release.
 - **Suspected leak.** Treat it as lost (below) and rotate as soon as possible,

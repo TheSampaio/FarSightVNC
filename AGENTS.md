@@ -10,15 +10,21 @@
 - **Servidor FarSightVNC: autorizado pelo dono em 2026-11-17, com identidade própria e convivendo com o TightVNC.** Ele NUNCA pode disputar recurso com o servidor TightVNC instalado: precisa de nome de serviço próprio, chave de registro própria (não `HKLM\SOFTWARE\TightVNC\Server`), porta padrão própria (não 5900) e regra de firewall própria. Instalar o servidor FarSight não pode desinstalar, reconfigurar, parar nem migrar o TightVNC existente; as duas coisas ficam de pé na mesma máquina. Substituir o TightVNC server exigiria nova decisão explícita do dono.
 - O servidor é asset de instalação separado do viewer: o zip portátil e o manifesto do atualizador continuam com os cinco arquivos na raiz, sem servidor.
 
+## Estrutura e build
+
+- O layout do repositório está em `docs/ARCHITECTURE.md`: executáveis em `apps/`, bibliotecas estáticas em `libs/`, testes em `tests/`, código de terceiros em `third_party/`, instaladores em `packaging/`, scripts em `tools/`.
+- O build é só CMake: `tools/build.ps1` (presets `x64-release`/`x64-debug` de `CMakePresets.json`, gerador Visual Studio 18 2026). Os binários ficam em `build/bin/x64/<Config>/`. Não existem mais `.sln` nem `.vcxproj`.
+- Os nomes dos alvos CMake continuam os antigos (`tvnviewer`, `farsight-updater`, `tvnserver`, `updater-test`, ...), assim como os nomes de saída (`fsvncviewer.exe`, `fsvncupdater.exe`).
+
 ## Versionamento (obrigatório)
 
 - Formato: `vMAJOR.MINOR.FIXs`, onde o sufixo `s` é `a` (alpha), `b` (beta) ou nenhum (estável). Ex.: `v1.2.5a`.
 - **Toda mudança entregue (build enviado ao dono / shipping) incrementa a versão**: correção → FIX, funcionalidade → MINOR, quebra de compatibilidade → MAJOR (zera os campos à direita).
-- A versão fica em `tvnviewer/tvnviewer.rc` (UTF-16 LE): `FILEVERSION`/`PRODUCTVERSION` numéricos `MAJOR,MINOR,FIX,0` e as strings `FileVersion`/`ProductVersion` com a versão completa (ex.: `0.1.0a`). O texto "Based on TightVNC Viewer 2.8.90" continua indicando a base.
+- A versão fica em `apps/viewer/tvnviewer.rc` (UTF-16 LE): `FILEVERSION`/`PRODUCTVERSION` numéricos `MAJOR,MINOR,FIX,0` e as strings `FileVersion`/`ProductVersion` com a versão completa (ex.: `0.1.0a`). O texto "Based on TightVNC Viewer 2.8.90" continua indicando a base.
 - Registre a versão na mensagem de commit, no `MODIFICATIONS.md` e no `LEIAME.txt` (português) e no `README.txt` (inglês) do shipping, que acompanham os executáveis e o `LICENSE.txt`.
 - Shipping na área de trabalho do dono: `Desktop\FarSightVNC-v<versão>\` + `.zip` (substitui a pasta/zip anterior), com apenas `fsvncviewer.exe`, `fsvncupdater.exe`, `LEIAME.txt`, `LICENSE.txt` e `README.txt` na raiz (layout plano; só 64 bits, sem versão 32 bits). Ao lado da pasta e do zip, também no Desktop, ficam `farsightvnc-update.manifest`, `farsightvnc-update.manifest.sig` e `release-notes-v<versão>.md` (o texto da release do GitHub, cópia de `docs/updater/`), substituindo os da versão anterior.
 - Toda versão publicada no GitHub DEVE anexar, além do `.zip`, os assets `farsightvnc-update.manifest` e `farsightvnc-update.manifest.sig` gerados por `tools/release/New-UpdateManifest.ps1` a partir do zip exato que foi publicado; sem eles o atualizador do app não instala a versão e só oferece a página de releases. Depois do upload, `tools/release/Test-ReleaseAssets.ps1 -Tag v<versão>` tem de passar (procedimento em `docs/updater/RELEASING.md`).
-- Versão atual: `v1.7.0`.
+- Versão atual: `v1.8.0`.
 
 ## Commits (obrigatório)
 
