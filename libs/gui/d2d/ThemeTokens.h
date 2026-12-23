@@ -50,9 +50,6 @@ struct ThemeTokens
   ThemeColor selectedPressed;
   ThemeColor selectedText; // Glyph of a toggle that is on.
   ThemeColor disabledText; // Glyph of a disabled button.
-  ThemeColor accentDisabled;     // Primary button disabled: a pale brand tint, not gray.
-  ThemeColor accentDisabledText; // Its label.
-  ThemeColor headerWash;   // Top of the header band of a page, fading to background.
   ThemeColor success;      // "Online": text and dot.
   ThemeColor successSurface; // Background of an "Online" chip.
   ThemeColor danger;       // Error text (wrong password) and error icons.
@@ -75,21 +72,8 @@ struct ThemeTokens
   ThemeColor offlineDot;   // Its dot, and the dot of an offline row.
   ThemeColor link;         // Text links ("See All").
   ThemeColor switchOff;    // Track of a switch that is off.
+  ThemeColor fieldBorder;  // Outline of the address field, the search box and the filter.
   float cardShadowOpacity; // Soft shadow under the cards of a page.
-
-  // FarSight brand: the blues of the logo (assets/images/logo-far-sigh-vnc.png),
-  // the same in both palettes. The brand panel of the Home page is a vertical
-  // gradient from brandGradientTop to brandGradientBottom with brandText (and
-  // brandMutedText, at least 4.5:1 on the lightest end) on it; a hovered or
-  // pressed part of the panel is brandHover drawn over it at the opacity
-  // given, so the gradient shows through.
-  ThemeColor brandGradientTop;
-  ThemeColor brandGradientBottom;
-  ThemeColor brandText;
-  ThemeColor brandMutedText;
-  ThemeColor brandHover;
-  float brandHoverOpacity;
-  float brandPressedOpacity;
 
   // Shapes and sizes, in DIPs.
   float cornerRadius;
@@ -132,9 +116,6 @@ inline constexpr ThemeTokens kLightTheme = {
   .selectedPressed = 0xB0CBFF,
   .selectedText   = 0x014FCB,
   .disabledText   = 0x9CA3AF,
-  .accentDisabled     = 0xB3CDF8,
-  .accentDisabledText = 0xFFFFFF,
-  .headerWash     = 0xEAF1FF,
   .success        = 0x157A3A,
   .successSurface = 0xDCF3E3,
   .danger         = 0xDC2626,
@@ -156,15 +137,8 @@ inline constexpr ThemeTokens kLightTheme = {
   .offlineDot      = 0x8A94A3,
   .link            = 0x015BE5,
   .switchOff       = 0xC3CAD4,
+  .fieldBorder     = 0xCBD3DF,
   .cardShadowOpacity = 0.06f,
-
-  .brandGradientTop    = 0x015BE5,
-  .brandGradientBottom = 0x011064,
-  .brandText           = 0xFFFFFF,
-  .brandMutedText      = 0xDCE6FF,
-  .brandHover          = 0xFFFFFF,
-  .brandHoverOpacity   = 0.12f,
-  .brandPressedOpacity = 0.20f,
 
   .cornerRadius   = 6.0f,
   .titleBarHeight = 40.0f,
@@ -205,9 +179,6 @@ inline constexpr ThemeTokens kDarkTheme = {
   .selectedPressed = 0x224887,
   .selectedText   = 0x9CC2FF,
   .disabledText   = 0x586172,
-  .accentDisabled     = 0x172C4F,
-  .accentDisabledText = 0x6F86AD,
-  .headerWash     = 0x14203A,
   .success        = 0x4ADE80,
   .successSurface = 0x1C3A2A,
   .danger         = 0xF87171,
@@ -229,15 +200,8 @@ inline constexpr ThemeTokens kDarkTheme = {
   .offlineDot      = 0x7D8697,
   .link            = 0x4C8DFF,
   .switchOff       = 0x3A414D,
+  .fieldBorder     = 0x464E5C,
   .cardShadowOpacity = 0.35f,
-
-  .brandGradientTop    = 0x015BE5,
-  .brandGradientBottom = 0x011064,
-  .brandText           = 0xFFFFFF,
-  .brandMutedText      = 0xDCE6FF,
-  .brandHover          = 0xFFFFFF,
-  .brandHoverOpacity   = 0.12f,
-  .brandPressedOpacity = 0.20f,
 
   .cornerRadius   = 6.0f,
   .titleBarHeight = 40.0f,

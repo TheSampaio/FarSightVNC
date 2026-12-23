@@ -18,7 +18,6 @@
 //
 
 #include "HomePage.h"
-#include "HomeCardText.h"
 #include "HomeLayout.h"
 #include "HostAddress.h"
 #include "HostDisplay.h"
@@ -42,6 +41,10 @@
 #include <ctime>
 #include <cwchar>
 
+#ifndef LOCALE_SMONTHDAY
+#define LOCALE_SMONTHDAY 0x00000078
+#endif
+
 namespace {
 
 const wchar_t kWindowClassName[] = L"FsvHomePage";
@@ -49,33 +52,52 @@ const wchar_t kWindowClassName[] = L"FsvHomePage";
 // Texts of the page (the viewer UI is in English).
 const wchar_t kHeading[] = L"Connect to a remote computer";
 const wchar_t kSubtitle[] = L"Enter the address of a computer that runs a VNC server.";
+const wchar_t kFavoritesHeading[] = L"Favorites";
+const wchar_t kFavoritesSubtitle[] = L"The computers you starred. Double-click one to connect.";
+const wchar_t kRecentHeading[] = L"Recent connections";
+const wchar_t kRecentSubtitle[] = L"Every computer you connected to. Double-click one to connect.";
 const wchar_t kPlaceholder[] = L"Host address (e.g. 192.168.0.10 or host:5901)";
 const wchar_t kConnect[] = L"Connect";
-const wchar_t kOptions[] = L"Connection options\x2026";
+const wchar_t kOptions[] = L"Connection options";
 const wchar_t kAppName[] = L"FarSightVNC";
 const wchar_t kAppSubtitle[] = L"Remote desktop viewer";
-const wchar_t kListen[] = L"Listening mode";
-const wchar_t kListenOff[] = L"Off";
-const wchar_t kListenOnFormat[] = L"On \x00B7 port %d";
-const wchar_t kSettings[] = L"Settings";
 const wchar_t kNavHome[] = L"Home";
-const wchar_t kVersionFormat[] = L"Version %s";
-const wchar_t kFavorites[] = L"Favorites";
-const wchar_t kRecents[] = L"Recent";
+const wchar_t kNavFavorites[] = L"Favorites";
+const wchar_t kNavRecent[] = L"Recent";
+const wchar_t kSettings[] = L"Settings";
+const wchar_t kListen[] = L"Listening Mode";
+const wchar_t kListenLine[] = L"Accept incoming connections";
+const wchar_t kListeningFormat[] = L"Listening on :%d";
+const wchar_t kVersionFormat[] = L"FarSightVNC v%s";
+const wchar_t kFavoritesTitle[] = L"Favorites";
+const wchar_t kRecentTitle[] = L"Recent Connections";
+const wchar_t kSearchFavorites[] = L"Search favorites...";
+const wchar_t kSearchRecent[] = L"Search recent...";
+const wchar_t kSeeAll[] = L"See All";
+const wchar_t kColumnName[] = L"Name";
+const wchar_t kColumnAddress[] = L"Address";
+const wchar_t kColumnLast[] = L"Last Connected";
+const wchar_t kColumnStatus[] = L"Status";
+const wchar_t kNever[] = L"Never";
+const wchar_t kUnknown[] = L"\x2014";
+const wchar_t kOnline[] = L"Online";
+const wchar_t kOffline[] = L"Offline";
 const wchar_t kEmptyFavoritesTitle[] = L"No favorites yet";
-const wchar_t kEmptyFavoritesLine[] = L"Click the star of a computer under Recent to keep it here.";
+const wchar_t kEmptyFavoritesLine[] = L"Use the menu of a recent connection to add it here.";
 const wchar_t kEmptyRecentTitle[] = L"No recent connections";
 const wchar_t kEmptyRecentLine[] = L"The computers you connect to appear here.";
+const wchar_t kNoMatchTitle[] = L"Nothing matches";
+const wchar_t kNoMatchLine[] = L"Change the search or the filter.";
 const wchar_t kMenuConnect[] = L"Connect";
 const wchar_t kMenuViewOnly[] = L"Connect in view-only mode";
 const wchar_t kMenuAddFavorite[] = L"Add to favorites";
 const wchar_t kMenuRemoveFavorite[] = L"Remove from favorites";
 const wchar_t kMenuRemoveRecent[] = L"Remove from history";
 const wchar_t kMenuEditLabel[] = L"Rename computer\x2026";
+const wchar_t kFilterAll[] = L"All";
+const wchar_t kFilterOnline[] = L"Online";
+const wchar_t kFilterOffline[] = L"Offline";
 const wchar_t kLabelCue[] = L"Nickname";
-const wchar_t kChipRecent[] = L"Recent";
-const wchar_t kChipOnline[] = L"Online";
-const wchar_t kChipOffline[] = L"Offline";
 
 // System icon font glyphs: the fallback of the Lucide icons (no SVG before
 // Windows 10 1703).
@@ -90,129 +112,131 @@ const wchar_t kGlyphHome = 0xE80F;        // Home
 const wchar_t kGlyphInfo = 0xE946;        // Info
 const wchar_t kGlyphChevronDown = 0xE70D; // ChevronDown
 const wchar_t kGlyphChevronUp = 0xE70E;   // ChevronUp
+const wchar_t kGlyphForward = 0xE72A;     // Forward
+const wchar_t kGlyphPlay = 0xE768;        // Play
+const wchar_t kGlyphSearch = 0xE721;      // Search
+const wchar_t kGlyphFilter = 0xE71C;      // Filter
+const wchar_t kGlyphSort = 0xE8CB;        // Sort
+const wchar_t kGlyphMore = 0xE712;        // More
 
-// Layout in DIPs.
-// Brand panel on the left (hidden in a window narrower than
-// kSidebarMinWindow, where the content needs the room): a decorative curve
-// in its top right corner, the logo, the name, the Home entry, listening
-// mode, and at the bottom Settings and the version under a divider.
-const float kSidebarWidth = 248.0f;
+// Layout in DIPs, after the v1.9.0 reference design.
+// Navigation panel (hidden in a window narrower than kSidebarMinWindow).
+const float kSidebarWidth = 208.0f;
 const float kSidebarMinWindow = 560.0f;
-const float kSidebarPadding = 24.0f;
-const float kSidebarTop = 32.0f;
-const float kLogoSize = 60.0f;
-const float kAppNameSize = 22.0f;
-const float kAppNameHeight = 30.0f;
-const float kAppSubtitleHeight = 20.0f;
-const float kSidebarItemInset = 12.0f;
-const float kNavTop = 188.0f;
-const float kNavHeight = 44.0f;
-const float kNavRadius = 10.0f;
-// Fill of the selected entry: white over the gradient.
-const float kNavSelectedOpacity = 0.16f;
-const float kListenGap = 16.0f;
-const float kListenHeight = 68.0f;
-const float kListenRadius = 12.0f;
-const float kListenFillOpacity = 0.08f;
-const float kListenBorderOpacity = 0.20f;
-const float kSwitchWidth = 36.0f;
-const float kSwitchHeight = 20.0f;
+const float kSidebarTop = 22.0f;
+const float kLogoLeft = 18.0f;
+const float kLogoSize = 40.0f;
+const float kLogoGap = 10.0f;
+const float kAppNameSize = 18.0f;
+const float kAppSubtitleSize = 11.5f;
+const float kNavInset = 10.0f;
+const float kNavTop = 92.0f;
+const float kNavHeight = 38.0f;
+const float kNavGap = 4.0f;
+const float kNavRadius = 8.0f;
+const float kNavIcon = 18.0f;
+const float kNavIconLeft = 16.0f;
+const float kNavTextGap = 14.0f;
+const float kNavTextSize = 14.0f;
+const float kNavDividerGap = 11.0f;
+const float kDividerInset = 8.0f;
+// Listening Mode at the bottom of the panel, under a divider.
+const float kListenHeight = 62.0f;
+const float kListenInset = 6.0f;
+const float kListenIcon = 18.0f;
+const float kSwitchWidth = 34.0f;
+const float kSwitchHeight = 18.0f;
 const float kSwitchKnob = 14.0f;
-const float kSwitchOffOpacity = 0.30f;
-const float kSidebarButtonHeight = 40.0f;
-const float kSidebarBottom = 12.0f;
-const float kVersionHeight = 36.0f;
-const float kDividerGap = 12.0f;
-const float kDividerOpacity = 0.18f;
-const float kSidebarGlyph = 18.0f;
-// Decorative curve: translucent white shapes in the top right corner.
-const float kSwooshOpacity = 0.07f;
-const float kSwooshLineOpacity = 0.22f;
-/// Content column right of the panel.
-const float kContentMaxWidth = 1360.0f;
-const float kSideMargin = 48.0f;
-// Header band: a light brand wash with the heading and the subtitle
-// vertically centered, and the illustration at the right when it fits.
-const float kHeaderHeight = 188.0f;
-const float kHeaderHeightCompact = 148.0f;
-const float kHeadingSize = 28.0f;
-const float kHeadingHeight = 38.0f;
-const float kSubtitleSize = 15.0f;
-const float kSubtitleHeight = 22.0f;
-const float kHeroWidth = 300.0f;
-const float kHeroHeight = 148.0f;
-const float kHeroGap = 32.0f;
-// Address field (with a monitor icon inside) and the Connect button.
-const float kFieldTopGap = 8.0f;
-const float kFieldHeight = 48.0f;
-const float kFieldRadius = 10.0f;
-const float kFieldPadding = 16.0f;
-const float kFieldIcon = 20.0f;
-const float kFieldFontSize = 15.0f;
-const float kConnectWidth = 140.0f;
-const float kConnectIcon = 18.0f;
-const float kRowGap = 16.0f;
-// Connection options row.
-const float kOptionsHeight = 48.0f;
+// Status bar along the whole bottom.
+const float kStatusHeight = 36.0f;
+const float kStatusPadding = 20.0f;
+const float kStatusIcon = 16.0f;
+const float kStatusTextSize = 12.5f;
+const float kStatusDot = 8.0f;
+// Content.
+const float kContentMargin = 22.0f;
+const float kContentMaxWidth = 1400.0f;
+const float kHeadingTop = 24.0f;
+const float kHeadingSize = 22.0f;
+const float kHeadingHeight = 30.0f;
+const float kSubtitleSize = 13.0f;
+const float kSubtitleHeight = 20.0f;
+// The address field (a monitor icon inside) and the Connect button.
+const float kFieldTop = 100.0f;
+const float kFieldHeight = 38.0f;
+const float kFieldRadius = 8.0f;
+const float kFieldPadding = 12.0f;
+const float kFieldIcon = 18.0f;
+const float kFieldFontSize = 13.5f;
+const float kConnectWidth = 112.0f;
+const float kConnectGap = 12.0f;
+const float kConnectIcon = 16.0f;
+const float kConnectTextSize = 14.0f;
+// Connection options row; expanded, the options follow in a card under it.
+const float kOptionsGap = 16.0f;
+const float kOptionsHeight = 40.0f;
 const float kOptionsIcon = 18.0f;
-// Inline options card under the row: a divider at its top and a bottom
-// padding of the corner radius around the form, which scrolls inside the
-// card when it is taller than kOptionsPanelMax or than a short window allows.
 const float kOptionsPanelMin = 160.0f;
 const float kOptionsPanelMax = 420.0f;
 const float kOptionsDivider = 1.0f;
-const float kSectionGap = 28.0f;
-// Favorites | Recent tabs: icon, label and a count badge each.
-const float kTabsHeight = 40.0f;
-const float kTabPadding = 14.0f;
-const float kTabIcon = 16.0f;
-const float kTabIconGap = 8.0f;
-const float kTabGap = 6.0f;
-const float kTabRadius = 10.0f;
-const float kBadgeHeight = 20.0f;
-const float kBadgePadding = 7.0f;
-const float kBadgeGap = 8.0f;
-const float kDividerInset = 16.0f;
-// Card grid.
-const float kCardMinWidth = 280.0f;
-const float kCardHeight = 176.0f;
-const float kCardGap = 20.0f;
-const float kCardRadius = 12.0f;
-const float kCardPadding = 18.0f;
-const float kCardIcon = 44.0f;
-const float kCardIconRadius = 10.0f;
-const float kCardGlyph = 22.0f;
-const float kCardNameSize = 15.0f;
-const float kCardShadowBlur = 14.0f;
-const float kCardShadowOffset = 4.0f;
-const float kStarBox = 32.0f;
-const float kStarInset = 12.0f;
-const float kStarGlyph = 18.0f;
-// Menu button at the right of the chip row.
-const float kMenuBox = 30.0f;
-const float kMenuGlyph = 18.0f;
-// Chips: a pill with an optional icon or status dot.
-const float kChipHeight = 26.0f;
-const float kChipPadding = 10.0f;
-const float kChipGap = 8.0f;
-const float kChipIcon = 13.0f;
+// Section headers ("Favorites (3)", "Recent Connections (5)") and their
+// search box and filter button.
+const float kSectionGap = 24.0f;
+const float kSectionHeight = 30.0f;
+const float kSectionIcon = 18.0f;
+const float kSectionTitleSize = 16.0f;
+const float kSearchWidth = 204.0f;
+const float kSearchIcon = 15.0f;
+const float kSearchFontSize = 12.5f;
+const float kFilterWidth = 32.0f;
+const float kToolGap = 12.0f;
+const float kToolRadius = 7.0f;
+const float kSeeAllIcon = 16.0f;
+const float kSeeAllSize = 13.5f;
+const float kListGap = 16.0f;
+const float kRecentGap = 22.0f;
+const float kTableGap = 9.0f;
+// Favorite cards (their size is in HomeLayout.h).
+const float kCardRadius = 10.0f;
+const float kCardPadding = 16.0f;
+const float kCardIcon = 22.0f;
+const float kCardIconTop = 12.0f;
+const float kCardStar = 16.0f;
+const float kCardStarBox = 28.0f;
+const float kCardTitleTop = 38.0f;
+const float kCardTitleSize = 14.0f;
+const float kCardAddressSize = 12.0f;
+const float kCardRowFromBottom = 26.0f;
+const float kPlayBox = 26.0f;
+const float kPlayIcon = 14.0f;
+const float kPlayFromRight = 47.0f;
+const float kMenuBoxWidth = 20.0f;
+const float kMenuBoxHeight = 26.0f;
+const float kMenuIcon = 16.0f;
+const float kMenuFromRight = 19.0f;
+const float kChipHeight = 22.0f;
+const float kChipPadding = 9.0f;
 const float kChipDot = 7.0f;
-const float kLabelFontSize = 13.0f;
-const float kGridTopGap = 20.0f;
+const float kChipTextSize = 12.0f;
+const float kCardShadowBlur = 8.0f;
+const float kCardShadowOffset = 2.0f;
+// Recent Connections table (row heights in HomeLists.h).
+const float kTableRadius = 8.0f;
+const float kTableTextSize = 12.5f;
+const float kTableHeaderTextSize = 12.0f;
+const float kTableIcon = 18.0f;
+const float kTableIconGap = 12.0f;
+const float kSortIcon = 13.0f;
+const float kRowDot = 8.0f;
+const float kTableEmptyHeight = 76.0f;
+// Empty states of the grid.
+const float kEmptyHeight = fsv::shell::kFavoriteCardHeight;
+const float kEmptyIcon = 22.0f;
 const float kBottomMargin = 24.0f;
 const float kWheelStep = 60.0f;
-// The grid keeps at least one card row; a shorter window clips it instead of
-// moving the fixed part.
-const float kListMinHeight = kCardHeight;
-// Room right of the cards for the scrollbar thumb.
-const float kScrollbarGutter = 12.0f;
 const float kScrollbarWidth = 4.0f;
-const float kScrollbarInset = 2.0f;
+const float kScrollbarInset = 4.0f;
 const float kScrollbarMinThumb = 24.0f;
-// Empty state of a segment.
-const float kEmptyCircle = 56.0f;
-const float kEmptyGlyph = 24.0f;
-const float kEmptyTop = 24.0f;
 
 enum MenuCommand
 {
@@ -220,7 +244,10 @@ enum MenuCommand
   MENU_VIEW_ONLY,
   MENU_FAVORITE,
   MENU_EDIT_LABEL,
-  MENU_REMOVE_RECENT
+  MENU_REMOVE_RECENT,
+  MENU_FILTER_ALL,
+  MENU_FILTER_ONLINE,
+  MENU_FILTER_OFFLINE
 };
 
 // Results of the online probes (OnlineProbe), and the timer that checks
@@ -297,10 +324,62 @@ bool contains(const D2D1_RECT_F &rect, float x, float y)
   return x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom;
 }
 
-fsv::shell::HomeListGeometry listSpan(const D2D1_RECT_F &list)
+bool isEmpty(const D2D1_RECT_F &rect)
 {
-  fsv::shell::HomeListGeometry span = { list.top, list.bottom };
-  return span;
+  return rect.right <= rect.left || rect.bottom <= rect.top;
+}
+
+D2D1_RECT_F centeredSquare(float x, float centerY, float size)
+{
+  return D2D1::RectF(x, centerY - size / 2.0f, x + size, centerY + size / 2.0f);
+}
+
+D2D1_RECT_F centeredIn(const D2D1_RECT_F &box, float size)
+{
+  float cx = (box.left + box.right) / 2.0f;
+  float cy = (box.top + box.bottom) / 2.0f;
+  return D2D1::RectF(cx - size / 2.0f, cy - size / 2.0f, cx + size / 2.0f, cy + size / 2.0f);
+}
+
+// "Today, 23:37", "Jan 21, 18:09" or the short date with the year, in the
+// user's locale (HomeLists.h).
+std::wstring lastConnectedLabel(unsigned long long unixSeconds)
+{
+  __time64_t then = static_cast<__time64_t>(unixSeconds);
+  __time64_t now = _time64(0);
+  tm thenLocal;
+  tm nowLocal;
+  if (_localtime64_s(&thenLocal, &then) != 0 || _localtime64_s(&nowLocal, &now) != 0) {
+    return std::wstring();
+  }
+  SYSTEMTIME st;
+  ZeroMemory(&st, sizeof(st));
+  st.wYear = static_cast<WORD>(thenLocal.tm_year + 1900);
+  st.wMonth = static_cast<WORD>(thenLocal.tm_mon + 1);
+  st.wDay = static_cast<WORD>(thenLocal.tm_mday);
+  st.wDayOfWeek = static_cast<WORD>(thenLocal.tm_wday);
+  st.wHour = static_cast<WORD>(thenLocal.tm_hour);
+  st.wMinute = static_cast<WORD>(thenLocal.tm_min);
+  wchar_t buffer[128];
+  std::wstring time = GetTimeFormatW(LOCALE_USER_DEFAULT, TIME_NOSECONDS, &st, 0, buffer, 128) > 0
+                        ? std::wstring(buffer)
+                        : fsv::shell::twentyFourHourTime(thenLocal.tm_hour, thenLocal.tm_min);
+  std::wstring monthDay;
+  if (GetLocaleInfoW(LOCALE_USER_DEFAULT, LOCALE_SMONTHDAY, buffer, 128) > 0) {
+    std::wstring pattern = fsv::shell::abbreviatedMonthDayPattern(buffer);
+    if (GetDateFormatW(LOCALE_USER_DEFAULT, 0, &st, pattern.c_str(), buffer, 128) > 0) {
+      monthDay = buffer;
+    }
+  }
+  if (monthDay.empty()) {
+    monthDay = fsv::shell::englishMonthDay(st.wMonth, st.wDay);
+  }
+  std::wstring fullDate = GetDateFormatW(LOCALE_USER_DEFAULT, DATE_SHORTDATE, &st, 0, buffer, 128) > 0
+                            ? std::wstring(buffer)
+                            : monthDay + L" " + std::to_wstring(st.wYear);
+  fsv::shell::LocalDay today = { nowLocal.tm_year + 1900, nowLocal.tm_mon + 1, nowLocal.tm_mday };
+  fsv::shell::LocalDay day = { thenLocal.tm_year + 1900, thenLocal.tm_mon + 1, thenLocal.tm_mday };
+  return fsv::shell::lastConnectedText(today, day, time, monthDay, fullDate);
 }
 
 }
@@ -311,38 +390,46 @@ HomePage::HomePage(HWND shell, HomeActions *actions)
   m_edit(0),
   m_editBaseProc(0),
   m_editFont(0),
+  m_search(0),
+  m_searchBaseProc(0),
+  m_searchFont(0),
+  m_settingSearch(false),
   m_labelEdit(0),
   m_labelEditBaseProc(0),
   m_labelFont(0),
+  m_labelOnRow(false),
   m_fieldBrush(CreateSolidBrush(toColorRef(currentTheme().field))),
   m_actions(actions),
-  m_segment(SEGMENT_FAVORITES),
-  m_segmentChosen(false),
-  m_favoriteCount(0),
-  m_recentCount(0),
+  m_view(VIEW_HOME),
+  m_favoriteFilter(fsv::shell::StatusFilter::All),
+  m_recentFilter(fsv::shell::StatusFilter::All),
+  m_sort(fsv::shell::defaultSort()),
   m_optionsEdited(false),
   m_optionsExpanded(false),
   m_columns(1),
   m_cardWidth(0.0f),
-  m_listContent(0.0f),
+  m_content(0.0f),
   m_scroll(0.0f),
   m_hover(ITEM_NONE),
   m_hoverPart(PART_BODY),
   m_pressed(ITEM_NONE),
   m_pressedPart(PART_BODY),
   m_focus(ITEM_ADDRESS),
-  m_hostFocus(0),
+  m_cardFocus(0),
+  m_rowFocus(0),
   m_trackingMouse(false),
+  m_focusCues(false),
   m_connecting(false),
   m_connectTick(0),
   m_alive(new bool(true)),
   m_showStatus(true)
 {
   D2D1_RECT_F empty = D2D1::RectF();
-  m_header = m_hero = m_heading = m_subtitle = m_field = m_connect = m_options = m_listen = empty;
-  m_segments = m_segmentFavorites = m_segmentRecent = m_list = empty;
-  m_sidebar = m_logo = m_appName = m_appSubtitle = m_navHome = m_version = m_settings = empty;
-  m_optionsPanel = empty;
+  m_sidebar = m_logo = m_appName = m_appSubtitle = m_navHome = m_navFavorites = m_navRecent = empty;
+  m_settings = m_listen = m_statusBar = m_version = m_viewport = empty;
+  m_heading = m_subtitle = m_field = m_connect = m_options = m_optionsPanel = empty;
+  m_favoritesHeader = m_searchBox = m_filter = m_grid = m_recentHeader = m_seeAll = empty;
+  m_table = m_sortName = m_sortLast = empty;
   wchar_t version[64];
   swprintf_s(version, kVersionFormat, SettingsSections::productVersion().c_str());
   m_versionText = version;
@@ -360,7 +447,7 @@ HomePage::HomePage(HWND shell, HomeActions *actions)
   m_probe.reset(new OnlineProbe(m_hwnd, kProbeMessage));
   m_nameLookup.reset(new NameLookup(m_hwnd, kNameLookupMessage));
   SetTimer(m_hwnd, kProbeTimer, kProbeTimerMs, 0);
-  createEdit();
+  createEdits();
   loadHosts();
   layout();
 }
@@ -381,15 +468,26 @@ HomePage::~HomePage()
     KillTimer(m_hwnd, kProbeTimer);
     DestroyWindow(m_hwnd);
   }
-  if (m_labelFont != 0) {
-    DeleteObject(m_labelFont);
-  }
-  if (m_editFont != 0) {
-    DeleteObject(m_editFont);
+  HFONT fonts[3] = { m_labelFont, m_editFont, m_searchFont };
+  for (int i = 0; i < 3; i++) {
+    if (fonts[i] != 0) {
+      DeleteObject(fonts[i]);
+    }
   }
   if (m_fieldBrush != 0) {
     DeleteObject(m_fieldBrush);
   }
+}
+
+HWND HomePage::focusHwnd() const
+{
+  if (m_focus == ITEM_SEARCH && m_search != 0 && !isEmpty(m_searchBox)) {
+    return m_search;
+  }
+  if (m_view == VIEW_HOME && m_edit != 0 && (m_focus == ITEM_ADDRESS || !isFocusable(m_focus))) {
+    return m_edit;
+  }
+  return m_hwnd;
 }
 
 bool HomePage::registerClass()
@@ -408,38 +506,53 @@ bool HomePage::registerClass()
   return RegisterClassExW(&wc) != 0;
 }
 
-void HomePage::createEdit()
+void HomePage::createEdits()
 {
   m_edit = CreateWindowExW(0, L"EDIT", L"",
                            WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL,
                            0, 0, 0, 0, m_hwnd, 0, GetModuleHandle(0), 0);
-  if (m_edit == 0) {
-    return;
+  if (m_edit != 0) {
+    SetWindowLongPtr(m_edit, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(this));
+    m_editBaseProc = reinterpret_cast<WNDPROC>(
+      SetWindowLongPtr(m_edit, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(editProc)));
+    // Shown while the field is empty, focused or not (Common Controls 6).
+    SendMessage(m_edit, EM_SETCUEBANNER, TRUE, reinterpret_cast<LPARAM>(kPlaceholder));
+    Theme::applyControlTheme(m_edit);
   }
-  SetWindowLongPtr(m_edit, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(this));
-  m_editBaseProc = reinterpret_cast<WNDPROC>(
-    SetWindowLongPtr(m_edit, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(editProc)));
-  // Shown while the field is empty, focused or not (Common Controls 6).
-  SendMessage(m_edit, EM_SETCUEBANNER, TRUE, reinterpret_cast<LPARAM>(kPlaceholder));
-  Theme::applyControlTheme(m_edit);
-  updateEditFont();
+  m_search = CreateWindowExW(0, L"EDIT", L"",
+                             WS_CHILD | WS_TABSTOP | ES_AUTOHSCROLL,
+                             0, 0, 0, 0, m_hwnd, 0, GetModuleHandle(0), 0);
+  if (m_search != 0) {
+    SetWindowLongPtr(m_search, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(this));
+    m_searchBaseProc = reinterpret_cast<WNDPROC>(
+      SetWindowLongPtr(m_search, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(searchProc)));
+    SendMessage(m_search, EM_SETCUEBANNER, TRUE, reinterpret_cast<LPARAM>(kSearchFavorites));
+    SendMessage(m_search, EM_LIMITTEXT, 128, 0);
+    Theme::applyControlTheme(m_search);
+  }
+  updateEditFonts();
 }
 
-void HomePage::updateEditFont()
+void HomePage::updateEditFonts()
 {
-  if (m_edit == 0) {
-    return;
+  HWND edits[2] = { m_edit, m_search };
+  HFONT *fonts[2] = { &m_editFont, &m_searchFont };
+  float sizes[2] = { kFieldFontSize, kSearchFontSize };
+  for (int i = 0; i < 2; i++) {
+    if (edits[i] == 0) {
+      continue;
+    }
+    HFONT font = CreateFontW(-m_chrome.dipsToPixels(sizes[i]), 0, 0, 0, FW_NORMAL, FALSE, FALSE,
+                             FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+                             CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE,
+                             currentTheme().fontFamily);
+    SendMessage(edits[i], WM_SETFONT, reinterpret_cast<WPARAM>(font), TRUE);
+    SendMessage(edits[i], EM_SETMARGINS, EC_LEFTMARGIN | EC_RIGHTMARGIN, 0);
+    if (*fonts[i] != 0) {
+      DeleteObject(*fonts[i]);
+    }
+    *fonts[i] = font;
   }
-  HFONT font = CreateFontW(-m_chrome.dipsToPixels(kFieldFontSize), 0, 0, 0, FW_NORMAL,
-                           FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
-                           CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE,
-                           currentTheme().fontFamily);
-  SendMessage(m_edit, WM_SETFONT, reinterpret_cast<WPARAM>(font), TRUE);
-  SendMessage(m_edit, EM_SETMARGINS, EC_LEFTMARGIN | EC_RIGHTMARGIN, 0);
-  if (m_editFont != 0) {
-    DeleteObject(m_editFont);
-  }
-  m_editFont = font;
 }
 
 LRESULT CALLBACK HomePage::windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
@@ -460,6 +573,7 @@ LRESULT CALLBACK HomePage::windowProc(HWND hwnd, UINT message, WPARAM wParam, LP
     SetWindowLongPtr(hwnd, GWLP_USERDATA, 0);
     page->m_hwnd = 0;
     page->m_edit = 0;
+    page->m_search = 0;
     page->m_labelEdit = 0;
     return DefWindowProc(hwnd, message, wParam, lParam);
   }
@@ -471,7 +585,7 @@ LRESULT CALLBACK HomePage::editProc(HWND hwnd, UINT message, WPARAM wParam, LPAR
   HomePage *page = reinterpret_cast<HomePage *>(GetWindowLongPtr(hwnd, GWLP_USERDATA));
   switch (message) {
   case WM_KEYDOWN:
-    if (page->onKey(wParam, true)) {
+    if (page->onKey(wParam, hwnd)) {
       return 0;
     }
     break;
@@ -483,6 +597,26 @@ LRESULT CALLBACK HomePage::editProc(HWND hwnd, UINT message, WPARAM wParam, LPAR
     break;
   }
   return CallWindowProc(page->m_editBaseProc, hwnd, message, wParam, lParam);
+}
+
+LRESULT CALLBACK HomePage::searchProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
+{
+  HomePage *page = reinterpret_cast<HomePage *>(GetWindowLongPtr(hwnd, GWLP_USERDATA));
+  switch (message) {
+  case WM_KEYDOWN:
+    if (page->onKey(wParam, hwnd)) {
+      return 0;
+    }
+    break;
+  case WM_CHAR:
+    // Tab, Enter, Esc and Ctrl+N are handled on WM_KEYDOWN: no beep.
+    if (wParam == L'\t' || wParam == L'\r' || wParam == L'\n' || wParam == 0x1B ||
+        wParam == 0x0E) {
+      return 0;
+    }
+    break;
+  }
+  return CallWindowProc(page->m_searchBaseProc, hwnd, message, wParam, lParam);
 }
 
 LRESULT HomePage::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
@@ -531,18 +665,18 @@ LRESULT HomePage::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
     return reinterpret_cast<LRESULT>(m_fieldBrush);
   }
   case WM_COMMAND:
-    if (reinterpret_cast<HWND>(lParam) == m_labelEdit && m_labelEdit != 0) {
+  {
+    HWND control = reinterpret_cast<HWND>(lParam);
+    if (control == m_labelEdit && m_labelEdit != 0) {
       if (HIWORD(wParam) == EN_KILLFOCUS) {
         // Leaving the label field saves it.
         endLabelEdit(true);
       }
       return 0;
     }
-    if (reinterpret_cast<HWND>(lParam) == m_edit && m_edit != 0) {
+    if (control == m_edit && m_edit != 0) {
       switch (HIWORD(wParam)) {
       case EN_CHANGE:
-        // The Connect button follows the field (enabled when not empty).
-        invalidate();
         // Options not changed yet are the ones saved for the new host.
         if (m_optionsExpanded && !m_optionsEdited) {
           loadOptions();
@@ -550,6 +684,25 @@ LRESULT HomePage::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
         break;
       case EN_SETFOCUS:
         m_focus = ITEM_ADDRESS;
+        ensureVisible(ITEM_ADDRESS);
+        invalidate();
+        break;
+      case EN_KILLFOCUS:
+        invalidate();
+        break;
+      }
+      return 0;
+    }
+    if (control == m_search && m_search != 0) {
+      switch (HIWORD(wParam)) {
+      case EN_CHANGE:
+        if (!m_settingSearch) {
+          onSearchChanged();
+        }
+        break;
+      case EN_SETFOCUS:
+        m_focus = ITEM_SEARCH;
+        ensureVisible(ITEM_SEARCH);
         invalidate();
         break;
       case EN_KILLFOCUS:
@@ -559,19 +712,22 @@ LRESULT HomePage::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
       return 0;
     }
     break;
+  }
   case WM_GETDLGCODE:
     return DLGC_WANTALLKEYS;
   case WM_SETFOCUS:
-    // The field takes the focus unless a drawn part or the options have it.
+    // A field takes the focus unless a drawn part or the options have it.
     if (m_focus == ITEM_OPTIONS_FORM && isFocusable(ITEM_OPTIONS_FORM)) {
       SetFocus(m_optionsView->nextTabStop(0, false));
       return 0;
     }
-    if (m_focus == ITEM_ADDRESS || !isFocusable(m_focus)) {
-      m_focus = ITEM_ADDRESS;
-      if (m_edit != 0) {
-        SetFocus(m_edit);
-      }
+    if (!isFocusable(m_focus)) {
+      m_focus = m_view == VIEW_HOME ? ITEM_ADDRESS : ITEM_SEARCH;
+    }
+    if (m_focus == ITEM_ADDRESS && m_edit != 0) {
+      SetFocus(m_edit);
+    } else if (m_focus == ITEM_SEARCH && m_search != 0) {
+      SetFocus(m_search);
     }
     invalidate();
     return 0;
@@ -579,7 +735,7 @@ LRESULT HomePage::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
     invalidate();
     return 0;
   case WM_KEYDOWN:
-    if (onKey(wParam, false)) {
+    if (onKey(wParam, 0)) {
       return 0;
     }
     break;
@@ -590,7 +746,7 @@ LRESULT HomePage::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
       ScreenToClient(m_hwnd, &point);
       int item = hitTest(MAKELPARAM(point.x, point.y));
       LPCTSTR cursor = IDC_ARROW;
-      if (item == ITEM_ADDRESS) {
+      if (item == ITEM_ADDRESS || item == ITEM_SEARCH) {
         cursor = IDC_IBEAM;
       } else if (item != ITEM_NONE) {
         cursor = IDC_HAND;
@@ -616,23 +772,25 @@ LRESULT HomePage::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
   }
   case WM_MOUSELEAVE:
     m_trackingMouse = false;
-    setHover(ITEM_NONE, false);
+    setHover(ITEM_NONE, PART_BODY);
     return 0;
   case WM_LBUTTONDOWN:
   case WM_LBUTTONDBLCLK:
   {
+    m_focusCues = false;
     int part = PART_BODY;
     int item = hitTest(lParam, &part);
-    if (item == ITEM_ADDRESS) {
-      // The box around the field.
-      if (m_edit != 0) {
-        SetFocus(m_edit);
+    if (item == ITEM_ADDRESS || item == ITEM_SEARCH) {
+      // The box around a field.
+      HWND field = item == ITEM_ADDRESS ? m_edit : m_search;
+      if (field != 0) {
+        SetFocus(field);
       }
       return 0;
     }
-    if (message == WM_LBUTTONDBLCLK && item >= ITEM_FIRST_HOST && part == PART_BODY) {
-      // A double click on a card connects.
-      m_hostFocus = item - ITEM_FIRST_HOST;
+    if (message == WM_LBUTTONDBLCLK && (isCard(item) || isRow(item)) && part == PART_BODY) {
+      // A double click on a card or a row connects.
+      setFocusItem(item);
       activate(item);
       return 0;
     }
@@ -659,16 +817,19 @@ LRESULT HomePage::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
     if (hitTest(lParam, &part) != pressed || part != pressedPart) {
       return 0;
     }
-    if (pressed >= ITEM_FIRST_HOST) {
-      // A click selects the card (a double click connects); on the star it
-      // adds or removes the favorite, on the menu button it opens the menu.
+    if (isCard(pressed) || isRow(pressed)) {
+      // A click selects (a double click connects); the star removes the
+      // favorite, the play button connects, the menu button opens the menu.
+      setFocusItem(pressed);
       if (pressedPart == PART_STAR) {
-        toggleFavorite(pressed - ITEM_FIRST_HOST);
+        const HostRow *row = hostOf(pressed);
+        if (row != 0) {
+          toggleFavorite(row->host, row->favorite);
+        }
+      } else if (pressedPart == PART_PLAY) {
+        activate(pressed);
       } else if (pressedPart == PART_MENU) {
-        m_hostFocus = pressed - ITEM_FIRST_HOST;
-        showHostMenu(pressed - ITEM_FIRST_HOST, 0);
-      } else {
-        setFocusItem(pressed);
+        showHostMenu(pressed, 0);
       }
       return 0;
     }
@@ -684,10 +845,10 @@ LRESULT HomePage::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
     return 0;
   case WM_MOUSEWHEEL:
   {
-    // Only the card grid scrolls, with the pointer over it (screen point).
+    // The content scrolls with the pointer over it (screen point).
     POINT point = { static_cast<short>(LOWORD(lParam)), static_cast<short>(HIWORD(lParam)) };
     ScreenToClient(m_hwnd, &point);
-    if (!contains(m_list, m_chrome.pixelsToDips(point.x), m_chrome.pixelsToDips(point.y))) {
+    if (!contains(m_viewport, m_chrome.pixelsToDips(point.x), m_chrome.pixelsToDips(point.y))) {
       return 0;
     }
     float notches = static_cast<short>(HIWORD(wParam)) / static_cast<float>(WHEEL_DELTA);
@@ -701,8 +862,8 @@ LRESULT HomePage::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
     }
     if (lParam == -1) {
       // Menu key or Shift+F10.
-      if (m_focus >= ITEM_FIRST_HOST) {
-        showHostMenu(m_focus - ITEM_FIRST_HOST, 0);
+      if (isCard(m_focus) || isRow(m_focus)) {
+        showHostMenu(m_focus, 0);
       }
       return 0;
     }
@@ -710,9 +871,8 @@ LRESULT HomePage::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
     POINT client = point;
     ScreenToClient(m_hwnd, &client);
     int item = hitTest(MAKELPARAM(client.x, client.y));
-    if (item >= ITEM_FIRST_HOST) {
-      m_hostFocus = item - ITEM_FIRST_HOST;
-      showHostMenu(item - ITEM_FIRST_HOST, &point);
+    if (isCard(item) || isRow(item)) {
+      showHostMenu(item, &point);
     }
     return 0;
   }
@@ -720,14 +880,24 @@ LRESULT HomePage::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
   return DefWindowProc(m_hwnd, message, wParam, lParam);
 }
 
-bool HomePage::onKey(WPARAM key, bool fromEdit)
+bool HomePage::onKey(WPARAM key, HWND from)
 {
   bool shift = GetKeyState(VK_SHIFT) < 0;
   bool control = GetKeyState(VK_CONTROL) < 0;
   bool alt = GetKeyState(VK_MENU) < 0;
-  bool onHost = !fromEdit && m_focus >= ITEM_FIRST_HOST;
-  bool onSegment = !fromEdit &&
-                   (m_focus == ITEM_SEGMENT_FAVORITES || m_focus == ITEM_SEGMENT_RECENT);
+  bool fromField = from != 0 && from == m_edit;
+  bool fromSearch = from != 0 && from == m_search;
+  bool onPage = from == 0;
+  bool onCard = onPage && isCard(m_focus);
+  bool onRow = onPage && isRow(m_focus);
+  bool onSort = onPage && (m_focus == ITEM_SORT_NAME || m_focus == ITEM_SORT_LAST);
+  bool onNav = onPage && m_focus >= ITEM_NAV_HOME && m_focus <= ITEM_VERSION;
+  if (key == VK_TAB || (key >= VK_PRIOR && key <= VK_DOWN)) {
+    if (!m_focusCues) {
+      m_focusCues = true;
+      invalidate();
+    }
+  }
   switch (key) {
   case VK_TAB:
     if (control || alt) {
@@ -736,15 +906,30 @@ bool HomePage::onKey(WPARAM key, bool fromEdit)
     moveFocus(!shift);
     return true;
   case VK_RETURN:
-    activate(fromEdit ? static_cast<int>(ITEM_ADDRESS) : m_focus);
+    if (fromField) {
+      activate(ITEM_ADDRESS);
+    } else if (fromSearch) {
+      // Into the results.
+      if (!m_cards.empty()) {
+        setFocusItem(ITEM_FIRST_CARD + static_cast<int>(m_cardFocus));
+      } else if (!m_rows.empty()) {
+        setFocusItem(ITEM_FIRST_ROW + static_cast<int>(m_rowFocus));
+      }
+    } else {
+      activate(m_focus);
+    }
     return true;
   case VK_SPACE:
-    if (fromEdit) {
+    if (!onPage) {
       return false;
     }
     activate(m_focus);
     return true;
   case VK_ESCAPE:
+    if (fromSearch && !windowText(m_search).empty()) {
+      SetWindowTextW(m_search, L"");
+      return true;
+    }
     // Collapses the inline options.
     if (m_optionsExpanded) {
       setOptionsExpanded(false);
@@ -753,58 +938,97 @@ bool HomePage::onKey(WPARAM key, bool fromEdit)
     return false;
   case VK_LEFT:
   case VK_RIGHT:
-    if (onSegment) {
-      selectSegment(key == VK_LEFT ? SEGMENT_FAVORITES : SEGMENT_RECENT, true);
+    if (onCard) {
+      moveInGrid(key == VK_LEFT ? -1 : 1, 0);
       return true;
     }
-    if (onHost) {
-      moveInGrid(key == VK_LEFT ? -1 : 1, 0);
+    if (onSort) {
+      setFocusItem(key == VK_LEFT ? ITEM_SORT_NAME : ITEM_SORT_LAST);
       return true;
     }
     return false;
   case VK_DOWN:
-    if (fromEdit || onSegment) {
-      // From the field or the segments into the grid.
-      if (m_hosts.empty()) {
-        return onSegment;
+    if (fromField || fromSearch || (onPage && m_focus == ITEM_FILTER)) {
+      // From the field or the search into the cards, else the table.
+      if (!m_cards.empty() && (fromSearch || m_focus == ITEM_FILTER || m_view != VIEW_RECENT)) {
+        setFocusItem(ITEM_FIRST_CARD + static_cast<int>(m_cardFocus));
+        return true;
       }
-      setFocusItem(ITEM_FIRST_HOST + static_cast<int>(m_hostFocus));
+      if (!m_rows.empty()) {
+        setFocusItem(ITEM_FIRST_ROW + static_cast<int>(m_rowFocus));
+        return true;
+      }
+      return !fromField && !fromSearch;
+    }
+    if (onCard) {
+      moveInGrid(0, 1);
       return true;
     }
-    if (onHost) {
-      moveInGrid(0, 1);
+    if (onSort) {
+      if (!m_rows.empty()) {
+        setFocusItem(ITEM_FIRST_ROW + static_cast<int>(m_rowFocus));
+      }
+      return true;
+    }
+    if (onRow) {
+      moveInTable(1);
+      return true;
+    }
+    if (onNav) {
+      int next = m_focus + 1;
+      while (next <= ITEM_VERSION && !isFocusable(next)) {
+        next++;
+      }
+      if (next <= ITEM_VERSION) {
+        setFocusItem(next);
+      }
       return true;
     }
     return false;
   case VK_UP:
-    if (onSegment) {
-      setFocusItem(ITEM_ADDRESS);
+    if (onCard) {
+      moveInGrid(0, -1);
       return true;
     }
-    if (onHost) {
-      moveInGrid(0, -1);
+    if (onRow) {
+      moveInTable(-1);
+      return true;
+    }
+    if (onNav) {
+      int previous = m_focus - 1;
+      while (previous >= ITEM_NAV_HOME && !isFocusable(previous)) {
+        previous--;
+      }
+      if (previous >= ITEM_NAV_HOME) {
+        setFocusItem(previous);
+      }
+      return true;
+    }
+    if (onSort) {
+      setFocusItem(m_view == VIEW_RECENT ? ITEM_SEARCH : ITEM_SEE_ALL);
       return true;
     }
     return false;
   case VK_HOME:
   case VK_END:
-    if (onSegment) {
-      selectSegment(key == VK_HOME ? SEGMENT_FAVORITES : SEGMENT_RECENT, true);
+    if (onCard && !m_cards.empty()) {
+      setFocusItem(key == VK_HOME ? static_cast<int>(ITEM_FIRST_CARD)
+                                  : ITEM_FIRST_CARD + static_cast<int>(m_cards.size()) - 1);
       return true;
     }
-    if (!onHost) {
-      return false;
+    if (onRow && !m_rows.empty()) {
+      setFocusItem(key == VK_HOME ? static_cast<int>(ITEM_FIRST_ROW)
+                                  : ITEM_FIRST_ROW + static_cast<int>(m_rows.size()) - 1);
+      return true;
     }
-    setFocusItem(key == VK_HOME ? static_cast<int>(ITEM_FIRST_HOST)
-                                : ITEM_FIRST_HOST + static_cast<int>(m_hosts.size()) - 1);
-    return true;
+    return false;
   case VK_PRIOR:
   case VK_NEXT:
-    // A page of the grid.
-    if (fromEdit) {
+    // A page of the content.
+    if (fromField || fromSearch) {
       return false;
     }
-    scrollTo(m_scroll + (key == VK_NEXT ? 1.0f : -1.0f) * (m_list.bottom - m_list.top));
+    scrollTo(m_scroll + (key == VK_NEXT ? 1.0f : -1.0f) * (m_viewport.bottom - m_viewport.top));
     return true;
   case 'N':
     if (control && !shift && !alt) {
@@ -816,13 +1040,57 @@ bool HomePage::onKey(WPARAM key, bool fromEdit)
   return false;
 }
 
+HomePage::HostRow HomePage::loadRow(const std::wstring &host, bool favorite, bool inHistory,
+                                    ConnectionHistory *history, HostMetadata &metadata)
+{
+  HostRow row;
+  row.host = host;
+  StringStorage hostName = toStorage(host);
+  row.favorite = favorite || m_favorites.contains(hostName.getString());
+  row.inHistory = inHistory;
+  for (size_t j = 0; j < history->getHostCount() && !row.inHistory; j++) {
+    row.inHistory = ConnectionFavorites::isSameHost(history->getHost(j), hostName.getString());
+  }
+  ConnectionData data;
+  data.setHost(&hostName);
+  StringStorage reduced;
+  data.getReducedHost(&reduced);
+  row.name = toWide(reduced.getString());
+  if (row.name.empty()) {
+    row.name = row.host;
+  }
+  row.port = data.getPort();
+  row.tunneled = row.host.find(L'/') != std::wstring::npos;
+  StringStorage key = HostMetadata::canonicalAddress(reduced.getString(), row.port);
+  row.key = toWide(key.getString());
+  StringStorage label;
+  if (!key.isEmpty() && metadata.getLabel(key.getString(), &label)) {
+    row.label = toWide(label.getString());
+  }
+  row.lastConnected = 0;
+  row.hasLastConnected = !key.isEmpty() &&
+                         metadata.getLastConnected(key.getString(), &row.lastConnected);
+  // The machine name: from ServerInit, else from the reverse DNS.
+  StringStorage serverName;
+  StringStorage dnsName;
+  row.hasServerName = !key.isEmpty() && metadata.getMachineName(key.getString(), &serverName);
+  row.dnsChecked = 0;
+  if (!key.isEmpty()) {
+    metadata.getDnsName(key.getString(), &dnsName, &row.dnsChecked);
+  }
+  row.machine = fsv::shell::chooseMachineName(toWide(serverName.getString()),
+                                              toWide(dnsName.getString()));
+  updateRowTexts(row);
+  return row;
+}
+
 void HomePage::loadHosts()
 {
   ConnectionHistory *history = ViewerConfig::getInstance()->getConnectionHistory();
   history->load();
   m_favorites.load();
   // The same computer written in more than one way (case, default port) is
-  // one card: the first spelling, the most recent position.
+  // one entry: the first spelling, the most recent position.
   std::vector<std::basic_string<TCHAR>> favoriteHosts;
   for (size_t i = 0; i < m_favorites.getCount(); i++) {
     favoriteHosts.push_back(m_favorites.getHost(i));
@@ -833,84 +1101,91 @@ void HomePage::loadHosts()
     recentHosts.push_back(history->getHost(i));
   }
   recentHosts = fsv::collapseSameComputer(recentHosts);
-  m_favoriteCount = favoriteHosts.size();
-  m_recentCount = recentHosts.size();
-  if (!m_segmentChosen) {
-    // The favorites when there are some, the recent hosts otherwise; kept
-    // once a list was shown with hosts or the user picked a segment.
-    m_segment = m_favoriteCount > 0 ? SEGMENT_FAVORITES : SEGMENT_RECENT;
-    m_segmentChosen = m_favoriteCount > 0 || m_recentCount > 0;
-  }
 
-  std::vector<StringStorage> hosts;
-  if (m_segment == SEGMENT_FAVORITES) {
-    for (size_t i = 0; i < favoriteHosts.size(); i++) {
-      hosts.push_back(StringStorage(favoriteHosts[i].c_str()));
-    }
-  } else {
-    for (size_t i = 0; i < recentHosts.size(); i++) {
-      hosts.push_back(StringStorage(recentHosts[i].c_str()));
-    }
-  }
-
-  // Labels and last connection times (FarSightVNC's own key).
+  // Labels, machine names and last connection times (FarSightVNC's own key).
   HostMetadata metadata;
   m_showStatus = metadata.isOnlineStatusShown();
-  m_hosts.clear();
-  for (size_t i = 0; i < hosts.size(); i++) {
-    HostRow row;
-    row.host = toWide(hosts[i].getString());
-    row.favorite = m_segment == SEGMENT_FAVORITES || m_favorites.contains(hosts[i].getString());
-    row.inHistory = m_segment == SEGMENT_RECENT;
-    for (size_t j = 0; j < history->getHostCount() && !row.inHistory; j++) {
-      row.inHistory = ConnectionFavorites::isSameHost(history->getHost(j), hosts[i].getString());
-    }
-    ConnectionData data;
-    data.setHost(&hosts[i]);
-    StringStorage reduced;
-    data.getReducedHost(&reduced);
-    row.name = toWide(reduced.getString());
-    if (row.name.empty()) {
-      row.name = row.host;
-    }
-    row.port = data.getPort();
-    row.tunneled = row.host.find(L'/') != std::wstring::npos;
-    StringStorage key = HostMetadata::canonicalAddress(reduced.getString(), row.port);
-    row.key = toWide(key.getString());
-    StringStorage label;
-    if (!key.isEmpty() && metadata.getLabel(key.getString(), &label)) {
-      row.label = toWide(label.getString());
-    }
-    row.lastConnected = 0;
-    row.hasLastConnected = !key.isEmpty() &&
-                           metadata.getLastConnected(key.getString(), &row.lastConnected);
-    // The machine name: from ServerInit, else from the reverse DNS.
-    StringStorage serverName;
-    StringStorage dnsName;
-    row.hasServerName = !key.isEmpty() && metadata.getMachineName(key.getString(), &serverName);
-    row.dnsChecked = 0;
-    if (!key.isEmpty()) {
-      metadata.getDnsName(key.getString(), &dnsName, &row.dnsChecked);
-    }
-    row.machine = fsv::shell::chooseMachineName(toWide(serverName.getString()),
-                                                toWide(dnsName.getString()));
-    updateRowTexts(row);
-    m_hosts.push_back(row);
+  m_favoriteHosts.clear();
+  for (size_t i = 0; i < favoriteHosts.size(); i++) {
+    m_favoriteHosts.push_back(loadRow(toWide(favoriteHosts[i].c_str()), true, false, history,
+                                      metadata));
   }
-  if (m_hostFocus >= m_hosts.size()) {
-    m_hostFocus = m_hosts.empty() ? 0 : m_hosts.size() - 1;
-  }
-  if (m_focus >= ITEM_FIRST_HOST) {
-    if (m_hosts.empty()) {
-      m_focus = m_segment == SEGMENT_FAVORITES ? ITEM_SEGMENT_FAVORITES : ITEM_SEGMENT_RECENT;
-    } else {
-      m_focus = ITEM_FIRST_HOST + static_cast<int>(m_hostFocus);
-    }
+  m_recentHosts.clear();
+  for (size_t i = 0; i < recentHosts.size(); i++) {
+    m_recentHosts.push_back(loadRow(toWide(recentHosts[i].c_str()), false, true, history,
+                                    metadata));
   }
   m_hover = ITEM_NONE;
   m_hoverPart = PART_BODY;
   m_pressed = ITEM_NONE;
   m_pressedPart = PART_BODY;
+  rebuildLists();
+}
+
+fsv::shell::HostStatus HomePage::statusOf(const HostRow &row) const
+{
+  if (!m_showStatus || row.key.empty() || row.tunneled) {
+    return fsv::shell::HostStatus::Unknown;
+  }
+  std::map<std::wstring, bool>::const_iterator found = m_online.find(row.key);
+  if (found == m_online.end()) {
+    return fsv::shell::HostStatus::Unknown;
+  }
+  return found->second ? fsv::shell::HostStatus::Online : fsv::shell::HostStatus::Offline;
+}
+
+fsv::shell::HostListEntry HomePage::listEntry(const HostRow &row) const
+{
+  fsv::shell::HostListEntry entry;
+  entry.title = row.title;
+  entry.label = row.label;
+  entry.machine = row.machine;
+  entry.host = row.host;
+  entry.address = row.address;
+  entry.hasLastConnected = row.hasLastConnected;
+  entry.lastConnected = row.lastConnected;
+  entry.status = statusOf(row);
+  return entry;
+}
+
+void HomePage::rebuildLists()
+{
+  using namespace fsv::shell;
+  // Without the online status, Online and Offline would hide everything.
+  StatusFilter favoriteFilter = m_showStatus ? m_favoriteFilter : StatusFilter::All;
+  StatusFilter recentFilter = m_showStatus ? m_recentFilter : StatusFilter::All;
+  m_cards.clear();
+  m_rows.clear();
+  if (m_view != VIEW_RECENT) {
+    std::vector<HostListEntry> entries;
+    for (size_t i = 0; i < m_favoriteHosts.size(); i++) {
+      entries.push_back(listEntry(m_favoriteHosts[i]));
+    }
+    m_cards = filterRows(entries, m_favoriteSearch, favoriteFilter);
+  }
+  if (m_view != VIEW_FAVORITES) {
+    std::vector<HostListEntry> entries;
+    for (size_t i = 0; i < m_recentHosts.size(); i++) {
+      entries.push_back(listEntry(m_recentHosts[i]));
+    }
+    m_rows = m_view == VIEW_HOME ? homeRecentRows(entries, m_sort)
+                                 : recentPageRows(entries, m_recentSearch, recentFilter, m_sort);
+  }
+  if (m_cardFocus >= m_cards.size()) {
+    m_cardFocus = m_cards.empty() ? 0 : m_cards.size() - 1;
+  }
+  if (m_rowFocus >= m_rows.size()) {
+    m_rowFocus = m_rows.empty() ? 0 : m_rows.size() - 1;
+  }
+  if (m_focus >= ITEM_FIRST_CARD) {
+    if (m_focus >= ITEM_FIRST_ROW) {
+      m_focus = m_rows.empty() ? static_cast<int>(ITEM_SEARCH)
+                               : ITEM_FIRST_ROW + static_cast<int>(m_rowFocus);
+    } else {
+      m_focus = m_cards.empty() ? static_cast<int>(ITEM_SEARCH)
+                                : ITEM_FIRST_CARD + static_cast<int>(m_cardFocus);
+    }
+  }
 }
 
 void HomePage::refresh()
@@ -918,7 +1193,7 @@ void HomePage::refresh()
   if (m_hwnd == 0) {
     return;
   }
-  // A label being edited is saved before the cards are rebuilt.
+  // A label being edited is saved before the lists are rebuilt.
   endLabelEdit(true);
   // Back on the page (or another refresh): a new connection may start.
   m_connecting = false;
@@ -933,11 +1208,45 @@ void HomePage::setDpi(UINT dpi)
     return;
   }
   m_chrome.setDpi(dpi);
-  updateEditFont();
+  updateEditFonts();
   if (m_optionsView) {
     m_optionsView->setDpi(dpi);
   }
   layout();
+}
+
+void HomePage::layoutChrome(float width, float height)
+{
+  D2D1_RECT_F empty = D2D1::RectF();
+  m_sidebar = m_logo = m_appName = m_appSubtitle = m_navHome = m_navFavorites = m_navRecent =
+    m_settings = m_listen = empty;
+  float statusTop = (std::max)(0.0f, height - kStatusHeight);
+  m_statusBar = D2D1::RectF(0.0f, statusTop, width, height);
+  float versionWidth = m_chrome.measureText(m_versionText.c_str(), kStatusTextSize);
+  m_version = D2D1::RectF(kStatusPadding - 8.0f, statusTop + 4.0f,
+                          kStatusPadding + kStatusIcon + 8.0f + versionWidth + 8.0f,
+                          height - 4.0f);
+  if (width < kSidebarMinWindow) {
+    return;
+  }
+  m_sidebar = D2D1::RectF(0.0f, 0.0f, kSidebarWidth, statusTop);
+  m_logo = D2D1::RectF(kLogoLeft, kSidebarTop, kLogoLeft + kLogoSize, kSidebarTop + kLogoSize);
+  float textLeft = m_logo.right + kLogoGap;
+  m_appName = D2D1::RectF(textLeft, kSidebarTop - 1.0f, kSidebarWidth - 8.0f, kSidebarTop + 23.0f);
+  m_appSubtitle = D2D1::RectF(textLeft, kSidebarTop + 23.0f, kSidebarWidth - 8.0f,
+                              kSidebarTop + 41.0f);
+  D2D1_RECT_F *nav[3] = { &m_navHome, &m_navFavorites, &m_navRecent };
+  float y = kNavTop;
+  for (int i = 0; i < 3; i++) {
+    *nav[i] = D2D1::RectF(kNavInset, y, kSidebarWidth - kNavInset, y + kNavHeight);
+    y += kNavHeight + kNavGap;
+  }
+  y += 2.0f * kNavDividerGap - kNavGap;
+  m_settings = D2D1::RectF(kNavInset, y, kSidebarWidth - kNavInset, y + kNavHeight);
+  // Listening Mode at the bottom; in a short window it stops below Settings.
+  float listenTop = (std::max)(statusTop - kListenHeight, m_settings.bottom + kNavDividerGap);
+  m_listen = D2D1::RectF(kListenInset, listenTop + 6.0f, kSidebarWidth - kListenInset,
+                         listenTop + kListenHeight - 6.0f);
 }
 
 void HomePage::layout()
@@ -945,132 +1254,175 @@ void HomePage::layout()
   if (m_hwnd == 0) {
     return;
   }
-  const ThemeTokens &theme = currentTheme();
   RECT client;
   GetClientRect(m_hwnd, &client);
   float width = m_chrome.pixelsToDips(client.right - client.left);
-  float clientHeight = m_chrome.pixelsToDips(client.bottom - client.top);
+  float height = m_chrome.pixelsToDips(client.bottom - client.top);
+  layoutChrome(width, height);
+  m_viewport = D2D1::RectF(m_sidebar.right, 0.0f, width, m_statusBar.top);
 
-  layoutSidebar(width, clientHeight);
-  float contentLeft = m_sidebar.right;
-  float contentWidth = width - contentLeft;
-  // A narrow content area gives up part of its side margins first.
-  float margin = contentWidth >= 2.0f * (kSideMargin + kCardMinWidth) ? kSideMargin
-                                                                     : theme.spacingLarge;
-  float column = (std::min)(kContentMaxWidth, contentWidth - 2.0f * margin);
-  column = (std::max)(column, 120.0f);
-  float left = contentLeft + std::floor((contentWidth - column) / 2.0f);
-  float right = left + column;
+  float left = m_viewport.left + kContentMargin;
+  float right = (std::min)(m_viewport.right - kContentMargin, left + kContentMaxWidth);
+  right = (std::max)(right, left + 120.0f);
+  float viewportHeight = m_viewport.bottom - m_viewport.top;
 
-  // Header band: the illustration only when it fits beside the heading.
-  float headingWidth = m_chrome.measureText(kHeading, kHeadingSize, DWRITE_FONT_WEIGHT_BOLD);
-  bool hero = column >= headingWidth + kHeroGap + kHeroWidth;
-  float headerHeight = hero ? kHeaderHeight : kHeaderHeightCompact;
-  m_header = D2D1::RectF(contentLeft, 0.0f, width, headerHeight);
-  m_hero = hero ? D2D1::RectF(right - kHeroWidth, (headerHeight - kHeroHeight) / 2.0f + 6.0f,
-                              right, (headerHeight + kHeroHeight) / 2.0f + 6.0f)
-                : D2D1::RectF();
-  float textTop = std::floor((headerHeight - kHeadingHeight - theme.spacingSmall -
-                              kSubtitleHeight) / 2.0f);
-  float textRight = hero ? m_hero.left - kHeroGap : right;
-  m_heading = D2D1::RectF(left, textTop, textRight, textTop + kHeadingHeight);
-  m_subtitle = D2D1::RectF(left, m_heading.bottom + theme.spacingSmall, textRight,
-                           m_heading.bottom + theme.spacingSmall + kSubtitleHeight);
-  float y = headerHeight + kFieldTopGap;
+  D2D1_RECT_F empty = D2D1::RectF();
+  m_field = m_connect = m_options = m_optionsPanel = empty;
+  m_favoritesHeader = m_searchBox = m_filter = m_grid = empty;
+  m_recentHeader = m_seeAll = m_table = m_sortName = m_sortLast = empty;
 
-  m_connect = D2D1::RectF(right - kConnectWidth, y, right, y + kFieldHeight);
-  m_field = D2D1::RectF(left, y, m_connect.left - theme.spacing - theme.spacingSmall,
-                        y + kFieldHeight);
-  y += kFieldHeight + kRowGap;
-
-  // Connection options: a full-width row; expanded, the options follow in a
-  // card under it and push the rest down.
-  m_options = D2D1::RectF(left, y, right, y + kOptionsHeight);
-  y += kOptionsHeight;
-  m_optionsPanel = D2D1::RectF();
-  if (m_optionsExpanded && m_optionsView) {
-    float padding = kOptionsDivider + kFieldRadius;
-    float reserve = kSectionGap + kTabsHeight + kGridTopGap + kBottomMargin;
-    float height = fsv::shell::optionsPanelHeight(m_optionsView->contentHeight() + padding,
-                                                  clientHeight, y, reserve, kOptionsPanelMin,
-                                                  kOptionsPanelMax);
-    m_optionsPanel = D2D1::RectF(left, y, right, y + height);
-    y += height;
+  m_heading = D2D1::RectF(left, kHeadingTop, right, kHeadingTop + kHeadingHeight);
+  m_subtitle = D2D1::RectF(left, m_heading.bottom + 2.0f, right,
+                           m_heading.bottom + 2.0f + kSubtitleHeight);
+  float y = kFieldTop;
+  if (m_view == VIEW_HOME) {
+    m_connect = D2D1::RectF(right - kConnectWidth, y, right, y + kFieldHeight);
+    m_field = D2D1::RectF(left, y, m_connect.left - kConnectGap, y + kFieldHeight);
+    y += kFieldHeight + kOptionsGap;
+    m_options = D2D1::RectF(left, y, right, y + kOptionsHeight);
+    y += kOptionsHeight;
+    if (m_optionsExpanded && m_optionsView) {
+      float padding = kOptionsDivider + kFieldRadius;
+      float panelHeight = fsv::shell::optionsPanelHeight(m_optionsView->contentHeight() + padding,
+                                                         viewportHeight, 0.0f, 0.0f,
+                                                         kOptionsPanelMin, kOptionsPanelMax);
+      m_optionsPanel = D2D1::RectF(left, y, right, y + panelHeight);
+      y += panelHeight;
+    }
+    y += kSectionGap;
   }
-  placeOptionsView();
-  y += kSectionGap;
 
-  // Favorites | Recent: each tab as wide as its icon, label and count badge.
-  float x = left;
-  const wchar_t *labels[2] = { kFavorites, kRecents };
-  size_t counts[2] = { m_favoriteCount, m_recentCount };
-  D2D1_RECT_F *segments[2] = { &m_segmentFavorites, &m_segmentRecent };
-  for (int i = 0; i < 2; i++) {
-    std::wstring count = std::to_wstring(counts[i]);
-    float badge = (std::max)(kBadgeHeight, m_chrome.measureText(count.c_str(), theme.fontSizeSmall,
-                                                                DWRITE_FONT_WEIGHT_SEMI_BOLD) +
-                                             2.0f * kBadgePadding);
-    float tabWidth = kTabPadding + kTabIcon + kTabIconGap +
-                     m_chrome.measureText(labels[i], theme.fontSizeBody,
-                                          DWRITE_FONT_WEIGHT_SEMI_BOLD) +
-                     kBadgeGap + badge + kTabPadding;
-    *segments[i] = D2D1::RectF(x, y, std::ceil(x + tabWidth), y + kTabsHeight);
-    x = segments[i]->right + kTabGap;
+  // Favorites: the header with the search and the filter, then the cards.
+  if (m_view != VIEW_RECENT) {
+    m_favoritesHeader = D2D1::RectF(left, y, right, y + kSectionHeight);
+    m_filter = D2D1::RectF(right - kFilterWidth, y, right, y + kSectionHeight);
+    m_searchBox = D2D1::RectF(m_filter.left - kToolGap - kSearchWidth, y, m_filter.left - kToolGap,
+                              y + kSectionHeight);
+    y += kSectionHeight + kListGap;
+    float column = right - left;
+    m_columns = fsv::shell::gridColumns(column, fsv::shell::kFavoriteCardMinWidth,
+                                        fsv::shell::kFavoriteCardGap);
+    m_cardWidth = std::floor(fsv::shell::gridCardWidth(column, m_columns,
+                                                       fsv::shell::kFavoriteCardGap));
+    float gridHeight = m_cards.empty()
+                         ? kEmptyHeight
+                         : fsv::shell::gridContentHeight(static_cast<int>(m_cards.size()),
+                                                         m_columns, fsv::shell::kFavoriteCardHeight,
+                                                         fsv::shell::kFavoriteCardGap);
+    m_grid = D2D1::RectF(left, y, right, y + gridHeight);
+    y = m_grid.bottom + (m_view == VIEW_HOME ? kRecentGap : 0.0f);
   }
-  m_segments = D2D1::RectF(left, y, right, y + kTabsHeight);
-  y += kTabsHeight + kGridTopGap;
-  // The cards scroll inside the grid viewport below the fixed part; their
-  // layout is in grid coordinates. The viewport ends at the bottom of the
-  // client area at the latest: a short window clips the minimum height, and
-  // the scroll range, the thumb and Page Up/Down must use what is seen.
-  float viewport = fsv::shell::visibleListHeight(clientHeight, y, kBottomMargin, kListMinHeight);
-  m_list = D2D1::RectF(left, y, (std::min)(right + kScrollbarGutter, width), y + viewport);
-  m_columns = fsv::shell::gridColumns(column, kCardMinWidth, kCardGap);
-  m_cardWidth = std::floor(fsv::shell::gridCardWidth(column, m_columns, kCardGap));
-  m_listContent = fsv::shell::gridContentHeight(static_cast<int>(m_hosts.size()), m_columns,
-                                                kCardHeight, kCardGap);
 
-  placeEdit();
+  // Recent Connections: the header (with See All on Home, the search and the
+  // filter on the Recent view), then the table.
+  if (m_view != VIEW_FAVORITES) {
+    m_recentHeader = D2D1::RectF(left, y, right, y + kSectionHeight);
+    if (m_view == VIEW_HOME) {
+      float linkWidth = m_chrome.measureText(kSeeAll, kSeeAllSize, DWRITE_FONT_WEIGHT_SEMI_BOLD) +
+                        6.0f + kSeeAllIcon;
+      m_seeAll = D2D1::RectF(right - linkWidth - 4.0f, y, right + 2.0f, y + kSectionHeight);
+    } else {
+      m_filter = D2D1::RectF(right - kFilterWidth, y, right, y + kSectionHeight);
+      m_searchBox = D2D1::RectF(m_filter.left - kToolGap - kSearchWidth, y,
+                                m_filter.left - kToolGap, y + kSectionHeight);
+    }
+    y += kSectionHeight + kTableGap;
+    float tableHeight = m_rows.empty() ? fsv::shell::kTableHeaderHeight + kTableEmptyHeight
+                                       : fsv::shell::tableHeight(m_rows.size());
+    m_table = D2D1::RectF(left, y, right, y + tableHeight);
+    fsv::shell::TableColumns columns = fsv::shell::tableColumns(right - left);
+    float headerBottom = y + fsv::shell::kTableHeaderHeight;
+    m_sortName = D2D1::RectF(left + columns.name - 6.0f, y + 3.0f,
+                             left + columns.name + 6.0f +
+                               m_chrome.measureText(kColumnName, kTableHeaderTextSize) + 6.0f +
+                               kSortIcon,
+                             headerBottom - 3.0f);
+    m_sortLast = D2D1::RectF(left + columns.lastConnected - 6.0f, y + 3.0f,
+                             left + columns.lastConnected + 6.0f +
+                               m_chrome.measureText(kColumnLast, kTableHeaderTextSize) + 6.0f +
+                               kSortIcon,
+                             headerBottom - 3.0f);
+    y = m_table.bottom;
+  }
+  m_content = y + kBottomMargin;
+
   // Keeps the scroll offset inside the new content.
-  m_scroll = fsv::shell::clampScroll(m_scroll, m_listContent, viewport);
+  m_scroll = fsv::shell::clampScroll(m_scroll, m_content, viewportHeight);
+  placeEdits();
+  placeOptionsView();
   placeLabelEdit();
   invalidate();
-  // Cards that came on screen get their first status.
+  // Cards and rows that came on screen get their first status.
   updateOnlineStatus(fsv::shell::ProbeTrigger::Timer);
 }
 
-void HomePage::layoutSidebar(float width, float height)
+void HomePage::placeChild(HWND child, const D2D1_RECT_F &contentRect, bool show)
 {
-  D2D1_RECT_F empty = D2D1::RectF();
-  m_sidebar = m_logo = m_appName = m_appSubtitle = m_navHome = m_listen = m_version =
-    m_settings = empty;
-  if (width < kSidebarMinWindow) {
+  if (child == 0) {
     return;
   }
-  m_sidebar = D2D1::RectF(0.0f, 0.0f, kSidebarWidth, height);
-  float left = kSidebarPadding;
-  float right = kSidebarWidth - kSidebarPadding;
-  float y = kSidebarTop;
-  m_logo = D2D1::RectF(left, y, left + kLogoSize, y + kLogoSize);
-  y += kLogoSize + 14.0f;
-  m_appName = D2D1::RectF(left, y, right, y + kAppNameHeight);
-  y += kAppNameHeight;
-  m_appSubtitle = D2D1::RectF(left, y, right, y + kAppSubtitleHeight);
-  m_navHome = D2D1::RectF(kSidebarItemInset, kNavTop, kSidebarWidth - kSidebarItemInset,
-                          kNavTop + kNavHeight);
-  y = m_navHome.bottom + kListenGap;
-  m_listen = D2D1::RectF(kSidebarItemInset, y, kSidebarWidth - kSidebarItemInset,
-                         y + kListenHeight);
+  D2D1_RECT_F rect = scrolled(contentRect);
+  if (!show || isEmpty(contentRect)) {
+    ShowWindow(child, SW_HIDE);
+    return;
+  }
+  int left = m_chrome.dipsToPixels(rect.left);
+  int top = m_chrome.dipsToPixels(rect.top);
+  int width = (std::max)(0, m_chrome.dipsToPixels(rect.right) - left);
+  int height = (std::max)(0, m_chrome.dipsToPixels(rect.bottom) - top);
+  SetWindowPos(child, 0, left, top, width, height,
+               SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+  // Only the part inside the viewport shows (never over the status bar).
+  int viewTop = m_chrome.dipsToPixels(m_viewport.top);
+  int viewBottom = m_chrome.dipsToPixels(m_viewport.bottom);
+  if (top >= viewTop && top + height <= viewBottom) {
+    SetWindowRgn(child, 0, TRUE);
+  } else {
+    // Scrolled (partly) out of the viewport: an empty region hides it and
+    // it keeps the focus it may have.
+    int clipTop = (std::min)(height, (std::max)(0, viewTop - top));
+    int clipBottom = (std::max)(clipTop, (std::min)(height, viewBottom - top));
+    SetWindowRgn(child, CreateRectRgn(0, clipTop, width, clipBottom), TRUE);
+  }
+}
 
-  // The version at the bottom, Settings above it; in a short window they
-  // stop below the listening block (and are clipped by the window edge).
-  float bottom = (std::max)(height - kSidebarBottom, m_listen.bottom + kSectionGap +
-                                                         kDividerGap + kSidebarButtonHeight +
-                                                         kVersionHeight);
-  m_version = D2D1::RectF(kSidebarItemInset, bottom - kVersionHeight,
-                          kSidebarWidth - kSidebarItemInset, bottom);
-  m_settings = D2D1::RectF(kSidebarItemInset, m_version.top - kSidebarButtonHeight,
-                           kSidebarWidth - kSidebarItemInset, m_version.top);
+void HomePage::placeEdits()
+{
+  // One line of text, vertically centered in the drawn box.
+  HWND edits[2] = { m_edit, m_search };
+  HFONT fonts[2] = { m_editFont, m_searchFont };
+  const D2D1_RECT_F *boxes[2] = { &m_field, &m_searchBox };
+  float insets[2] = { kFieldPadding + kFieldIcon + 10.0f, 10.0f + kSearchIcon + 9.0f };
+  for (int i = 0; i < 2; i++) {
+    if (edits[i] == 0) {
+      continue;
+    }
+    const D2D1_RECT_F &box = *boxes[i];
+    float lineHeight = 16.0f;
+    HDC dc = GetDC(edits[i]);
+    if (dc != 0) {
+      HGDIOBJ old = SelectObject(dc, fonts[i]);
+      TEXTMETRIC metrics;
+      if (GetTextMetrics(dc, &metrics)) {
+        lineHeight = m_chrome.pixelsToDips(metrics.tmHeight + 2);
+      }
+      SelectObject(dc, old);
+      ReleaseDC(edits[i], dc);
+    }
+    float top = std::floor((box.top + box.bottom - lineHeight) / 2.0f);
+    D2D1_RECT_F rect = D2D1::RectF(box.left + insets[i], top, box.right - 10.0f, top + lineHeight);
+    placeChild(edits[i], rect, !isEmpty(box));
+  }
+  if (m_search != 0) {
+    m_settingSearch = true;
+    std::wstring wanted = m_view == VIEW_RECENT ? m_recentSearch : m_favoriteSearch;
+    if (windowText(m_search) != wanted) {
+      SetWindowTextW(m_search, wanted.c_str());
+    }
+    SendMessage(m_search, EM_SETCUEBANNER, TRUE,
+                reinterpret_cast<LPARAM>(m_view == VIEW_RECENT ? kSearchRecent : kSearchFavorites));
+    m_settingSearch = false;
+  }
 }
 
 void HomePage::placeOptionsView()
@@ -1078,148 +1430,201 @@ void HomePage::placeOptionsView()
   if (!m_optionsView || m_optionsView->getHWnd() == 0) {
     return;
   }
-  HWND form = m_optionsView->getHWnd();
-  if (!m_optionsExpanded) {
-    ShowWindow(form, SW_HIDE);
-    return;
-  }
   // Inside the border of the card, under its divider and above the rounded
   // bottom (drawn by the page).
-  int left = m_chrome.dipsToPixels(m_optionsPanel.left + 1.0f);
-  int right = m_chrome.dipsToPixels(m_optionsPanel.right - 1.0f);
-  int top = m_chrome.dipsToPixels(m_optionsPanel.top + kOptionsDivider);
-  int bottom = m_chrome.dipsToPixels(m_optionsPanel.bottom - kFieldRadius);
-  SetWindowPos(form, 0, left, top, (std::max)(right - left, 0), (std::max)(bottom - top, 0),
-               SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW);
-}
-
-void HomePage::placeEdit()
-{
-  if (m_edit == 0) {
-    return;
-  }
-  // One line of text, vertically centered in the drawn box.
-  int lineHeight = m_chrome.dipsToPixels(kFieldFontSize);
-  HDC dc = GetDC(m_edit);
-  if (dc != 0) {
-    HGDIOBJ old = SelectObject(dc, m_editFont);
-    TEXTMETRIC metrics;
-    if (GetTextMetrics(dc, &metrics)) {
-      lineHeight = metrics.tmHeight;
-    }
-    SelectObject(dc, old);
-    ReleaseDC(m_edit, dc);
-  }
-  // Right of the monitor icon drawn inside the box.
-  int left = m_chrome.dipsToPixels(m_field.left + kFieldPadding + kFieldIcon + 12.0f);
-  int right = m_chrome.dipsToPixels(m_field.right - kFieldPadding);
-  int top = m_chrome.dipsToPixels(m_field.top);
-  int bottom = m_chrome.dipsToPixels(m_field.bottom);
-  int editHeight = lineHeight + 2;
-  int editTop = top + (bottom - top - editHeight) / 2;
-  SetWindowPos(m_edit, 0, left, editTop, (std::max)(right - left, 0), editHeight,
-               SWP_NOZORDER | SWP_NOACTIVATE);
+  D2D1_RECT_F rect = D2D1::RectF(m_optionsPanel.left + 1.0f, m_optionsPanel.top + kOptionsDivider,
+                                 m_optionsPanel.right - 1.0f, m_optionsPanel.bottom - kFieldRadius);
+  placeChild(m_optionsView->getHWnd(), rect, m_optionsExpanded && m_view == VIEW_HOME);
 }
 
 void HomePage::scrollTo(float offset)
 {
-  offset = fsv::shell::clampScroll(offset, m_listContent, m_list.bottom - m_list.top);
+  offset = fsv::shell::clampScroll(offset, m_content, m_viewport.bottom - m_viewport.top);
   if (offset == m_scroll) {
     return;
   }
   m_scroll = offset;
+  placeEdits();
+  placeOptionsView();
   placeLabelEdit();
   invalidate();
-  // Cards scrolled into view get their first status.
+  // Cards and rows scrolled into view get their first status.
   updateOnlineStatus(fsv::shell::ProbeTrigger::Timer);
+}
+
+D2D1_RECT_F HomePage::scrolled(const D2D1_RECT_F &rect) const
+{
+  float dy = m_viewport.top - m_scroll;
+  return D2D1::RectF(rect.left, rect.top + dy, rect.right, rect.bottom + dy);
+}
+
+bool HomePage::isCard(int item) const
+{
+  return item >= ITEM_FIRST_CARD && item < ITEM_FIRST_ROW &&
+         static_cast<size_t>(item - ITEM_FIRST_CARD) < m_cards.size();
+}
+
+bool HomePage::isRow(int item) const
+{
+  return item >= ITEM_FIRST_ROW && static_cast<size_t>(item - ITEM_FIRST_ROW) < m_rows.size();
+}
+
+HomePage::HostRow *HomePage::hostOf(int item)
+{
+  if (isCard(item)) {
+    return &m_favoriteHosts[m_cards[item - ITEM_FIRST_CARD]];
+  }
+  if (isRow(item)) {
+    return &m_recentHosts[m_rows[item - ITEM_FIRST_ROW]];
+  }
+  return 0;
+}
+
+const HomePage::HostRow *HomePage::hostOf(int item) const
+{
+  return const_cast<HomePage *>(this)->hostOf(item);
+}
+
+D2D1_RECT_F HomePage::cardRect(size_t index) const
+{
+  fsv::shell::GridRect rect = fsv::shell::gridCardRect(static_cast<int>(index), m_columns,
+                                                       m_cardWidth, fsv::shell::kFavoriteCardHeight,
+                                                       fsv::shell::kFavoriteCardGap);
+  return D2D1::RectF(m_grid.left + rect.left, m_grid.top + rect.top, m_grid.left + rect.right,
+                     m_grid.top + rect.bottom);
+}
+
+D2D1_RECT_F HomePage::cardStarRect(size_t index) const
+{
+  D2D1_RECT_F card = cardRect(index);
+  float cx = card.right - 20.0f;
+  float cy = card.top + 18.0f;
+  return D2D1::RectF(cx - kCardStarBox / 2.0f, cy - kCardStarBox / 2.0f, cx + kCardStarBox / 2.0f,
+                     cy + kCardStarBox / 2.0f);
+}
+
+D2D1_RECT_F HomePage::cardPlayRect(size_t index) const
+{
+  D2D1_RECT_F card = cardRect(index);
+  float cx = card.right - kPlayFromRight;
+  float cy = card.bottom - kCardRowFromBottom;
+  return D2D1::RectF(cx - kPlayBox / 2.0f, cy - kPlayBox / 2.0f, cx + kPlayBox / 2.0f,
+                     cy + kPlayBox / 2.0f);
+}
+
+D2D1_RECT_F HomePage::cardMenuRect(size_t index) const
+{
+  D2D1_RECT_F card = cardRect(index);
+  float cx = card.right - kMenuFromRight;
+  float cy = card.bottom - kCardRowFromBottom;
+  return D2D1::RectF(cx - kMenuBoxWidth / 2.0f, cy - kMenuBoxHeight / 2.0f,
+                     cx + kMenuBoxWidth / 2.0f, cy + kMenuBoxHeight / 2.0f);
+}
+
+D2D1_RECT_F HomePage::cardTitleRect(size_t index) const
+{
+  D2D1_RECT_F card = cardRect(index);
+  return D2D1::RectF(card.left + kCardPadding, card.top + kCardTitleTop,
+                     card.right - kCardPadding, card.top + kCardTitleTop + 20.0f);
+}
+
+D2D1_RECT_F HomePage::rowRect(size_t index) const
+{
+  float top = m_table.top + fsv::shell::kTableHeaderHeight +
+              static_cast<float>(index) * fsv::shell::kTableRowHeight;
+  return D2D1::RectF(m_table.left, top, m_table.right, top + fsv::shell::kTableRowHeight);
+}
+
+D2D1_RECT_F HomePage::rowMenuRect(size_t index) const
+{
+  D2D1_RECT_F row = rowRect(index);
+  float cx = row.right - fsv::shell::kTableMenuWidth / 2.0f;
+  float cy = (row.top + row.bottom) / 2.0f;
+  return D2D1::RectF(cx - kMenuBoxWidth / 2.0f, cy - kMenuBoxHeight / 2.0f,
+                     cx + kMenuBoxWidth / 2.0f, cy + kMenuBoxHeight / 2.0f);
+}
+
+D2D1_RECT_F HomePage::rowNameRect(size_t index) const
+{
+  D2D1_RECT_F row = rowRect(index);
+  fsv::shell::TableColumns columns = fsv::shell::tableColumns(m_table.right - m_table.left);
+  float left = row.left + columns.name + kTableIcon + kTableIconGap;
+  return D2D1::RectF(left, row.top + 5.0f, row.left + columns.address - 12.0f, row.bottom - 5.0f);
 }
 
 D2D1_RECT_F HomePage::itemRect(int item) const
 {
   switch (item) {
   case ITEM_ADDRESS:
-    return m_field;
+    return scrolled(m_field);
   case ITEM_CONNECT:
-    return m_connect;
+    return scrolled(m_connect);
   case ITEM_OPTIONS:
-    return m_options;
+    return scrolled(m_options);
   case ITEM_OPTIONS_FORM:
-    return m_optionsPanel;
-  case ITEM_SEGMENT_FAVORITES:
-    return m_segmentFavorites;
-  case ITEM_SEGMENT_RECENT:
-    return m_segmentRecent;
-  case ITEM_LISTEN:
-    return m_listen;
+    return scrolled(m_optionsPanel);
+  case ITEM_SEARCH:
+    return scrolled(m_searchBox);
+  case ITEM_FILTER:
+    return scrolled(m_filter);
+  case ITEM_SEE_ALL:
+    return scrolled(m_seeAll);
+  case ITEM_SORT_NAME:
+    return scrolled(m_sortName);
+  case ITEM_SORT_LAST:
+    return scrolled(m_sortLast);
+  case ITEM_NAV_HOME:
+    return m_navHome;
+  case ITEM_NAV_FAVORITES:
+    return m_navFavorites;
+  case ITEM_NAV_RECENT:
+    return m_navRecent;
   case ITEM_SETTINGS:
     return m_settings;
+  case ITEM_LISTEN:
+    return m_listen;
   case ITEM_VERSION:
     return m_version;
   default:
-    if (item >= ITEM_FIRST_HOST && static_cast<size_t>(item - ITEM_FIRST_HOST) < m_hosts.size()) {
-      return hostRect(item - ITEM_FIRST_HOST);
+    if (isCard(item)) {
+      return scrolled(cardRect(item - ITEM_FIRST_CARD));
+    }
+    if (isRow(item)) {
+      return scrolled(rowRect(item - ITEM_FIRST_ROW));
     }
     return D2D1::RectF();
   }
-}
-
-D2D1_RECT_F HomePage::cardGridRect(size_t index) const
-{
-  fsv::shell::GridRect rect = fsv::shell::gridCardRect(static_cast<int>(index), m_columns,
-                                                       m_cardWidth, kCardHeight, kCardGap);
-  return D2D1::RectF(rect.left, rect.top, rect.right, rect.bottom);
-}
-
-D2D1_RECT_F HomePage::hostRect(size_t index) const
-{
-  D2D1_RECT_F rect = cardGridRect(index);
-  float dy = m_list.top - m_scroll;
-  return D2D1::RectF(m_list.left + rect.left, rect.top + dy, m_list.left + rect.right,
-                     rect.bottom + dy);
-}
-
-D2D1_RECT_F HomePage::starRect(size_t index) const
-{
-  D2D1_RECT_F card = hostRect(index);
-  return D2D1::RectF(card.right - kStarInset - kStarBox, card.top + kStarInset,
-                     card.right - kStarInset, card.top + kStarInset + kStarBox);
-}
-
-D2D1_RECT_F HomePage::chipRowRect(size_t index) const
-{
-  D2D1_RECT_F card = hostRect(index);
-  float bottom = card.bottom - kCardPadding;
-  return D2D1::RectF(card.left + kCardPadding, bottom - kChipHeight, card.right - kCardPadding,
-                     bottom);
-}
-
-D2D1_RECT_F HomePage::menuRect(size_t index) const
-{
-  D2D1_RECT_F row = chipRowRect(index);
-  float centerY = (row.top + row.bottom) / 2.0f;
-  float right = row.right + (kCardPadding - kStarInset);
-  return D2D1::RectF(right - kMenuBox, centerY - kMenuBox / 2.0f, right, centerY + kMenuBox / 2.0f);
 }
 
 bool HomePage::isFocusable(int item) const
 {
   switch (item) {
   case ITEM_ADDRESS:
-  case ITEM_OPTIONS:
-  case ITEM_SEGMENT_FAVORITES:
-  case ITEM_SEGMENT_RECENT:
-    return true;
-  case ITEM_LISTEN:
-  case ITEM_SETTINGS:
-  case ITEM_VERSION:
-    // Only with the brand panel shown.
-    return m_sidebar.right > 0.0f;
   case ITEM_CONNECT:
-    return !fieldText().empty();
+  case ITEM_OPTIONS:
+    return m_view == VIEW_HOME;
   case ITEM_OPTIONS_FORM:
-    return m_optionsExpanded && m_optionsView && m_optionsView->nextTabStop(0, false) != 0;
+    return m_view == VIEW_HOME && m_optionsExpanded && m_optionsView &&
+           m_optionsView->nextTabStop(0, false) != 0;
+  case ITEM_SEARCH:
+  case ITEM_FILTER:
+    return !isEmpty(m_searchBox);
+  case ITEM_SEE_ALL:
+    return !isEmpty(m_seeAll);
+  case ITEM_SORT_NAME:
+  case ITEM_SORT_LAST:
+    return !isEmpty(m_table) && !m_rows.empty();
+  case ITEM_NAV_HOME:
+  case ITEM_NAV_FAVORITES:
+  case ITEM_NAV_RECENT:
+  case ITEM_SETTINGS:
+  case ITEM_LISTEN:
+    // Only with the panel shown.
+    return m_sidebar.right > 0.0f;
+  case ITEM_VERSION:
+    return true;
   default:
-    return item >= ITEM_FIRST_HOST && static_cast<size_t>(item - ITEM_FIRST_HOST) < m_hosts.size();
+    return isCard(item) || isRow(item);
   }
 }
 
@@ -1230,35 +1635,55 @@ int HomePage::hitTest(LPARAM lParam, int *part) const
   if (part != 0) {
     *part = PART_BODY;
   }
-  const int fixed[] = { ITEM_ADDRESS, ITEM_OPTIONS, ITEM_SEGMENT_FAVORITES, ITEM_SEGMENT_RECENT,
-                        ITEM_LISTEN, ITEM_SETTINGS, ITEM_VERSION };
+  const int chrome[] = { ITEM_VERSION, ITEM_NAV_HOME, ITEM_NAV_FAVORITES, ITEM_NAV_RECENT,
+                         ITEM_SETTINGS, ITEM_LISTEN };
+  for (size_t i = 0; i < sizeof(chrome) / sizeof(chrome[0]); i++) {
+    if (contains(itemRect(chrome[i]), x, y)) {
+      return chrome[i];
+    }
+  }
+  if (!contains(m_viewport, x, y)) {
+    return ITEM_NONE;
+  }
+  const int fixed[] = { ITEM_ADDRESS, ITEM_CONNECT, ITEM_OPTIONS, ITEM_SEARCH, ITEM_FILTER,
+                        ITEM_SEE_ALL, ITEM_SORT_NAME, ITEM_SORT_LAST };
   for (size_t i = 0; i < sizeof(fixed) / sizeof(fixed[0]); i++) {
-    if (contains(itemRect(fixed[i]), x, y)) {
+    if ((fixed[i] < ITEM_SORT_NAME || isFocusable(fixed[i])) &&
+        contains(itemRect(fixed[i]), x, y)) {
       return fixed[i];
     }
   }
-  if (contains(m_connect, x, y)) {
-    return fieldText().empty() ? static_cast<int>(ITEM_NONE) : static_cast<int>(ITEM_CONNECT);
+  float contentY = y - m_viewport.top + m_scroll;
+  if (contains(m_grid, x, contentY)) {
+    int index = fsv::shell::gridCardAt(x - m_grid.left, contentY - m_grid.top,
+                                       static_cast<int>(m_cards.size()), m_columns, m_cardWidth,
+                                       fsv::shell::kFavoriteCardHeight,
+                                       fsv::shell::kFavoriteCardGap);
+    if (index < 0) {
+      return ITEM_NONE;
+    }
+    if (part != 0) {
+      if (contains(cardStarRect(index), x, contentY)) {
+        *part = PART_STAR;
+      } else if (contains(cardPlayRect(index), x, contentY)) {
+        *part = PART_PLAY;
+      } else if (contains(cardMenuRect(index), x, contentY)) {
+        *part = PART_MENU;
+      }
+    }
+    return ITEM_FIRST_CARD + index;
   }
-  // The cards only inside the grid viewport, in grid coordinates.
-  float gridY;
-  if (x < m_list.left || x >= m_list.right ||
-      !fsv::shell::listPoint(listSpan(m_list), m_scroll, y, &gridY)) {
-    return ITEM_NONE;
-  }
-  int index = fsv::shell::gridCardAt(x - m_list.left, gridY, static_cast<int>(m_hosts.size()),
-                                     m_columns, m_cardWidth, kCardHeight, kCardGap);
-  if (index < 0) {
-    return ITEM_NONE;
-  }
-  if (part != 0) {
-    if (contains(starRect(index), x, y)) {
-      *part = PART_STAR;
-    } else if (contains(menuRect(index), x, y)) {
+  if (contains(m_table, x, contentY)) {
+    int index = fsv::shell::tableRowAt(contentY - m_table.top, m_rows.size());
+    if (index < 0) {
+      return ITEM_NONE;
+    }
+    if (part != 0 && contains(rowMenuRect(index), x, contentY)) {
       *part = PART_MENU;
     }
+    return ITEM_FIRST_ROW + index;
   }
-  return ITEM_FIRST_HOST + index;
+  return ITEM_NONE;
 }
 
 void HomePage::setHover(int item, int part)
@@ -1282,14 +1707,16 @@ void HomePage::setFocusItem(int item)
     invalidate();
     return;
   }
-  if (item >= ITEM_FIRST_HOST) {
-    m_hostFocus = item - ITEM_FIRST_HOST;
+  if (isCard(item)) {
+    m_cardFocus = item - ITEM_FIRST_CARD;
+  } else if (isRow(item)) {
+    m_rowFocus = item - ITEM_FIRST_ROW;
   }
   ensureVisible(item);
-  if (item == ITEM_ADDRESS) {
-    if (m_edit != 0) {
-      SetFocus(m_edit);
-    }
+  if (item == ITEM_ADDRESS && m_edit != 0) {
+    SetFocus(m_edit);
+  } else if (item == ITEM_SEARCH && m_search != 0) {
+    SetFocus(m_search);
   } else if (GetFocus() != m_hwnd) {
     SetFocus(m_hwnd);
   }
@@ -1298,38 +1725,61 @@ void HomePage::setFocusItem(int item)
 
 void HomePage::moveFocus(bool forward)
 {
-  // Tab stops: the field, the buttons, the segmented control (one stop, the
-  // selected segment), the card grid (one stop), then the brand panel
-  // (listening mode and Settings).
-  int segmentStop = m_segment == SEGMENT_FAVORITES ? ITEM_SEGMENT_FAVORITES : ITEM_SEGMENT_RECENT;
+  // Tab stops of the view, then the panel and the status bar.
   std::vector<int> stops;
-  stops.push_back(ITEM_ADDRESS);
-  if (isFocusable(ITEM_CONNECT)) {
+  if (m_view == VIEW_HOME) {
+    stops.push_back(ITEM_ADDRESS);
     stops.push_back(ITEM_CONNECT);
+    stops.push_back(ITEM_OPTIONS);
+    if (isFocusable(ITEM_OPTIONS_FORM)) {
+      stops.push_back(ITEM_OPTIONS_FORM);
+    }
   }
-  stops.push_back(ITEM_OPTIONS);
-  if (isFocusable(ITEM_OPTIONS_FORM)) {
-    stops.push_back(ITEM_OPTIONS_FORM);
+  if (isFocusable(ITEM_SEARCH) && m_view != VIEW_RECENT) {
+    stops.push_back(ITEM_SEARCH);
+    stops.push_back(ITEM_FILTER);
   }
-  stops.push_back(segmentStop);
-  if (!m_hosts.empty()) {
-    stops.push_back(ITEM_FIRST_HOST + static_cast<int>(m_hostFocus));
+  if (!m_cards.empty()) {
+    stops.push_back(ITEM_FIRST_CARD + static_cast<int>(m_cardFocus));
   }
-  if (isFocusable(ITEM_LISTEN)) {
-    stops.push_back(ITEM_LISTEN);
-    stops.push_back(ITEM_SETTINGS);
-    stops.push_back(ITEM_VERSION);
+  if (isFocusable(ITEM_SEE_ALL)) {
+    stops.push_back(ITEM_SEE_ALL);
   }
-  bool onEdit = GetFocus() == m_edit;
-  int current = onEdit ? static_cast<int>(ITEM_ADDRESS)
-                       : optionsHaveFocus() ? static_cast<int>(ITEM_OPTIONS_FORM) : m_focus;
-  if (current >= ITEM_FIRST_HOST) {
-    current = ITEM_FIRST_HOST + static_cast<int>(m_hostFocus);
-  } else if (current == ITEM_SEGMENT_FAVORITES || current == ITEM_SEGMENT_RECENT) {
-    current = segmentStop;
+  if (isFocusable(ITEM_SEARCH) && m_view == VIEW_RECENT) {
+    stops.push_back(ITEM_SEARCH);
+    stops.push_back(ITEM_FILTER);
+  }
+  if (isFocusable(ITEM_SORT_NAME)) {
+    stops.push_back(ITEM_SORT_NAME);
+    stops.push_back(ITEM_SORT_LAST);
+  }
+  if (!m_rows.empty()) {
+    stops.push_back(ITEM_FIRST_ROW + static_cast<int>(m_rowFocus));
+  }
+  for (int item = ITEM_NAV_HOME; item <= ITEM_VERSION; item++) {
+    if (isFocusable(item)) {
+      stops.push_back(item);
+    }
+  }
+  HWND focus = GetFocus();
+  int current = m_focus;
+  if (focus == m_edit && m_edit != 0) {
+    current = ITEM_ADDRESS;
+  } else if (focus == m_search && m_search != 0) {
+    current = ITEM_SEARCH;
+  } else if (optionsHaveFocus()) {
+    current = ITEM_OPTIONS_FORM;
+  }
+  if (isCard(current)) {
+    current = ITEM_FIRST_CARD + static_cast<int>(m_cardFocus);
+  } else if (isRow(current)) {
+    current = ITEM_FIRST_ROW + static_cast<int>(m_rowFocus);
+  }
+  if (stops.empty()) {
+    return;
   }
   std::vector<int>::iterator found = std::find(stops.begin(), stops.end(), current);
-  size_t index = found == stops.end() ? 0 : found - stops.begin();
+  size_t index = found == stops.end() ? stops.size() - 1 : found - stops.begin();
   size_t count = stops.size();
   index = forward ? (index + 1) % count : (index + count - 1) % count;
   if (stops[index] == ITEM_OPTIONS_FORM) {
@@ -1344,49 +1794,100 @@ void HomePage::moveFocus(bool forward)
 
 void HomePage::moveInGrid(int dx, int dy)
 {
-  int index = m_focus >= ITEM_FIRST_HOST ? m_focus - ITEM_FIRST_HOST : 0;
-  int target = fsv::shell::gridMove(index, static_cast<int>(m_hosts.size()), m_columns, dx, dy);
-  if (target < 0) {
-    // Up from the first row: back to the segmented control.
-    setFocusItem(m_segment == SEGMENT_FAVORITES ? ITEM_SEGMENT_FAVORITES : ITEM_SEGMENT_RECENT);
+  int index = isCard(m_focus) ? m_focus - ITEM_FIRST_CARD : 0;
+  int count = static_cast<int>(m_cards.size());
+  if (dy > 0 && m_view == VIEW_HOME && !m_rows.empty() &&
+      fsv::shell::gridCell(index, m_columns).row == fsv::shell::gridRows(count, m_columns) - 1) {
+    // Down from the last row of cards: into the table.
+    setFocusItem(ITEM_FIRST_ROW + static_cast<int>(m_rowFocus));
     return;
   }
-  setFocusItem(ITEM_FIRST_HOST + target);
+  int target = fsv::shell::gridMove(index, count, m_columns, dx, dy);
+  if (target < 0) {
+    // Up from the first row: back to the search box.
+    setFocusItem(ITEM_SEARCH);
+    return;
+  }
+  setFocusItem(ITEM_FIRST_CARD + target);
 }
 
-void HomePage::selectSegment(Segment segment, bool focus)
+void HomePage::moveInTable(int delta)
 {
-  int item = segment == SEGMENT_FAVORITES ? ITEM_SEGMENT_FAVORITES : ITEM_SEGMENT_RECENT;
-  m_segmentChosen = true;
-  if (segment != m_segment) {
-    endLabelEdit(true);
-    m_segment = segment;
-    m_hostFocus = 0;
-    m_scroll = 0.0f;
-    if (m_focus >= ITEM_FIRST_HOST) {
-      m_focus = item;
-    }
-    loadHosts();
-    layout();
-    updateOnlineStatus(fsv::shell::ProbeTrigger::Timer);
+  int index = isRow(m_focus) ? m_focus - ITEM_FIRST_ROW : 0;
+  int target = fsv::shell::tableMove(index, static_cast<int>(m_rows.size()), delta);
+  if (target < 0) {
+    // Up from the first row: the column headers.
+    setFocusItem(ITEM_SORT_NAME);
+    return;
   }
-  if (focus) {
-    setFocusItem(item);
+  setFocusItem(ITEM_FIRST_ROW + target);
+}
+
+void HomePage::ensureContentVisible(const D2D1_RECT_F &rect)
+{
+  if (isEmpty(rect)) {
+    return;
   }
+  float viewport = m_viewport.bottom - m_viewport.top;
+  float margin = rect.top <= kFieldTop ? rect.top : 12.0f;
+  scrollTo(fsv::shell::scrollToShow(m_scroll, rect.top, rect.bottom, viewport, margin));
 }
 
 void HomePage::ensureVisible(int item)
 {
-  // Only the cards scroll; they are shown inside the grid viewport.
-  if (item < ITEM_FIRST_HOST || static_cast<size_t>(item - ITEM_FIRST_HOST) >= m_hosts.size()) {
+  switch (item) {
+  case ITEM_ADDRESS:
+    ensureContentVisible(m_field);
     return;
+  case ITEM_CONNECT:
+    ensureContentVisible(m_connect);
+    return;
+  case ITEM_OPTIONS:
+    ensureContentVisible(m_options);
+    return;
+  case ITEM_SEARCH:
+  case ITEM_FILTER:
+    ensureContentVisible(m_searchBox);
+    return;
+  case ITEM_SEE_ALL:
+    ensureContentVisible(m_seeAll);
+    return;
+  case ITEM_SORT_NAME:
+  case ITEM_SORT_LAST:
+    ensureContentVisible(m_sortName);
+    return;
+  default:
+    if (isCard(item)) {
+      ensureContentVisible(cardRect(item - ITEM_FIRST_CARD));
+    } else if (isRow(item)) {
+      ensureContentVisible(rowRect(item - ITEM_FIRST_ROW));
+    }
   }
-  D2D1_RECT_F rect = cardGridRect(item - ITEM_FIRST_HOST);
-  // The first row shows from the top of the grid; the others keep a margin
-  // around them.
-  float margin = rect.top <= 0.0f ? 0.0f : currentTheme().spacing;
-  float viewport = m_list.bottom - m_list.top;
-  scrollTo(fsv::shell::scrollToShow(m_scroll, rect.top, rect.bottom, viewport, margin));
+}
+
+void HomePage::showView(View view, bool focusNav)
+{
+  int navItem = view == VIEW_HOME ? ITEM_NAV_HOME
+                : view == VIEW_FAVORITES ? ITEM_NAV_FAVORITES : ITEM_NAV_RECENT;
+  if (view != m_view) {
+    endLabelEdit(true);
+    m_view = view;
+    m_scroll = 0.0f;
+    m_cardFocus = 0;
+    m_rowFocus = 0;
+    if (m_focus < ITEM_NAV_HOME || m_focus > ITEM_VERSION) {
+      m_focus = navItem;
+    }
+    rebuildLists();
+    layout();
+    updateOnlineStatus(fsv::shell::ProbeTrigger::Timer);
+  }
+  if (focusNav && isFocusable(navItem)) {
+    setFocusItem(navItem);
+  } else if (!focusNav) {
+    setFocusItem(view == VIEW_HOME ? ITEM_ADDRESS : ITEM_SEARCH);
+  }
+  invalidate();
 }
 
 void HomePage::activate(int item)
@@ -1399,11 +1900,32 @@ void HomePage::activate(int item)
   case ITEM_OPTIONS:
     toggleOptions();
     break;
-  case ITEM_SEGMENT_FAVORITES:
-    selectSegment(SEGMENT_FAVORITES, true);
+  case ITEM_SEARCH:
+    if (m_search != 0) {
+      SetFocus(m_search);
+    }
     break;
-  case ITEM_SEGMENT_RECENT:
-    selectSegment(SEGMENT_RECENT, true);
+  case ITEM_FILTER:
+    showFilterMenu();
+    break;
+  case ITEM_SEE_ALL:
+    showView(VIEW_RECENT, false);
+    break;
+  case ITEM_SORT_NAME:
+  case ITEM_SORT_LAST:
+    m_sort = fsv::shell::clickSort(m_sort, item == ITEM_SORT_NAME ? fsv::shell::SortColumn::Name
+                                                                  : fsv::shell::SortColumn::LastConnected);
+    rebuildLists();
+    layout();
+    break;
+  case ITEM_NAV_HOME:
+    showView(VIEW_HOME, true);
+    break;
+  case ITEM_NAV_FAVORITES:
+    showView(VIEW_FAVORITES, true);
+    break;
+  case ITEM_NAV_RECENT:
+    showView(VIEW_RECENT, true);
     break;
   case ITEM_LISTEN:
     // The application refreshes every Home page (refresh()).
@@ -1417,27 +1939,35 @@ void HomePage::activate(int item)
     PostMessage(m_shell, WM_COMMAND, IDS_TB_CONFIGURATION, SETTINGS_UPDATES + 1);
     break;
   default:
-    if (item >= ITEM_FIRST_HOST && static_cast<size_t>(item - ITEM_FIRST_HOST) < m_hosts.size()) {
-      std::wstring host = m_hosts[item - ITEM_FIRST_HOST].host;
+  {
+    const HostRow *row = hostOf(item);
+    if (row != 0) {
+      std::wstring host = row->host;
       connect(host, savedConfig(host));
     }
     break;
   }
+  }
 }
 
-std::wstring HomePage::fieldText() const
+std::wstring HomePage::windowText(HWND hwnd)
 {
-  if (m_edit == 0) {
+  if (hwnd == 0) {
     return std::wstring();
   }
-  int length = GetWindowTextLengthW(m_edit);
+  int length = GetWindowTextLengthW(hwnd);
   if (length <= 0) {
     return std::wstring();
   }
   std::wstring text(length + 1, L'\0');
-  length = GetWindowTextW(m_edit, &text[0], length + 1);
+  length = GetWindowTextW(hwnd, &text[0], length + 1);
   text.resize(length > 0 ? length : 0);
   return text;
+}
+
+std::wstring HomePage::fieldText() const
+{
+  return windowText(m_edit);
 }
 
 void HomePage::connectFromField()
@@ -1445,6 +1975,7 @@ void HomePage::connectFromField()
   // "host:N" is a display below 100 and a port from 100 on (HostAddress.h).
   std::wstring host = fsv::shell::homeFieldHost(fieldText());
   if (host.empty()) {
+    // Nothing to connect to: the field takes the focus.
     if (m_edit != 0) {
       SetFocus(m_edit);
     }
@@ -1456,9 +1987,9 @@ void HomePage::connectFromField()
 
 void HomePage::connect(const std::wstring &host, const ConnectionConfig &config, bool viewOnly)
 {
-  // A double click or a repeated Enter must not start two sessions: the new
-  // session covers this page a moment later. After that (or a few seconds,
-  // when the session never came) the page connects again.
+  // A double click or a repeated Enter must not start two sessions. After
+  // the session took over (or a few seconds, when it never came) the page
+  // connects again.
   DWORD now = GetTickCount();
   if (m_connecting && now - m_connectTick < kConnectGuardMs) {
     return;
@@ -1538,7 +2069,7 @@ bool HomePage::onOptionsKey(HWND control, WPARAM key)
     if (next != 0) {
       SetFocus(next);
     } else {
-      // Out of the options: the segmented control, or back to the row.
+      // Out of the options: the search box, or back to the row.
       moveFocus(!backward);
     }
     return true;
@@ -1557,8 +2088,6 @@ bool HomePage::optionsHaveFocus() const
 
 void HomePage::showOptionsDialog()
 {
-  // Like the Options button of the former login dialog: the options of the
-  // next connection, starting from the ones saved for the host in the field.
   if (!m_optionsEdited) {
     m_connectionConfig = savedConfig(fsv::shell::homeFieldHost(fieldText()));
   }
@@ -1574,13 +2103,9 @@ void HomePage::showOptionsDialog()
   }
 }
 
-void HomePage::toggleFavorite(size_t index)
+void HomePage::toggleFavorite(const std::wstring &host, bool favorite)
 {
-  if (index >= m_hosts.size()) {
-    return;
-  }
-  bool favorite = m_hosts[index].favorite;
-  StringStorage hostName = toStorage(m_hosts[index].host);
+  StringStorage hostName = toStorage(host);
   m_favorites.load();
   if (favorite ? m_favorites.remove(hostName.getString()) : m_favorites.add(hostName.getString())) {
     m_favorites.save();
@@ -1591,25 +2116,24 @@ void HomePage::toggleFavorite(size_t index)
   refresh();
 }
 
-void HomePage::showHostMenu(size_t index, const POINT *screenPoint)
+void HomePage::showHostMenu(int item, const POINT *screenPoint)
 {
-  if (index >= m_hosts.size()) {
+  const HostRow *found = hostOf(item);
+  if (found == 0) {
     return;
   }
-  const HostRow &row = m_hosts[index];
-  std::wstring host = row.host;
-  bool favorite = row.favorite;
+  HostRow row = *found;
+  setFocusItem(item);
   POINT point;
   UINT align = TPM_LEFTALIGN;
   if (screenPoint != 0) {
     point = *screenPoint;
   } else {
-    // The menu button or the keyboard: below the menu button of the card,
-    // right aligned with it; the card is scrolled into view first and the
-    // point stays inside the grid viewport, never over the fixed part.
-    ensureVisible(ITEM_FIRST_HOST + static_cast<int>(index));
-    D2D1_RECT_F button = menuRect(index);
-    float bottom = (std::max)(m_list.top, (std::min)(button.bottom + 2.0f, m_list.bottom));
+    // The menu button or the keyboard: below the menu button, right aligned
+    // with it, kept inside the viewport.
+    D2D1_RECT_F button = scrolled(isCard(item) ? cardMenuRect(item - ITEM_FIRST_CARD)
+                                               : rowMenuRect(item - ITEM_FIRST_ROW));
+    float bottom = (std::max)(m_viewport.top, (std::min)(button.bottom + 2.0f, m_viewport.bottom));
     point.x = m_chrome.dipsToPixels(button.right);
     point.y = m_chrome.dipsToPixels(bottom);
     ClientToScreen(m_hwnd, &point);
@@ -1624,14 +2148,13 @@ void HomePage::showHostMenu(size_t index, const POINT *screenPoint)
   SetMenuDefaultItem(menu, MENU_CONNECT, FALSE);
   AppendMenuW(menu, MF_STRING, MENU_VIEW_ONLY, kMenuViewOnly);
   AppendMenuW(menu, MF_SEPARATOR, 0, 0);
-  AppendMenuW(menu, MF_STRING, MENU_FAVORITE, favorite ? kMenuRemoveFavorite : kMenuAddFavorite);
+  AppendMenuW(menu, MF_STRING, MENU_FAVORITE, row.favorite ? kMenuRemoveFavorite : kMenuAddFavorite);
   if (!row.key.empty()) {
     AppendMenuW(menu, MF_STRING, MENU_EDIT_LABEL, kMenuEditLabel);
   }
   if (row.inHistory) {
     AppendMenuW(menu, MF_STRING, MENU_REMOVE_RECENT, kMenuRemoveRecent);
   }
-  setFocusItem(ITEM_FIRST_HOST + static_cast<int>(index));
 
   std::shared_ptr<bool> alive = m_alive;
   int command = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY | align,
@@ -1643,20 +2166,20 @@ void HomePage::showHostMenu(size_t index, const POINT *screenPoint)
 
   switch (command) {
   case MENU_CONNECT:
-    connect(host, savedConfig(host));
+    connect(row.host, savedConfig(row.host));
     return;
   case MENU_VIEW_ONLY:
-    connect(host, savedConfig(host), true);
+    connect(row.host, savedConfig(row.host), true);
     return;
   case MENU_FAVORITE:
-    toggleFavorite(index);
+    toggleFavorite(row.host, row.favorite);
     return;
   case MENU_EDIT_LABEL:
-    beginLabelEdit(index);
+    beginLabelEdit(item);
     return;
   case MENU_REMOVE_RECENT:
   {
-    StringStorage hostName = toStorage(host);
+    StringStorage hostName = toStorage(row.host);
     ConnectionHistory *history = ViewerConfig::getInstance()->getConnectionHistory();
     m_favorites.load();
     // A favorite keeps its saved options; other hosts lose them with the entry.
@@ -1665,6 +2188,70 @@ void HomePage::showHostMenu(size_t index, const POINT *screenPoint)
     return;
   }
   }
+}
+
+void HomePage::showFilterMenu()
+{
+  using fsv::shell::StatusFilter;
+  StatusFilter &filter = statusFilter();
+  D2D1_RECT_F button = itemRect(ITEM_FILTER);
+  POINT point = { m_chrome.dipsToPixels(button.right), m_chrome.dipsToPixels(button.bottom + 4.0f) };
+  ClientToScreen(m_hwnd, &point);
+  HMENU menu = CreatePopupMenu();
+  if (menu == 0) {
+    return;
+  }
+  // Online and Offline need the online status (a setting).
+  UINT status = m_showStatus ? MF_ENABLED : MF_GRAYED;
+  AppendMenuW(menu, MF_STRING, MENU_FILTER_ALL, kFilterAll);
+  AppendMenuW(menu, MF_STRING | status, MENU_FILTER_ONLINE, kFilterOnline);
+  AppendMenuW(menu, MF_STRING | status, MENU_FILTER_OFFLINE, kFilterOffline);
+  StatusFilter shown = m_showStatus ? filter : StatusFilter::All;
+  UINT checked = shown == StatusFilter::Online ? MENU_FILTER_ONLINE
+                 : shown == StatusFilter::Offline ? MENU_FILTER_OFFLINE : MENU_FILTER_ALL;
+  CheckMenuRadioItem(menu, MENU_FILTER_ALL, MENU_FILTER_OFFLINE, checked, MF_BYCOMMAND);
+  m_focus = ITEM_FILTER;
+  if (GetFocus() != m_hwnd) {
+    SetFocus(m_hwnd);
+  }
+  invalidate();
+  std::shared_ptr<bool> alive = m_alive;
+  int command = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY | TPM_RIGHTALIGN,
+                               point.x, point.y, 0, m_hwnd, 0);
+  DestroyMenu(menu);
+  if (!*alive || command == 0) {
+    return;
+  }
+  statusFilter() = command == MENU_FILTER_ONLINE ? StatusFilter::Online
+                   : command == MENU_FILTER_OFFLINE ? StatusFilter::Offline : StatusFilter::All;
+  m_cardFocus = 0;
+  m_rowFocus = 0;
+  rebuildLists();
+  layout();
+}
+
+std::wstring &HomePage::searchText()
+{
+  return m_view == VIEW_RECENT ? m_recentSearch : m_favoriteSearch;
+}
+
+fsv::shell::StatusFilter &HomePage::statusFilter()
+{
+  return m_view == VIEW_RECENT ? m_recentFilter : m_favoriteFilter;
+}
+
+void HomePage::onSearchChanged()
+{
+  std::wstring text = windowText(m_search);
+  if (text == searchText()) {
+    return;
+  }
+  searchText() = text;
+  endLabelEdit(true);
+  m_cardFocus = 0;
+  m_rowFocus = 0;
+  rebuildLists();
+  layout();
 }
 
 LRESULT CALLBACK HomePage::labelEditProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
@@ -1692,20 +2279,23 @@ LRESULT CALLBACK HomePage::labelEditProc(HWND hwnd, UINT message, WPARAM wParam,
   return CallWindowProc(baseProc, hwnd, message, wParam, lParam);
 }
 
-void HomePage::beginLabelEdit(size_t index)
+void HomePage::beginLabelEdit(int item)
 {
-  if (index >= m_hosts.size() || m_hosts[index].key.empty()) {
+  const HostRow *row = hostOf(item);
+  if (row == 0 || row->key.empty()) {
     return;
   }
+  std::wstring label = row->label;
+  std::wstring key = row->key;
   endLabelEdit(true);
-  ensureVisible(ITEM_FIRST_HOST + static_cast<int>(index));
-  m_labelEdit = CreateWindowExW(0, L"EDIT", m_hosts[index].label.c_str(),
-                                WS_CHILD | ES_AUTOHSCROLL, 0, 0, 0, 0, m_hwnd, 0,
-                                GetModuleHandle(0), 0);
+  ensureVisible(item);
+  m_labelEdit = CreateWindowExW(0, L"EDIT", label.c_str(), WS_CHILD | ES_AUTOHSCROLL, 0, 0, 0, 0,
+                                m_hwnd, 0, GetModuleHandle(0), 0);
   if (m_labelEdit == 0) {
     return;
   }
-  m_labelKey = m_hosts[index].key;
+  m_labelKey = key;
+  m_labelOnRow = isRow(item);
   SetWindowLongPtr(m_labelEdit, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(this));
   m_labelEditBaseProc = reinterpret_cast<WNDPROC>(
     SetWindowLongPtr(m_labelEdit, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(labelEditProc)));
@@ -1714,15 +2304,15 @@ void HomePage::beginLabelEdit(size_t index)
   if (m_labelFont != 0) {
     DeleteObject(m_labelFont);
   }
-  m_labelFont = CreateFontW(-m_chrome.dipsToPixels(kLabelFontSize), 0, 0, 0, FW_NORMAL, FALSE, FALSE,
-                            FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+  float size = m_labelOnRow ? kTableTextSize : kCardTitleSize;
+  m_labelFont = CreateFontW(-m_chrome.dipsToPixels(size), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+                            DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
                             CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE,
                             currentTheme().fontFamily);
   SendMessage(m_labelEdit, WM_SETFONT, reinterpret_cast<WPARAM>(m_labelFont), FALSE);
   SendMessage(m_labelEdit, EM_SETMARGINS, EC_LEFTMARGIN | EC_RIGHTMARGIN, 0);
   Theme::applyControlTheme(m_labelEdit);
-  m_focus = ITEM_FIRST_HOST + static_cast<int>(index);
-  m_hostFocus = index;
+  m_focus = item;
   placeLabelEdit();
   SetFocus(m_labelEdit);
   SendMessage(m_labelEdit, EM_SETSEL, 0, -1);
@@ -1734,38 +2324,39 @@ void HomePage::placeLabelEdit()
   if (m_labelEdit == 0) {
     return;
   }
-  size_t index = m_hosts.size();
-  for (size_t i = 0; i < m_hosts.size(); i++) {
-    if (m_hosts[i].key == m_labelKey) {
-      index = i;
-      break;
+  D2D1_RECT_F box = D2D1::RectF();
+  if (m_labelOnRow) {
+    for (size_t i = 0; i < m_rows.size(); i++) {
+      if (m_recentHosts[m_rows[i]].key == m_labelKey) {
+        box = rowNameRect(i);
+        break;
+      }
+    }
+  } else {
+    for (size_t i = 0; i < m_cards.size(); i++) {
+      if (m_favoriteHosts[m_cards[i]].key == m_labelKey) {
+        box = cardTitleRect(i);
+        break;
+      }
     }
   }
-  D2D1_RECT_F card = index < m_hosts.size() ? hostRect(index) : D2D1::RectF();
-  if (index >= m_hosts.size() || card.top < m_list.top || card.bottom > m_list.bottom) {
-    // Scrolled (partly) out of the grid viewport: hidden until it is back.
-    ShowWindow(m_labelEdit, SW_HIDE);
-    return;
-  }
-  D2D1_RECT_F row = chipRowRect(index);
-  float right = menuRect(index).left - kChipGap;
-  int lineHeight = m_chrome.dipsToPixels(kLabelFontSize) + 4;
+  float lineHeight = 18.0f;
   HDC dc = GetDC(m_labelEdit);
   if (dc != 0) {
     HGDIOBJ old = SelectObject(dc, m_labelFont);
     TEXTMETRIC metrics;
     if (GetTextMetrics(dc, &metrics)) {
-      lineHeight = metrics.tmHeight;
+      lineHeight = m_chrome.pixelsToDips(metrics.tmHeight + 2);
     }
     SelectObject(dc, old);
     ReleaseDC(m_labelEdit, dc);
   }
-  int left = m_chrome.dipsToPixels(row.left + kChipPadding);
-  int width = (std::max)(0, m_chrome.dipsToPixels(right - kChipPadding) - left);
-  int top = m_chrome.dipsToPixels(row.top);
-  int height = m_chrome.dipsToPixels(row.bottom) - top;
-  SetWindowPos(m_labelEdit, HWND_TOP, left, top + (height - lineHeight - 2) / 2, width,
-               lineHeight + 2, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+  float top = std::floor((box.top + box.bottom - lineHeight) / 2.0f);
+  D2D1_RECT_F rect = D2D1::RectF(box.left + 6.0f, top, box.right - 6.0f, top + lineHeight);
+  placeChild(m_labelEdit, rect, !isEmpty(box));
+  if (!isEmpty(box)) {
+    SetWindowPos(m_labelEdit, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+  }
 }
 
 void HomePage::endLabelEdit(bool save)
@@ -1778,13 +2369,7 @@ void HomePage::endLabelEdit(bool save)
   HWND edit = m_labelEdit;
   m_labelEdit = 0;
   bool hadFocus = GetFocus() == edit;
-  std::wstring text;
-  int length = GetWindowTextLengthW(edit);
-  if (length > 0) {
-    text.resize(length + 1);
-    length = GetWindowTextW(edit, &text[0], length + 1);
-    text.resize(length > 0 ? length : 0);
-  }
+  std::wstring text = windowText(edit);
   if (hadFocus) {
     // The focus goes back to the page before the field disappears.
     SetFocus(m_hwnd);
@@ -1797,12 +2382,18 @@ void HomePage::endLabelEdit(bool save)
     StringStorage key = toStorage(m_labelKey);
     StringStorage label = toStorage(text);
     HostMetadata().setLabel(key.getString(), label.getString());
-    for (size_t i = 0; i < m_hosts.size(); i++) {
-      if (m_hosts[i].key == m_labelKey) {
-        m_hosts[i].label = text;
-        updateRowTexts(m_hosts[i]);
+    std::vector<HostRow> *lists[2] = { &m_favoriteHosts, &m_recentHosts };
+    for (int l = 0; l < 2; l++) {
+      for (size_t i = 0; i < lists[l]->size(); i++) {
+        if ((*lists[l])[i].key == m_labelKey) {
+          (*lists[l])[i].label = text;
+          updateRowTexts((*lists[l])[i]);
+        }
       }
     }
+    // The name may now sort or match differently.
+    rebuildLists();
+    layout();
   }
   m_labelKey.clear();
   invalidate();
@@ -1820,14 +2411,17 @@ void HomePage::startNameLookups()
     return;
   }
   unsigned long long now = static_cast<unsigned long long>(_time64(0));
-  for (size_t i = 0; i < m_hosts.size() && m_lookingUp.size() < kMaxNameLookups; i++) {
-    const HostRow &row = m_hosts[i];
-    if (row.key.empty() || row.tunneled || m_lookingUp.count(row.key) != 0 ||
-        !fsv::shell::dnsLookupDue(row.name, row.hasServerName, row.dnsChecked, now)) {
-      continue;
+  const std::vector<HostRow> *lists[2] = { &m_favoriteHosts, &m_recentHosts };
+  for (int l = 0; l < 2; l++) {
+    for (size_t i = 0; i < lists[l]->size() && m_lookingUp.size() < kMaxNameLookups; i++) {
+      const HostRow &row = (*lists[l])[i];
+      if (row.key.empty() || row.tunneled || m_lookingUp.count(row.key) != 0 ||
+          !fsv::shell::dnsLookupDue(row.name, row.hasServerName, row.dnsChecked, now)) {
+        continue;
+      }
+      m_lookingUp.insert(row.key);
+      m_nameLookup->lookup(row.key, row.name);
     }
-    m_lookingUp.insert(row.key);
-    m_nameLookup->lookup(row.key, row.name);
   }
 }
 
@@ -1843,12 +2437,16 @@ void HomePage::onNameLookupResult(NameLookupResult *result)
   StringStorage key = toStorage(result->address);
   StringStorage name = toStorage(result->name);
   HostMetadata().setDnsName(key.getString(), name.getString(), now);
-  for (size_t i = 0; i < m_hosts.size(); i++) {
-    if (m_hosts[i].key == result->address) {
-      m_hosts[i].dnsChecked = now;
-      m_hosts[i].machine = fsv::shell::chooseMachineName(
-        m_hosts[i].hasServerName ? m_hosts[i].machine : std::wstring(), result->name);
-      updateRowTexts(m_hosts[i]);
+  std::vector<HostRow> *lists[2] = { &m_favoriteHosts, &m_recentHosts };
+  for (int l = 0; l < 2; l++) {
+    for (size_t i = 0; i < lists[l]->size(); i++) {
+      HostRow &row = (*lists[l])[i];
+      if (row.key == result->address) {
+        row.dnsChecked = now;
+        row.machine = fsv::shell::chooseMachineName(row.hasServerName ? row.machine : std::wstring(),
+                                                    result->name);
+        updateRowTexts(row);
+      }
     }
   }
   invalidate();
@@ -1860,17 +2458,29 @@ void HomePage::updateOnlineStatus(fsv::shell::ProbeTrigger trigger)
     return;
   }
   startNameLookups();
-  // Only the favorites show a status, and only while the setting is on and
-  // the page is on screen.
+  // Only while the setting is on and the page is on screen; the cards and
+  // rows inside the viewport.
   HWND root = GetAncestor(m_hwnd, GA_ROOT);
   bool visible = IsWindowVisible(m_hwnd) && (root == 0 || !IsIconic(root));
-  bool enabled = m_showStatus && m_segment == SEGMENT_FAVORITES;
+  bool enabled = m_showStatus;
   std::vector<std::wstring> onScreen;
-  for (size_t i = 0; i < m_hosts.size(); i++) {
-    D2D1_RECT_F rect = hostRect(i);
-    if (!m_hosts[i].key.empty() && !m_hosts[i].tunneled && rect.bottom > m_list.top &&
-        rect.top < m_list.bottom) {
-      onScreen.push_back(m_hosts[i].key);
+  std::vector<const HostRow *> hosts;
+  for (size_t i = 0; i < m_cards.size(); i++) {
+    D2D1_RECT_F rect = scrolled(cardRect(i));
+    if (rect.bottom > m_viewport.top && rect.top < m_viewport.bottom) {
+      hosts.push_back(&m_favoriteHosts[m_cards[i]]);
+    }
+  }
+  for (size_t i = 0; i < m_rows.size(); i++) {
+    D2D1_RECT_F rect = scrolled(rowRect(i));
+    if (rect.bottom > m_viewport.top && rect.top < m_viewport.bottom) {
+      hosts.push_back(&m_recentHosts[m_rows[i]]);
+    }
+  }
+  for (size_t i = 0; i < hosts.size(); i++) {
+    if (!hosts[i]->key.empty() && !hosts[i]->tunneled &&
+        std::find(onScreen.begin(), onScreen.end(), hosts[i]->key) == onScreen.end()) {
+      onScreen.push_back(hosts[i]->key);
     }
   }
   std::vector<std::wstring> wanted;
@@ -1880,7 +2490,7 @@ void HomePage::updateOnlineStatus(fsv::shell::ProbeTrigger trigger)
     m_rounds.lastRound = now;
     wanted = onScreen;
   } else if (enabled && visible) {
-    // Between rounds: the first probe of cards that have no status yet
+    // Between rounds: the first probe of hosts that have no status yet
     // (scrolled into view, added).
     for (size_t i = 0; i < onScreen.size(); i++) {
       if (m_online.count(onScreen[i]) == 0) {
@@ -1890,10 +2500,10 @@ void HomePage::updateOnlineStatus(fsv::shell::ProbeTrigger trigger)
   }
   std::vector<std::wstring> targets = fsv::shell::probeTargets(wanted, m_probing);
   for (size_t t = 0; t < targets.size(); t++) {
-    for (size_t i = 0; i < m_hosts.size(); i++) {
-      if (m_hosts[i].key == targets[t]) {
+    for (size_t i = 0; i < hosts.size(); i++) {
+      if (hosts[i]->key == targets[t]) {
         m_probing.insert(targets[t]);
-        m_probe->probe(targets[t], m_hosts[i].name, m_hosts[i].port);
+        m_probe->probe(targets[t], hosts[i]->name, hosts[i]->port);
         break;
       }
     }
@@ -1907,19 +2517,34 @@ void HomePage::onProbeResult(OnlineProbeResult *result)
     return;
   }
   m_probing.erase(result->address);
+  std::map<std::wstring, bool>::iterator previous = m_online.find(result->address);
+  bool changed = previous == m_online.end() || previous->second != result->online;
   m_online[result->address] = result->online;
+  if (changed && statusFilter() != fsv::shell::StatusFilter::All && m_labelEdit == 0) {
+    // A filtered list follows the new status.
+    rebuildLists();
+    layout();
+    return;
+  }
   invalidate();
 }
 
 void HomePage::onThemeChanged()
 {
-  // The brush of the field is a GDI object of the old palette.
+  // The brush of the fields is a GDI object of the old palette.
   if (m_fieldBrush != 0) {
     DeleteObject(m_fieldBrush);
   }
   m_fieldBrush = CreateSolidBrush(toColorRef(currentTheme().field));
   Theme::applyControlTheme(m_edit);
+  Theme::applyControlTheme(m_search);
   invalidate();
+  if (m_edit != 0) {
+    InvalidateRect(m_edit, 0, TRUE);
+  }
+  if (m_search != 0) {
+    InvalidateRect(m_search, 0, TRUE);
+  }
 }
 
 void HomePage::invalidate()
@@ -1928,6 +2553,8 @@ void HomePage::invalidate()
     InvalidateRect(m_hwnd, 0, FALSE);
   }
 }
+
+// ---------------------------------------------------------------- Painting
 
 void HomePage::paint()
 {
@@ -1938,7 +2565,7 @@ void HomePage::paint()
   }
   const ThemeTokens &theme = currentTheme();
   if (!m_chrome.beginDraw()) {
-    // No Direct2D: the background only; the field still works.
+    // No Direct2D: the background only; the fields still work.
     HBRUSH brush = CreateSolidBrush(toColorRef(theme.background));
     FillRect(dc, &ps.rcPaint, brush);
     DeleteObject(brush);
@@ -1946,40 +2573,24 @@ void HomePage::paint()
     return;
   }
   m_chrome.clear(theme.background);
-  paintHeader();
-  paintField();
-  paintConnect();
-  paintOptionsRow();
-  paintSegments();
-
-  // The cards: scrolled and clipped to the grid viewport, widened on the
-  // left and at the bottom so that their shadows are not cut (the fixed
-  // part above stays clear).
-  m_chrome.pushClip(D2D1::RectF(m_list.left - kCardShadowBlur, m_list.top, m_list.right,
-                                m_list.bottom + kCardShadowBlur));
-  if (m_hosts.empty()) {
-    paintEmptyState();
-  }
-  for (size_t i = 0; i < m_hosts.size(); i++) {
-    D2D1_RECT_F rect = hostRect(i);
-    if (rect.bottom > m_list.top && rect.top < m_list.bottom) {
-      paintHost(i);
-    }
-  }
+  m_chrome.pushClip(m_viewport);
+  paintHome();
   m_chrome.popClip();
 
-  // A thin thumb inside the right edge of the grid when it overflows.
+  // A thin thumb at the right edge of the content when it overflows.
   float thumbTop = 0.0f;
   float thumbHeight = 0.0f;
-  if (fsv::shell::scrollThumb(m_scroll, m_listContent, m_list.bottom - m_list.top,
-                              kScrollbarMinThumb, &thumbTop, &thumbHeight)) {
-    float thumbRight = m_list.right - kScrollbarInset;
-    D2D1_RECT_F thumb = D2D1::RectF(thumbRight - kScrollbarWidth, m_list.top + thumbTop,
-                                    thumbRight, m_list.top + thumbTop + thumbHeight);
+  float viewport = m_viewport.bottom - m_viewport.top;
+  if (fsv::shell::scrollThumb(m_scroll, m_content, viewport, kScrollbarMinThumb, &thumbTop,
+                              &thumbHeight)) {
+    float right = m_viewport.right - kScrollbarInset;
+    D2D1_RECT_F thumb = D2D1::RectF(right - kScrollbarWidth, m_viewport.top + thumbTop, right,
+                                    m_viewport.top + thumbTop + thumbHeight);
     m_chrome.fillRoundRect(thumb, kScrollbarWidth / 2.0f, theme.border);
   }
 
   paintSidebar();
+  paintStatusBar();
   m_chrome.endDraw();
   EndPaint(m_hwnd, &ps);
 }
@@ -1992,6 +2603,15 @@ void HomePage::paintIcon(int resourceId, wchar_t glyph, const D2D1_RECT_F &box, 
   }
 }
 
+void HomePage::paintFocusRing(const D2D1_RECT_F &rect, float radius)
+{
+  // Only while the keyboard moves the focus, like the focus rectangles of
+  // the system (a click does not show them).
+  if (m_focusCues) {
+    m_chrome.drawRoundRect(rect, radius, currentTheme().accent, 2.0f);
+  }
+}
+
 void HomePage::paintSidebar()
 {
   if (m_sidebar.right <= 0.0f) {
@@ -1999,272 +2619,199 @@ void HomePage::paintSidebar()
   }
   const ThemeTokens &theme = currentTheme();
   bool focused = GetFocus() == m_hwnd;
-  m_chrome.fillGradientRect(m_sidebar, theme.brandGradientTop, theme.brandGradientBottom);
+  m_chrome.fillRect(m_sidebar, theme.sidebar);
+  float line = m_chrome.pixelsToDips(1);
+  m_chrome.fillRect(D2D1::RectF(m_sidebar.right - line, m_sidebar.top, m_sidebar.right,
+                                m_sidebar.bottom),
+                    theme.sidebarBorder);
 
-  // Decorative curve in the top right corner: a translucent crescent with a
-  // brighter line along its inner edge, clipped to the panel.
-  m_chrome.pushClip(m_sidebar);
-  float w = m_sidebar.right;
-  m_chrome.fillEllipse(D2D1::Point2F(w + 6.0f, 18.0f), 112.0f, 96.0f, theme.brandText,
-                       kSwooshOpacity);
-  D2D1_BEZIER_SEGMENT crescent[2] = {
-    { D2D1::Point2F(w * 0.52f, 70.0f), D2D1::Point2F(w * 0.78f, 150.0f), D2D1::Point2F(w, 178.0f) },
-    { D2D1::Point2F(w * 0.86f, 120.0f), D2D1::Point2F(w * 0.70f, 40.0f), D2D1::Point2F(w * 0.56f, 0.0f) },
-  };
-  m_chrome.fillPath(D2D1::Point2F(w * 0.30f, 0.0f), crescent, 2, theme.brandText, kSwooshOpacity);
-  D2D1_BEZIER_SEGMENT line[1] = {
-    { D2D1::Point2F(w * 0.56f, 64.0f), D2D1::Point2F(w * 0.80f, 140.0f), D2D1::Point2F(w + 2.0f, 166.0f) },
-  };
-  m_chrome.strokePath(D2D1::Point2F(w * 0.34f, 0.0f), line, 1, theme.brandText, 1.5f,
-                      kSwooshLineOpacity);
-  m_chrome.popClip();
-
+  // The logo, the name and what it is.
   if (!m_chrome.drawIconResource(IDI_APPICON, m_logo)) {
-    m_chrome.fillRoundRect(m_logo, kFieldRadius, theme.brandText, kListenFillOpacity);
+    m_chrome.fillRoundRect(m_logo, kNavRadius, theme.accent);
   }
-  m_chrome.drawText(kAppName, m_appName, theme.brandText, kAppNameSize, DWRITE_FONT_WEIGHT_BOLD);
-  m_chrome.drawText(kAppSubtitle, m_appSubtitle, theme.brandMutedText, theme.fontSizeBody);
+  m_chrome.drawText(kAppName, m_appName, theme.text, kAppNameSize, DWRITE_FONT_WEIGHT_BOLD);
+  m_chrome.drawText(kAppSubtitle, m_appSubtitle, theme.mutedText, kAppSubtitleSize);
 
-  // Home: the page shown, as the selected entry (a lighter pill).
-  m_chrome.fillRoundRect(m_navHome, kNavRadius, theme.brandHover, kNavSelectedOpacity);
-  float navY = (m_navHome.top + m_navHome.bottom) / 2.0f;
-  float navLeft = m_navHome.left + kSidebarPadding - kSidebarItemInset;
-  paintIcon(IDR_LUCIDE_HOUSE, kGlyphHome,
-            D2D1::RectF(navLeft, navY - kSidebarGlyph / 2.0f, navLeft + kSidebarGlyph,
-                        navY + kSidebarGlyph / 2.0f),
-            theme.brandText, kSidebarGlyph - 2.0f);
-  m_chrome.drawText(kNavHome, D2D1::RectF(navLeft + kSidebarGlyph + 12.0f, m_navHome.top,
-                                          m_navHome.right, m_navHome.bottom),
-                    theme.brandText, theme.fontSizeBody, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+  // Home, Favorites, Recent (the view shown is a pill), a divider, Settings.
+  const int items[4] = { ITEM_NAV_HOME, ITEM_NAV_FAVORITES, ITEM_NAV_RECENT, ITEM_SETTINGS };
+  const wchar_t *labels[4] = { kNavHome, kNavFavorites, kNavRecent, kSettings };
+  const int icons[4] = { IDR_LUCIDE_HOUSE, IDR_LUCIDE_STAR, IDR_LUCIDE_CLOCK, IDR_LUCIDE_SETTINGS };
+  const wchar_t glyphs[4] = { kGlyphHome, kGlyphNotFavorite, kGlyphHistory, kGlyphSettings };
+  const View views[3] = { VIEW_HOME, VIEW_FAVORITES, VIEW_RECENT };
+  for (int i = 0; i < 4; i++) {
+    D2D1_RECT_F rect = itemRect(items[i]);
+    bool selected = i < 3 && views[i] == m_view;
+    ThemeColor color = theme.text;
+    if (selected) {
+      m_chrome.fillRoundRect(rect, kNavRadius, theme.navSelected);
+      color = theme.navSelectedText;
+    } else if (m_pressed == items[i]) {
+      m_chrome.fillRoundRect(rect, kNavRadius, theme.pressed);
+    } else if (m_hover == items[i]) {
+      m_chrome.fillRoundRect(rect, kNavRadius, theme.hover);
+    }
+    float centerY = (rect.top + rect.bottom) / 2.0f;
+    float x = rect.left + kNavIconLeft;
+    paintIcon(icons[i], glyphs[i], centeredSquare(x, centerY, kNavIcon), color, kNavIcon - 2.0f);
+    x += kNavIcon + kNavTextGap;
+    m_chrome.drawText(labels[i], D2D1::RectF(x, rect.top, rect.right - 8.0f, rect.bottom), color,
+                      kNavTextSize,
+                      selected ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_NORMAL);
+    if (m_focus == items[i] && focused) {
+      paintFocusRing(rect, kNavRadius);
+    }
+  }
+  float dividerY = std::floor(m_settings.top - kNavDividerGap) + 0.5f;
+  m_chrome.drawLine(D2D1::Point2F(m_settings.left + kDividerInset, dividerY),
+                    D2D1::Point2F(m_settings.right - kDividerInset, dividerY), theme.sidebarBorder,
+                    1.0f);
 
-  // Listening mode: a card with a switch, translucent white over the
-  // gradient with a faint border (stronger when hovered or pressed).
-  bool listening = m_actions->isListening();
-  float fill = kListenFillOpacity;
+  // Listening Mode under a divider at the bottom: the radio icon, the name,
+  // what it does and the switch.
+  float listenDivider = std::floor(m_listen.top - 6.0f) + 0.5f;
+  m_chrome.drawLine(D2D1::Point2F(kNavInset, listenDivider),
+                    D2D1::Point2F(m_sidebar.right - kNavInset, listenDivider), theme.sidebarBorder, 1.0f);
   if (m_pressed == ITEM_LISTEN) {
-    fill += theme.brandPressedOpacity;
+    m_chrome.fillRoundRect(m_listen, kNavRadius, theme.pressed);
   } else if (m_hover == ITEM_LISTEN) {
-    fill += theme.brandHoverOpacity;
+    m_chrome.fillRoundRect(m_listen, kNavRadius, theme.hover);
   }
-  m_chrome.fillRoundRect(m_listen, kListenRadius, theme.brandHover, fill);
-  m_chrome.drawRoundRect(m_listen, kListenRadius, theme.brandText, 1.0f, kListenBorderOpacity);
+  bool listening = m_actions->isListening();
   float centerY = (m_listen.top + m_listen.bottom) / 2.0f;
-  float iconLeft = m_listen.left + 14.0f;
-  paintIcon(IDR_LUCIDE_RADIO, kGlyphListen,
-            D2D1::RectF(iconLeft, centerY - kSidebarGlyph / 2.0f, iconLeft + kSidebarGlyph,
-                        centerY + kSidebarGlyph / 2.0f),
-            theme.brandText, kSidebarGlyph - 2.0f);
-  D2D1_RECT_F knobTrack = D2D1::RectF(m_listen.right - 14.0f - kSwitchWidth,
-                                      centerY - kSwitchHeight / 2.0f, m_listen.right - 14.0f,
-                                      centerY + kSwitchHeight / 2.0f);
-  float textLeft = iconLeft + kSidebarGlyph + 12.0f;
-  float textRight = knobTrack.left - theme.spacing;
-  m_chrome.drawText(kListen, D2D1::RectF(textLeft, centerY - 20.0f, textRight, centerY),
-                    theme.brandText, theme.fontSizeBody, DWRITE_FONT_WEIGHT_SEMI_BOLD);
-  wchar_t status[64];
-  if (listening) {
-    swprintf_s(status, kListenOnFormat, ViewerConfig::getInstance()->getListenPort());
-  } else {
-    wcscpy_s(status, kListenOff);
-  }
-  m_chrome.drawText(status, D2D1::RectF(textLeft, centerY, textRight, centerY + 18.0f),
-                    theme.brandMutedText, theme.fontSizeSmall);
-  // The switch: a white track with a brand knob when on, a faint track with
-  // a white knob when off.
+  float iconLeft = m_listen.left + 2.0f;
+  paintIcon(IDR_LUCIDE_RADIO, kGlyphListen, centeredSquare(iconLeft, centerY, kListenIcon),
+            theme.mutedText, kListenIcon - 2.0f);
+  D2D1_RECT_F track = D2D1::RectF(m_listen.right - 4.0f - kSwitchWidth, centerY - kSwitchHeight / 2.0f,
+                                  m_listen.right - 4.0f, centerY + kSwitchHeight / 2.0f);
+  float textLeft = iconLeft + kListenIcon + 8.0f;
+  float textRight = track.left - 4.0f;
+  m_chrome.drawText(kListen, D2D1::RectF(textLeft, centerY - 17.0f, textRight, centerY + 1.0f),
+                    theme.text, 12.5f, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+  m_chrome.drawText(kListenLine, D2D1::RectF(textLeft, centerY + 1.0f, textRight, centerY + 16.0f),
+                    theme.mutedText, 9.5f);
+  // The switch: brand blue with the knob at the right when on, a gray track
+  // with the knob at the left when off.
   float knobInset = (kSwitchHeight - kSwitchKnob) / 2.0f;
-  float knobLeft = listening ? knobTrack.right - knobInset - kSwitchKnob : knobTrack.left + knobInset;
-  D2D1_RECT_F knob = D2D1::RectF(knobLeft, centerY - kSwitchKnob / 2.0f, knobLeft + kSwitchKnob,
-                                 centerY + kSwitchKnob / 2.0f);
-  if (listening) {
-    m_chrome.fillRoundRect(knobTrack, kSwitchHeight / 2.0f, theme.brandText);
-    m_chrome.fillRoundRect(knob, kSwitchKnob / 2.0f, theme.brandGradientTop);
-  } else {
-    m_chrome.fillRoundRect(knobTrack, kSwitchHeight / 2.0f, theme.brandText, kSwitchOffOpacity);
-    m_chrome.fillRoundRect(knob, kSwitchKnob / 2.0f, theme.brandText);
-  }
+  float knobLeft = listening ? track.right - knobInset - kSwitchKnob : track.left + knobInset;
+  m_chrome.fillRoundRect(track, kSwitchHeight / 2.0f, listening ? theme.accent : theme.switchOff);
+  m_chrome.fillRoundRect(D2D1::RectF(knobLeft, centerY - kSwitchKnob / 2.0f, knobLeft + kSwitchKnob,
+                                     centerY + kSwitchKnob / 2.0f),
+                         kSwitchKnob / 2.0f, 0xFFFFFF);
   if (m_focus == ITEM_LISTEN && focused) {
-    m_chrome.drawRoundRect(m_listen, kListenRadius, theme.brandText, 2.0f);
+    paintFocusRing(m_listen, kNavRadius);
   }
+}
 
-  // A divider, Settings and the version at the bottom.
-  float dividerY = m_settings.top - kDividerGap + 0.5f;
-  m_chrome.drawLine(D2D1::Point2F(m_settings.left, dividerY),
-                    D2D1::Point2F(m_settings.right, dividerY), theme.brandText, 1.0f,
-                    kDividerOpacity);
-  if (m_pressed == ITEM_SETTINGS) {
-    m_chrome.fillRoundRect(m_settings, kNavRadius, theme.brandHover, theme.brandPressedOpacity);
-  } else if (m_hover == ITEM_SETTINGS) {
-    m_chrome.fillRoundRect(m_settings, kNavRadius, theme.brandHover, theme.brandHoverOpacity);
-  }
-  float settingsY = (m_settings.top + m_settings.bottom) / 2.0f;
-  float settingsLeft = m_settings.left + kSidebarPadding - kSidebarItemInset;
-  paintIcon(IDR_LUCIDE_SETTINGS, kGlyphSettings,
-            D2D1::RectF(settingsLeft, settingsY - kSidebarGlyph / 2.0f,
-                        settingsLeft + kSidebarGlyph, settingsY + kSidebarGlyph / 2.0f),
-            theme.brandText, kSidebarGlyph - 2.0f);
-  m_chrome.drawText(kSettings, D2D1::RectF(settingsLeft + kSidebarGlyph + 12.0f, m_settings.top,
-                                           m_settings.right, m_settings.bottom),
-                    theme.brandText, theme.fontSizeBody);
-  if (m_focus == ITEM_SETTINGS && focused) {
-    m_chrome.drawRoundRect(m_settings, kNavRadius, theme.brandText, 2.0f);
-  }
+void HomePage::paintStatusBar()
+{
+  const ThemeTokens &theme = currentTheme();
+  m_chrome.fillRect(m_statusBar, theme.statusBar);
+  float line = m_chrome.pixelsToDips(1);
+  m_chrome.fillRect(D2D1::RectF(m_statusBar.left, m_statusBar.top, m_statusBar.right,
+                                m_statusBar.top + line),
+                    theme.border);
+  float centerY = (m_statusBar.top + m_statusBar.bottom) / 2.0f;
+  // The version: opens Settings > Updates.
   if (m_pressed == ITEM_VERSION) {
-    m_chrome.fillRoundRect(m_version, kNavRadius, theme.brandHover, theme.brandPressedOpacity);
+    m_chrome.fillRoundRect(m_version, 6.0f, theme.pressed);
   } else if (m_hover == ITEM_VERSION) {
-    m_chrome.fillRoundRect(m_version, kNavRadius, theme.brandHover, theme.brandHoverOpacity);
+    m_chrome.fillRoundRect(m_version, 6.0f, theme.hover);
   }
-  float versionY = (m_version.top + m_version.bottom) / 2.0f;
-  float infoSize = kSidebarGlyph - 2.0f;
-  float infoLeft = settingsLeft + (kSidebarGlyph - infoSize) / 2.0f;
-  paintIcon(IDR_LUCIDE_INFO, kGlyphInfo,
-            D2D1::RectF(infoLeft, versionY - infoSize / 2.0f, infoLeft + infoSize,
-                        versionY + infoSize / 2.0f),
-            theme.brandMutedText, infoSize - 2.0f);
-  m_chrome.drawText(m_versionText.c_str(),
-                    D2D1::RectF(settingsLeft + kSidebarGlyph + 12.0f, m_version.top,
-                                m_version.right, m_version.bottom),
-                    theme.brandMutedText, theme.fontSizeSmall + 1.0f);
-  if (m_focus == ITEM_VERSION && focused) {
-    m_chrome.drawRoundRect(m_version, kNavRadius, theme.brandText, 2.0f);
+  float x = kStatusPadding;
+  paintIcon(IDR_LUCIDE_INFO, kGlyphInfo, centeredSquare(x, centerY, kStatusIcon), theme.mutedText,
+            kStatusIcon - 2.0f);
+  x += kStatusIcon + 8.0f;
+  m_chrome.drawText(m_versionText.c_str(), D2D1::RectF(x, m_statusBar.top, m_version.right,
+                                                       m_statusBar.bottom),
+                    theme.text, kStatusTextSize);
+  if (m_focus == ITEM_VERSION && GetFocus() == m_hwnd) {
+    paintFocusRing(m_version, 6.0f);
   }
-}
-
-void HomePage::paintHeader()
-{
-  // A light brand wash fading into the page, the heading and the subtitle,
-  // and the illustration when it fits.
-  const ThemeTokens &theme = currentTheme();
-  m_chrome.fillGradientRect(m_header, theme.headerWash, theme.background);
-  m_chrome.drawText(kHeading, m_heading, theme.text, kHeadingSize, DWRITE_FONT_WEIGHT_BOLD);
-  m_chrome.drawText(kSubtitle, m_subtitle, theme.mutedText, kSubtitleSize);
-  if (m_hero.right > m_hero.left) {
-    paintHero();
+  // Listening: a green dot and the port, at the right.
+  if (m_actions->isListening()) {
+    wchar_t text[64];
+    swprintf_s(text, kListeningFormat, ViewerConfig::getInstance()->getListenPort());
+    float width = m_chrome.measureText(text, kStatusTextSize);
+    float right = m_statusBar.right - kContentMargin;
+    float textLeft = right - width - 1.0f;
+    m_chrome.drawText(text, D2D1::RectF(textLeft, m_statusBar.top, right + 1.0f, m_statusBar.bottom),
+                      theme.text, kStatusTextSize);
+    m_chrome.fillEllipse(D2D1::Point2F(textLeft - 10.0f - kStatusDot / 2.0f, centerY),
+                         kStatusDot / 2.0f, kStatusDot / 2.0f, theme.success);
   }
 }
 
-void HomePage::paintHero()
+void HomePage::paintHome()
 {
-  // Shapes in a kHeroWidth x kHeroHeight box: a laptop on the left and a
-  // monitor on the right, each showing the logo, joined by a dotted arc.
   const ThemeTokens &theme = currentTheme();
-  bool dark = Theme::isDark();
-  float x = m_hero.left;
-  float y = m_hero.top;
-  ThemeColor frameTop = dark ? 0x2B4C9B : 0x1E3A8A;
-  ThemeColor frameBottom = dark ? 0x142A66 : 0x0B1F5C;
-  ThemeColor screenTop = 0x5B9BFF;
-  ThemeColor screenBottom = theme.brandGradientTop;
-  ThemeColor metalTop = dark ? 0x3A4D78 : 0xC3D4F6;
-  ThemeColor metalBottom = dark ? 0x2A3A5E : 0x93ADE6;
-  // Soft ground shadow.
-  m_chrome.fillEllipse(D2D1::Point2F(x + 150.0f, y + 143.0f), 150.0f, 5.0f, 0x000000,
-                       dark ? 0.30f : 0.07f);
-
-  // Monitor: frame, screen, neck and foot.
-  D2D1_RECT_F neck = D2D1::RectF(x + 224.0f, y + 110.0f, x + 240.0f, y + 128.0f);
-  m_chrome.fillGradientRoundRect(neck, 0.0f, D2D1::Point2F(neck.left, neck.top),
-                                 D2D1::Point2F(neck.left, neck.bottom), metalBottom, metalTop);
-  D2D1_RECT_F foot = D2D1::RectF(x + 204.0f, y + 126.0f, x + 260.0f, y + 134.0f);
-  m_chrome.fillGradientRoundRect(foot, 3.5f, D2D1::Point2F(foot.left, foot.top),
-                                 D2D1::Point2F(foot.left, foot.bottom), metalTop, metalBottom);
-  D2D1_RECT_F monitor = D2D1::RectF(x + 166.0f, y + 26.0f, x + 298.0f, y + 112.0f);
-  m_chrome.fillShadow(monitor, 9.0f, 0x000000, dark ? 0.35f : 0.12f, 10.0f, 3.0f);
-  m_chrome.fillGradientRoundRect(monitor, 9.0f, D2D1::Point2F(monitor.left, monitor.top),
-                                 D2D1::Point2F(monitor.right, monitor.bottom), frameTop, frameBottom);
-  D2D1_RECT_F monitorScreen = inflate(monitor, -5.0f);
-  m_chrome.fillGradientRoundRect(monitorScreen, 5.0f,
-                                 D2D1::Point2F(monitorScreen.left, monitorScreen.top),
-                                 D2D1::Point2F(monitorScreen.right, monitorScreen.bottom),
-                                 screenTop, screenBottom);
-  float monitorX = (monitorScreen.left + monitorScreen.right) / 2.0f;
-  float monitorY = (monitorScreen.top + monitorScreen.bottom) / 2.0f;
-  m_chrome.drawIconResource(IDI_APPICON, D2D1::RectF(monitorX - 20.0f, monitorY - 20.0f,
-                                                     monitorX + 20.0f, monitorY + 20.0f));
-
-  // Laptop: lid with its screen, then the base in front of it.
-  D2D1_RECT_F lid = D2D1::RectF(x + 12.0f, y + 64.0f, x + 124.0f, y + 134.0f);
-  m_chrome.fillShadow(lid, 8.0f, 0x000000, dark ? 0.35f : 0.12f, 10.0f, 3.0f);
-  m_chrome.fillGradientRoundRect(lid, 8.0f, D2D1::Point2F(lid.left, lid.top),
-                                 D2D1::Point2F(lid.right, lid.bottom), frameTop, frameBottom);
-  D2D1_RECT_F laptopScreen = inflate(lid, -5.0f);
-  m_chrome.fillGradientRoundRect(laptopScreen, 4.0f,
-                                 D2D1::Point2F(laptopScreen.left, laptopScreen.top),
-                                 D2D1::Point2F(laptopScreen.right, laptopScreen.bottom),
-                                 screenTop, screenBottom);
-  float laptopX = (laptopScreen.left + laptopScreen.right) / 2.0f;
-  float laptopY = (laptopScreen.top + laptopScreen.bottom) / 2.0f;
-  m_chrome.drawIconResource(IDI_APPICON, D2D1::RectF(laptopX - 16.0f, laptopY - 16.0f,
-                                                     laptopX + 16.0f, laptopY + 16.0f));
-  D2D1_RECT_F base = D2D1::RectF(x + 0.0f, y + 132.0f, x + 136.0f, y + 142.0f);
-  m_chrome.fillGradientRoundRect(base, 4.0f, D2D1::Point2F(base.left, base.top),
-                                 D2D1::Point2F(base.left, base.bottom), metalTop, metalBottom);
-  m_chrome.fillRoundRect(D2D1::RectF(x + 54.0f, y + 132.0f, x + 82.0f, y + 135.0f), 1.5f,
-                         metalBottom);
-
-  // The connection: a dotted arc from the top of the laptop to the top of
-  // the monitor, with a dot at each end.
-  D2D1_POINT_2F from = D2D1::Point2F(x + 68.0f, y + 54.0f);
-  D2D1_POINT_2F to = D2D1::Point2F(x + 232.0f, y + 16.0f);
-  D2D1_BEZIER_SEGMENT arc[1] = {
-    { D2D1::Point2F(x + 78.0f, y + 4.0f), D2D1::Point2F(x + 196.0f, y - 22.0f), to },
-  };
-  m_chrome.strokePath(from, arc, 1, theme.accent, 2.5f, 0.85f, true);
-  m_chrome.fillEllipse(from, 3.5f, 3.5f, theme.accent);
-  m_chrome.fillEllipse(to, 3.5f, 3.5f, theme.accent);
+  const wchar_t *heading = m_view == VIEW_HOME ? kHeading
+                           : m_view == VIEW_FAVORITES ? kFavoritesHeading : kRecentHeading;
+  const wchar_t *subtitle = m_view == VIEW_HOME ? kSubtitle
+                            : m_view == VIEW_FAVORITES ? kFavoritesSubtitle : kRecentSubtitle;
+  m_chrome.drawText(heading, scrolled(m_heading), theme.text, kHeadingSize, DWRITE_FONT_WEIGHT_BOLD);
+  m_chrome.drawText(subtitle, scrolled(m_subtitle), theme.mutedText, kSubtitleSize);
+  if (m_view == VIEW_HOME) {
+    paintField();
+    paintConnect();
+    paintOptionsRow();
+  }
+  if (!isEmpty(m_favoritesHeader)) {
+    paintSectionHeader(IDR_LUCIDE_STAR, kGlyphFavorite, true, kFavoritesTitle, m_cards.size(),
+                       m_favoritesHeader, true);
+    paintCards();
+  }
+  if (!isEmpty(m_recentHeader)) {
+    size_t count = m_view == VIEW_HOME ? m_recentHosts.size() : m_rows.size();
+    paintSectionHeader(IDR_LUCIDE_CLOCK, kGlyphHistory, false, kRecentTitle, count, m_recentHeader,
+                       m_view == VIEW_RECENT);
+    if (m_view == VIEW_HOME) {
+      paintSeeAll();
+    }
+    paintTable();
+  }
 }
 
 void HomePage::paintField()
 {
   // A rounded box around the borderless EDIT, with a monitor icon inside.
   const ThemeTokens &theme = currentTheme();
+  D2D1_RECT_F field = scrolled(m_field);
   bool focused = m_edit != 0 && GetFocus() == m_edit;
-  m_chrome.fillRoundRect(m_field, kFieldRadius, theme.field);
+  m_chrome.fillRoundRect(field, kFieldRadius, theme.field);
   if (focused) {
-    m_chrome.drawRoundRect(m_field, kFieldRadius, theme.accent, 2.0f);
+    m_chrome.drawRoundRect(field, kFieldRadius, theme.accent, 2.0f);
   } else {
-    ThemeColor border = m_hover == ITEM_ADDRESS ? theme.disabledText : theme.border;
-    m_chrome.drawRoundRect(m_field, kFieldRadius, border, 1.0f);
+    ThemeColor border = m_hover == ITEM_ADDRESS ? theme.mutedText : theme.fieldBorder;
+    m_chrome.drawRoundRect(inflate(field, -0.5f), kFieldRadius, border, 1.0f);
   }
-  float centerY = (m_field.top + m_field.bottom) / 2.0f;
-  D2D1_RECT_F icon = D2D1::RectF(m_field.left + kFieldPadding, centerY - kFieldIcon / 2.0f,
-                                 m_field.left + kFieldPadding + kFieldIcon,
-                                 centerY + kFieldIcon / 2.0f);
-  paintIcon(IDR_LUCIDE_MONITOR, kGlyphHost, icon, focused ? theme.accent : theme.mutedText,
-            kFieldIcon - 2.0f);
+  float centerY = (field.top + field.bottom) / 2.0f;
+  paintIcon(IDR_LUCIDE_MONITOR, kGlyphHost, centeredSquare(field.left + kFieldPadding, centerY, kFieldIcon),
+            focused ? theme.accent : theme.mutedText, kFieldIcon - 2.0f);
 }
 
 void HomePage::paintConnect()
 {
-  // The primary button: the log-in icon and the label, centered; a pale
-  // brand tint while the field is empty.
+  // The primary button, always brand blue: the arrow and the label.
   const ThemeTokens &theme = currentTheme();
-  bool canConnect = !fieldText().empty();
-  ThemeColor fill = theme.accentDisabled;
-  ThemeColor text = theme.accentDisabledText;
-  if (canConnect) {
-    fill = theme.accent;
-    text = theme.accentText;
-    if (m_pressed == ITEM_CONNECT) {
-      fill = theme.accentPressed;
-    } else if (m_hover == ITEM_CONNECT) {
-      fill = theme.accentHover;
-    }
+  D2D1_RECT_F button = scrolled(m_connect);
+  ThemeColor fill = theme.accent;
+  if (m_pressed == ITEM_CONNECT) {
+    fill = theme.accentPressed;
+  } else if (m_hover == ITEM_CONNECT) {
+    fill = theme.accentHover;
   }
-  m_chrome.fillRoundRect(m_connect, kFieldRadius, fill);
-  float labelWidth = m_chrome.measureText(kConnect, theme.fontSizeBody + 1.0f,
-                                          DWRITE_FONT_WEIGHT_SEMI_BOLD);
-  float groupWidth = kConnectIcon + theme.spacing + labelWidth;
-  float x = std::floor((m_connect.left + m_connect.right - groupWidth) / 2.0f);
-  float centerY = (m_connect.top + m_connect.bottom) / 2.0f;
-  paintIcon(IDR_LUCIDE_LOG_IN, kGlyphHost,
-            D2D1::RectF(x, centerY - kConnectIcon / 2.0f, x + kConnectIcon,
-                        centerY + kConnectIcon / 2.0f),
-            text, kConnectIcon - 2.0f);
-  x += kConnectIcon + theme.spacing;
-  m_chrome.drawText(kConnect, D2D1::RectF(x, m_connect.top, x + labelWidth + 2.0f, m_connect.bottom),
-                    text, theme.fontSizeBody + 1.0f, DWRITE_FONT_WEIGHT_SEMI_BOLD);
-  if (m_focus == ITEM_CONNECT && GetFocus() == m_hwnd && canConnect) {
-    m_chrome.drawRoundRect(inflate(m_connect, 3.0f), kFieldRadius + 3.0f, theme.accent, 2.0f);
+  m_chrome.fillRoundRect(button, kFieldRadius, fill);
+  float labelWidth = m_chrome.measureText(kConnect, kConnectTextSize, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+  float groupWidth = kConnectIcon + 8.0f + labelWidth;
+  float x = std::floor((button.left + button.right - groupWidth) / 2.0f);
+  float centerY = (button.top + button.bottom) / 2.0f;
+  paintIcon(IDR_LUCIDE_ARROW_RIGHT, kGlyphForward, centeredSquare(x, centerY, kConnectIcon),
+            theme.accentText, kConnectIcon - 2.0f);
+  x += kConnectIcon + 8.0f;
+  m_chrome.drawText(kConnect, D2D1::RectF(x, button.top, x + labelWidth + 2.0f, button.bottom),
+                    theme.accentText, kConnectTextSize, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+  if (m_focus == ITEM_CONNECT && GetFocus() == m_hwnd) {
+    paintFocusRing(inflate(button, 3.0f), kFieldRadius + 3.0f);
   }
 }
 
@@ -2272,293 +2819,425 @@ void HomePage::paintOptionsRow()
 {
   // A full-width row on the surface color: the sliders icon, the label and
   // a chevron at the right. Expanded, the row is the head of a card that
-  // holds the options (the card color of the form, under a divider).
+  // holds the options.
   const ThemeTokens &theme = currentTheme();
+  D2D1_RECT_F row = scrolled(m_options);
   ThemeColor fill = theme.surface;
   if (m_pressed == ITEM_OPTIONS) {
     fill = theme.pressed;
   } else if (m_hover == ITEM_OPTIONS) {
     fill = theme.hover;
   }
-  bool expanded = m_optionsExpanded && m_optionsPanel.bottom > m_optionsPanel.top;
+  bool expanded = m_optionsExpanded && !isEmpty(m_optionsPanel);
   if (expanded) {
-    D2D1_RECT_F card = D2D1::RectF(m_options.left, m_options.top, m_options.right,
-                                   m_optionsPanel.bottom);
+    D2D1_RECT_F panel = scrolled(m_optionsPanel);
+    D2D1_RECT_F card = D2D1::RectF(row.left, row.top, row.right, panel.bottom);
     m_chrome.fillRoundRect(card, kFieldRadius, Theme::isDark() ? theme.surface : theme.background);
     // The head: rounded at the top only.
-    m_chrome.pushClip(m_options);
+    m_chrome.pushClip(row);
     m_chrome.fillRoundRect(card, kFieldRadius, fill);
     m_chrome.popClip();
-    m_chrome.fillRect(D2D1::RectF(m_options.left, m_options.bottom, m_options.right,
-                                  m_options.bottom + kOptionsDivider), theme.border);
+    m_chrome.fillRect(D2D1::RectF(row.left, row.bottom, row.right, row.bottom + kOptionsDivider),
+                      theme.border);
     m_chrome.drawRoundRect(inflate(card, -0.5f), kFieldRadius, theme.border, 1.0f);
   } else {
-    m_chrome.fillRoundRect(m_options, kFieldRadius, fill);
+    m_chrome.fillRoundRect(row, kFieldRadius, fill);
+    m_chrome.drawRoundRect(inflate(row, -0.5f), kFieldRadius, theme.border, 1.0f);
   }
-  float centerY = (m_options.top + m_options.bottom) / 2.0f;
-  float x = m_options.left + kFieldPadding;
-  paintIcon(IDR_LUCIDE_SLIDERS, kGlyphOptions,
-            D2D1::RectF(x, centerY - kOptionsIcon / 2.0f, x + kOptionsIcon,
-                        centerY + kOptionsIcon / 2.0f),
-            theme.text, kOptionsIcon - 2.0f);
-  float chevronRight = m_options.right - kFieldPadding;
+  float centerY = (row.top + row.bottom) / 2.0f;
+  float x = row.left + kFieldPadding + 2.0f;
+  paintIcon(IDR_LUCIDE_SLIDERS, kGlyphOptions, centeredSquare(x, centerY, kOptionsIcon), theme.text,
+            kOptionsIcon - 2.0f);
+  float chevronRight = row.right - kFieldPadding - 2.0f;
   paintIcon(expanded ? IDR_LUCIDE_CHEVRON_UP : IDR_LUCIDE_CHEVRON_DOWN,
             expanded ? kGlyphChevronUp : kGlyphChevronDown,
-            D2D1::RectF(chevronRight - kOptionsIcon, centerY - kOptionsIcon / 2.0f, chevronRight,
-                        centerY + kOptionsIcon / 2.0f),
-            theme.mutedText, kOptionsIcon - 4.0f);
-  m_chrome.drawText(kOptions, D2D1::RectF(x + kOptionsIcon + 12.0f, m_options.top,
-                                          chevronRight - kOptionsIcon - theme.spacing,
-                                          m_options.bottom),
-                    theme.text, theme.fontSizeBody, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+            centeredSquare(chevronRight - kOptionsIcon, centerY, kOptionsIcon), theme.text,
+            kOptionsIcon - 4.0f);
+  m_chrome.drawText(kOptions, D2D1::RectF(x + kOptionsIcon + 12.0f, row.top,
+                                          chevronRight - kOptionsIcon - 8.0f, row.bottom),
+                    theme.text, kConnectTextSize - 0.5f);
   if (m_focus == ITEM_OPTIONS && GetFocus() == m_hwnd) {
-    m_chrome.drawRoundRect(m_options, kFieldRadius, theme.accent, 2.0f);
+    paintFocusRing(row, kFieldRadius);
   }
 }
 
-void HomePage::paintSegments()
+void HomePage::paintSectionHeader(int iconId, wchar_t glyph, bool filledIcon, const wchar_t *title,
+                                  size_t count, const D2D1_RECT_F &contentRow, bool tools)
 {
-  // Two tabs, each with its icon, label and count badge; the selected one is
-  // a brand-tinted pill with brand text. A divider runs from the tabs to the
-  // right edge of the column.
+  // The icon, the bold title and the count, then the search box and the
+  // filter button at the right.
   const ThemeTokens &theme = currentTheme();
-  bool focused = GetFocus() == m_hwnd;
-  const int items[2] = { ITEM_SEGMENT_FAVORITES, ITEM_SEGMENT_RECENT };
-  const wchar_t *labels[2] = { kFavorites, kRecents };
-  const int icons[2] = { IDR_LUCIDE_STAR, IDR_LUCIDE_CLOCK };
-  const wchar_t glyphs[2] = { kGlyphNotFavorite, kGlyphHistory };
-  size_t counts[2] = { m_favoriteCount, m_recentCount };
-  for (int i = 0; i < 2; i++) {
-    D2D1_RECT_F rect = itemRect(items[i]);
-    bool selected = (i == 0) == (m_segment == SEGMENT_FAVORITES);
-    if (selected) {
-      ThemeColor fill = theme.selected;
-      if (m_pressed == items[i]) {
-        fill = theme.selectedPressed;
-      } else if (m_hover == items[i]) {
-        fill = theme.selectedHover;
-      }
-      m_chrome.fillRoundRect(rect, kTabRadius, fill);
-    } else if (m_pressed == items[i]) {
-      m_chrome.fillRoundRect(rect, kTabRadius, theme.pressed);
-    } else if (m_hover == items[i]) {
-      m_chrome.fillRoundRect(rect, kTabRadius, theme.surface);
-    }
-    ThemeColor color = theme.mutedText;
-    if (selected) {
-      color = theme.selectedText;
-    } else if (m_hover == items[i]) {
-      color = theme.text;
-    }
-    float centerY = (rect.top + rect.bottom) / 2.0f;
-    float x = rect.left + kTabPadding;
-    paintIcon(icons[i], glyphs[i],
-              D2D1::RectF(x, centerY - kTabIcon / 2.0f, x + kTabIcon, centerY + kTabIcon / 2.0f),
-              color, kTabIcon - 2.0f, selected && i == 0);
-    x += kTabIcon + kTabIconGap;
-    float labelWidth = m_chrome.measureText(labels[i], theme.fontSizeBody,
-                                            DWRITE_FONT_WEIGHT_SEMI_BOLD);
-    m_chrome.drawText(labels[i], D2D1::RectF(x, rect.top, x + labelWidth + 1.0f, rect.bottom),
-                      color, theme.fontSizeBody, DWRITE_FONT_WEIGHT_SEMI_BOLD);
-    x += labelWidth + kBadgeGap;
-    std::wstring count = std::to_wstring(counts[i]);
-    D2D1_RECT_F badge = D2D1::RectF(x, centerY - kBadgeHeight / 2.0f,
-                                    rect.right - kTabPadding, centerY + kBadgeHeight / 2.0f);
-    m_chrome.fillRoundRect(badge, kBadgeHeight / 2.0f, selected ? theme.accent : theme.hover);
-    m_chrome.drawText(count.c_str(), badge, selected ? theme.accentText : theme.mutedText,
-                      theme.fontSizeSmall, DWRITE_FONT_WEIGHT_SEMI_BOLD,
-                      DWRITE_TEXT_ALIGNMENT_CENTER);
-    if (m_focus == items[i] && focused) {
-      m_chrome.drawRoundRect(rect, kTabRadius, theme.accent, 2.0f);
-    }
-  }
-  float dividerLeft = m_segmentRecent.right + kDividerInset;
-  float dividerY = std::floor((m_segments.top + m_segments.bottom) / 2.0f) + 0.5f;
-  if (dividerLeft < m_segments.right) {
-    m_chrome.drawLine(D2D1::Point2F(dividerLeft, dividerY),
-                      D2D1::Point2F(m_segments.right, dividerY), theme.border, 1.0f);
+  D2D1_RECT_F row = scrolled(contentRow);
+  float centerY = (row.top + row.bottom) / 2.0f;
+  float x = row.left;
+  paintIcon(iconId, glyph, centeredSquare(x, centerY, kSectionIcon),
+            filledIcon ? theme.accent : theme.text, kSectionIcon - 2.0f, filledIcon);
+  x += kSectionIcon + 10.0f;
+  float titleWidth = m_chrome.measureText(title, kSectionTitleSize, DWRITE_FONT_WEIGHT_BOLD);
+  m_chrome.drawText(title, D2D1::RectF(x, row.top, x + titleWidth + 2.0f, row.bottom), theme.text,
+                    kSectionTitleSize, DWRITE_FONT_WEIGHT_BOLD);
+  x += titleWidth + 7.0f;
+  std::wstring countText = L"(" + std::to_wstring(count) + L")";
+  m_chrome.drawText(countText.c_str(), D2D1::RectF(x, row.top, x + 60.0f, row.bottom), theme.text,
+                    kSectionTitleSize);
+  if (tools) {
+    paintSearchBox();
+    paintFilterButton();
   }
 }
 
-void HomePage::paintHost(size_t index)
+void HomePage::paintSearchBox()
 {
   const ThemeTokens &theme = currentTheme();
-  const HostRow &row = m_hosts[index];
-  int item = ITEM_FIRST_HOST + static_cast<int>(index);
-  D2D1_RECT_F rect = hostRect(index);
+  D2D1_RECT_F box = scrolled(m_searchBox);
+  bool focused = m_search != 0 && GetFocus() == m_search;
+  m_chrome.fillRoundRect(box, kToolRadius, theme.field);
+  if (focused) {
+    m_chrome.drawRoundRect(box, kToolRadius, theme.accent, 2.0f);
+  } else {
+    m_chrome.drawRoundRect(inflate(box, -0.5f), kToolRadius,
+                           m_hover == ITEM_SEARCH ? theme.mutedText : theme.fieldBorder, 1.0f);
+  }
+  float centerY = (box.top + box.bottom) / 2.0f;
+  paintIcon(IDR_LUCIDE_SEARCH, kGlyphSearch, centeredSquare(box.left + 10.0f, centerY, kSearchIcon),
+            theme.mutedText, kSearchIcon - 2.0f);
+}
+
+void HomePage::paintFilterButton()
+{
+  // The filter icon; brand blue on a tint while a filter is on.
+  const ThemeTokens &theme = currentTheme();
+  D2D1_RECT_F button = scrolled(m_filter);
+  bool active = m_showStatus && statusFilter() != fsv::shell::StatusFilter::All;
+  ThemeColor fill = active ? theme.selected : theme.field;
+  if (m_pressed == ITEM_FILTER) {
+    fill = theme.pressed;
+  } else if (m_hover == ITEM_FILTER) {
+    fill = active ? theme.selectedHover : theme.hover;
+  }
+  m_chrome.fillRoundRect(button, kToolRadius, fill);
+  m_chrome.drawRoundRect(inflate(button, -0.5f), kToolRadius, theme.fieldBorder, 1.0f);
+  paintIcon(IDR_LUCIDE_FILTER, kGlyphFilter, centeredIn(button, 16.0f),
+            active ? theme.selectedText : theme.text, 14.0f);
+  if (m_focus == ITEM_FILTER && GetFocus() == m_hwnd) {
+    paintFocusRing(button, kToolRadius);
+  }
+}
+
+void HomePage::paintSeeAll()
+{
+  // "See All" and an arrow in the link color, right aligned.
+  const ThemeTokens &theme = currentTheme();
+  D2D1_RECT_F link = scrolled(m_seeAll);
+  ThemeColor color = m_hover == ITEM_SEE_ALL || m_pressed == ITEM_SEE_ALL ? theme.accentHover
+                                                                          : theme.link;
+  if (Theme::isDark() && (m_hover == ITEM_SEE_ALL || m_pressed == ITEM_SEE_ALL)) {
+    color = theme.selectedText;
+  }
+  float centerY = (link.top + link.bottom) / 2.0f;
+  float right = link.right - 2.0f;
+  paintIcon(IDR_LUCIDE_ARROW_RIGHT, kGlyphForward, centeredSquare(right - kSeeAllIcon, centerY, kSeeAllIcon),
+            color, kSeeAllIcon - 2.0f);
+  float textWidth = m_chrome.measureText(kSeeAll, kSeeAllSize, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+  float textRight = right - kSeeAllIcon - 6.0f;
+  m_chrome.drawText(kSeeAll, D2D1::RectF(textRight - textWidth - 1.0f, link.top, textRight + 1.0f,
+                                         link.bottom),
+                    color, kSeeAllSize, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+  if (m_focus == ITEM_SEE_ALL && GetFocus() == m_hwnd) {
+    paintFocusRing(link, 6.0f);
+  }
+}
+
+void HomePage::paintEmpty(const D2D1_RECT_F &area, int iconId, const wchar_t *title,
+                          const wchar_t *line)
+{
+  // An icon and two centered lines.
+  const ThemeTokens &theme = currentTheme();
+  float centerX = (area.left + area.right) / 2.0f;
+  float top = (area.top + area.bottom) / 2.0f - 34.0f;
+  paintIcon(iconId, kGlyphHistory, D2D1::RectF(centerX - kEmptyIcon / 2.0f, top,
+                                               centerX + kEmptyIcon / 2.0f, top + kEmptyIcon),
+            theme.mutedText, kEmptyIcon - 2.0f);
+  top += kEmptyIcon + 8.0f;
+  m_chrome.drawText(title, D2D1::RectF(area.left, top, area.right, top + 22.0f), theme.text,
+                    kCardTitleSize, DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_TEXT_ALIGNMENT_CENTER);
+  top += 22.0f;
+  m_chrome.drawText(line, D2D1::RectF(area.left, top, area.right, top + 18.0f), theme.mutedText,
+                    kCardAddressSize, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_TEXT_ALIGNMENT_CENTER);
+}
+
+void HomePage::paintCards()
+{
+  const ThemeTokens &theme = currentTheme();
+  if (m_cards.empty()) {
+    D2D1_RECT_F area = scrolled(m_grid);
+    m_chrome.drawRoundRect(inflate(area, -0.5f), kCardRadius, theme.border, 1.0f);
+    bool none = m_favoriteHosts.empty();
+    paintEmpty(area, none ? IDR_LUCIDE_STAR : IDR_LUCIDE_SEARCH,
+               none ? kEmptyFavoritesTitle : kNoMatchTitle,
+               none ? kEmptyFavoritesLine : kNoMatchLine);
+    return;
+  }
+  for (size_t i = 0; i < m_cards.size(); i++) {
+    D2D1_RECT_F rect = scrolled(cardRect(i));
+    if (rect.bottom > m_viewport.top && rect.top < m_viewport.bottom) {
+      paintCard(i);
+    }
+  }
+}
+
+void HomePage::paintStatusDot(float x, float centerY, fsv::shell::HostStatus status, bool chip)
+{
+  // "● Online" in green or "● Offline" in gray; on a card as a chip.
+  const ThemeTokens &theme = currentTheme();
+  bool online = status == fsv::shell::HostStatus::Online;
+  const wchar_t *text = online ? kOnline : kOffline;
+  float size = chip ? kChipTextSize : kTableTextSize;
+  float textWidth = m_chrome.measureText(text, size);
+  float dot = chip ? kChipDot : kRowDot;
+  if (chip) {
+    D2D1_RECT_F pill = D2D1::RectF(x, centerY - kChipHeight / 2.0f,
+                                   x + std::ceil(kChipPadding + dot + 6.0f + textWidth + kChipPadding),
+                                   centerY + kChipHeight / 2.0f);
+    m_chrome.fillRoundRect(pill, 6.0f, online ? theme.successSurface : theme.offlineSurface);
+    x += kChipPadding;
+  }
+  m_chrome.fillEllipse(D2D1::Point2F(x + dot / 2.0f, centerY), dot / 2.0f, dot / 2.0f,
+                       online ? theme.success : theme.offlineDot);
+  x += dot + (chip ? 6.0f : 8.0f);
+  m_chrome.drawText(text, D2D1::RectF(x, centerY - 10.0f, x + textWidth + 2.0f, centerY + 10.0f),
+                    online ? theme.success : theme.mutedText, size,
+                    online && !chip ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_NORMAL);
+}
+
+void HomePage::paintCard(size_t index)
+{
+  const ThemeTokens &theme = currentTheme();
+  const HostRow &row = m_favoriteHosts[m_cards[index]];
+  int item = ITEM_FIRST_CARD + static_cast<int>(index);
+  D2D1_RECT_F rect = scrolled(cardRect(index));
   bool hovered = m_hover == item;
   bool pressed = m_pressed == item && m_pressedPart == PART_BODY;
   bool focused = m_focus == item && (GetFocus() == m_hwnd ||
                                      (m_labelEdit != 0 && GetFocus() == m_labelEdit));
 
-  // The card: a soft shadow (stronger when hovered), the field color, a
-  // faint border; a tint when pressed and the accent ring with the focus.
-  m_chrome.fillShadow(rect, kCardRadius, 0x000000,
-                      theme.cardShadowOpacity * (hovered ? 1.6f : 1.0f), kCardShadowBlur,
-                      kCardShadowOffset);
-  m_chrome.fillRoundRect(rect, kCardRadius, theme.field);
+  // The card: a soft shadow, the card color and a faint border (lighter when
+  // hovered); a tint when pressed and the accent ring with the focus.
+  m_chrome.fillShadow(rect, kCardRadius, 0x000000, theme.cardShadowOpacity * (hovered ? 1.5f : 1.0f),
+                      kCardShadowBlur, kCardShadowOffset);
+  m_chrome.fillRoundRect(rect, kCardRadius, theme.card);
   if (pressed) {
     m_chrome.fillRoundRect(rect, kCardRadius, theme.hover, 0.6f);
   }
   if (focused) {
-    m_chrome.drawRoundRect(rect, kCardRadius, theme.accent, 2.0f);
+    paintFocusRing(rect, kCardRadius);
   } else {
-    m_chrome.drawRoundRect(rect, kCardRadius, hovered ? theme.selectedHover : theme.border, 1.0f);
+    m_chrome.drawRoundRect(inflate(rect, -0.5f), kCardRadius,
+                           hovered ? theme.disabledText : theme.border, 1.0f);
   }
 
-  // Monitor icon on a brand-tinted tile.
-  D2D1_RECT_F icon = D2D1::RectF(rect.left + kCardPadding, rect.top + kCardPadding,
-                                 rect.left + kCardPadding + kCardIcon,
-                                 rect.top + kCardPadding + kCardIcon);
-  m_chrome.fillRoundRect(icon, kCardIconRadius, theme.selected);
-  float glyphInset = (kCardIcon - kCardGlyph) / 2.0f;
-  paintIcon(IDR_LUCIDE_MONITOR, kGlyphHost, inflate(icon, -glyphInset), theme.selectedText,
-            kCardGlyph - 2.0f);
+  // The monitor in brand blue, no tile.
+  paintIcon(IDR_LUCIDE_MONITOR, kGlyphHost,
+            D2D1::RectF(rect.left + kCardPadding, rect.top + kCardIconTop,
+                        rect.left + kCardPadding + kCardIcon, rect.top + kCardIconTop + kCardIcon),
+            theme.accent, kCardIcon - 2.0f);
 
-  // Star: filled on a favorite, an outline on the hovered card.
-  if (row.favorite || hovered) {
-    D2D1_RECT_F star = starRect(index);
-    bool starHovered = hovered && m_hoverPart == PART_STAR;
-    if (m_pressed == item && m_pressedPart == PART_STAR) {
-      m_chrome.fillRoundRect(star, kStarBox / 2.0f, theme.pressed);
-    } else if (starHovered) {
-      m_chrome.fillRoundRect(star, kStarBox / 2.0f, theme.hover);
-    }
-    float starInset = (kStarBox - kStarGlyph) / 2.0f;
-    ThemeColor color = theme.mutedText;
-    if (row.favorite) {
-      color = theme.accent;
-    } else if (starHovered) {
-      color = theme.text;
-    }
-    paintIcon(IDR_LUCIDE_STAR, row.favorite ? kGlyphFavorite : kGlyphNotFavorite,
-              inflate(star, -starInset), color, kStarGlyph - 2.0f, row.favorite);
+  // The star of the favorite: a click removes it.
+  D2D1_RECT_F star = scrolled(cardStarRect(index));
+  bool starHovered = hovered && m_hoverPart == PART_STAR;
+  if (m_pressed == item && m_pressedPart == PART_STAR) {
+    m_chrome.fillRoundRect(star, kCardStarBox / 2.0f, theme.pressed);
+  } else if (starHovered) {
+    m_chrome.fillRoundRect(star, kCardStarBox / 2.0f, theme.hover);
   }
+  paintIcon(IDR_LUCIDE_STAR, kGlyphFavorite, centeredIn(star, kCardStar), theme.accent,
+            kCardStar - 2.0f, true);
 
-  float textLeft = rect.left + kCardPadding;
-  float textRight = rect.right - kCardPadding;
-  float nameTop = icon.bottom + 12.0f;
-  m_chrome.drawText(row.title.c_str(), D2D1::RectF(textLeft, nameTop, textRight, nameTop + 22.0f),
-                    theme.text, kCardNameSize, DWRITE_FONT_WEIGHT_BOLD);
+  // The name (or the label being edited) and the address.
+  D2D1_RECT_F title = scrolled(cardTitleRect(index));
+  if (m_labelEdit != 0 && !m_labelOnRow && row.key == m_labelKey) {
+    D2D1_RECT_F box = D2D1::RectF(title.left - 2.0f, title.top - 2.0f, title.right, title.bottom + 2.0f);
+    m_chrome.fillRoundRect(box, 5.0f, theme.field);
+    m_chrome.drawRoundRect(box, 5.0f, theme.accent, 1.5f);
+  } else {
+    m_chrome.drawText(row.title.c_str(), title, theme.text, kCardTitleSize,
+                      DWRITE_FONT_WEIGHT_SEMI_BOLD);
+  }
   m_chrome.drawText(row.address.c_str(),
-                    D2D1::RectF(textLeft, nameTop + 22.0f, textRight, nameTop + 42.0f),
-                    theme.mutedText, theme.fontSizeSmall + 1.0f);
+                    D2D1::RectF(title.left, title.bottom, title.right, title.bottom + 18.0f),
+                    theme.mutedText, kCardAddressSize);
 
-  // Chips (or the label field being edited) and the menu button.
-  D2D1_RECT_F button = menuRect(index);
-  D2D1_RECT_F chips = chipRowRect(index);
-  chips.right = button.left - kChipGap;
-  if (m_labelEdit != 0 && row.key == m_labelKey) {
-    m_chrome.fillRoundRect(chips, kChipHeight / 2.0f, theme.field);
-    m_chrome.drawRoundRect(chips, kChipHeight / 2.0f, theme.accent, 1.5f);
-  } else {
-    paintChips(index, chips);
+  // The status chip, the play button and the menu button.
+  float centerY = rect.bottom - kCardRowFromBottom;
+  fsv::shell::HostStatus status = statusOf(row);
+  if (status != fsv::shell::HostStatus::Unknown) {
+    paintStatusDot(rect.left + kCardPadding, centerY, status, true);
   }
-  bool buttonHovered = hovered && m_hoverPart == PART_MENU;
+  D2D1_RECT_F play = scrolled(cardPlayRect(index));
+  bool playHovered = hovered && m_hoverPart == PART_PLAY;
+  ThemeColor playFill = theme.control;
+  if (m_pressed == item && m_pressedPart == PART_PLAY) {
+    playFill = theme.pressed;
+  } else if (playHovered) {
+    playFill = theme.hover;
+  }
+  m_chrome.fillRoundRect(play, 6.0f, playFill);
+  m_chrome.drawRoundRect(inflate(play, -0.5f), 6.0f, theme.border, 1.0f);
+  paintIcon(IDR_LUCIDE_PLAY, kGlyphPlay, centeredIn(play, kPlayIcon),
+            playHovered ? theme.accent : theme.text, kPlayIcon - 2.0f);
+  D2D1_RECT_F menu = scrolled(cardMenuRect(index));
+  bool menuHovered = hovered && m_hoverPart == PART_MENU;
   if (m_pressed == item && m_pressedPart == PART_MENU) {
-    m_chrome.fillRoundRect(button, kMenuBox / 2.0f, theme.pressed);
-  } else if (buttonHovered) {
-    m_chrome.fillRoundRect(button, kMenuBox / 2.0f, theme.hover);
+    m_chrome.fillRoundRect(menu, 6.0f, theme.pressed);
+  } else if (menuHovered) {
+    m_chrome.fillRoundRect(menu, 6.0f, theme.hover);
   }
-  float menuInset = (kMenuBox - kMenuGlyph) / 2.0f;
-  paintIcon(IDR_LUCIDE_ELLIPSIS, 0xE712, inflate(button, -menuInset),
-            buttonHovered ? theme.text : theme.mutedText, kMenuGlyph - 2.0f);
+  paintIcon(IDR_LUCIDE_ELLIPSIS, kGlyphMore, centeredIn(menu, kMenuIcon), theme.text,
+            kMenuIcon - 2.0f);
 }
 
-void HomePage::paintChips(size_t index, const D2D1_RECT_F &row)
+void HomePage::paintTable()
 {
-  // Favorites: the online status (nothing while unknown or
-  // with the setting off). Recent: "Recent" and the time of the last
-  // connection.
+  using namespace fsv::shell;
   const ThemeTokens &theme = currentTheme();
-  const HostRow &host = m_hosts[index];
-  const ThemeColor noDot = 0xFFFFFFFF;
-  // Neutral chips: the surface color, one step lighter than the card in the
-  // dark theme (where the card is the surface color).
-  ThemeColor neutral = Theme::isDark() ? theme.hover : theme.surface;
-  float x = row.left;
-  if (m_segment == SEGMENT_FAVORITES) {
-    std::map<std::wstring, bool>::const_iterator status = m_online.find(host.key);
-    if (m_showStatus && !host.key.empty() && status != m_online.end()) {
-      if (status->second) {
-        paintChip(x, row.right, row, kChipOnline, theme.successSurface, theme.success, 0,
-                  theme.success);
-      } else {
-        paintChip(x, row.right, row, kChipOffline, neutral, theme.mutedText, 0,
-                  theme.disabledText);
+  D2D1_RECT_F table = scrolled(m_table);
+  D2D1_RECT_F header = D2D1::RectF(table.left, table.top, table.right,
+                                   table.top + kTableHeaderHeight);
+  bool focused = GetFocus() == m_hwnd;
+  // The table: the card color, the header on its own tint, a border.
+  m_chrome.fillRoundRect(table, kTableRadius, theme.card);
+  m_chrome.pushClip(header);
+  m_chrome.fillRoundRect(table, kTableRadius, theme.tableHeader);
+  m_chrome.popClip();
+
+  // Header: Name and Last Connected sort (the sort column shows its
+  // direction, the other one the up-down chevrons).
+  TableColumns columns = tableColumns(table.right - table.left);
+  float centerY = (header.top + header.bottom) / 2.0f;
+  struct Column
+  {
+    const wchar_t *label;
+    float x;
+    int item;
+    SortColumn sort;
+  };
+  const Column headers[4] = {
+    { kColumnName, columns.name, ITEM_SORT_NAME, SortColumn::Name },
+    { kColumnAddress, columns.address, ITEM_NONE, SortColumn::Name },
+    { kColumnLast, columns.lastConnected, ITEM_SORT_LAST, SortColumn::LastConnected },
+    { kColumnStatus, columns.status, ITEM_NONE, SortColumn::Name },
+  };
+  for (int i = 0; i < 4; i++) {
+    float x = table.left + headers[i].x;
+    int item = headers[i].item;
+    if (item != ITEM_NONE && !m_rows.empty()) {
+      D2D1_RECT_F button = itemRect(item);
+      if (m_pressed == item) {
+        m_chrome.fillRoundRect(button, 5.0f, theme.pressed);
+      } else if (m_hover == item) {
+        m_chrome.fillRoundRect(button, 5.0f, theme.hover);
       }
     }
-    return;
-  }
-  x = paintChip(x, row.right, row, kChipRecent, neutral, theme.mutedText, 0, noDot);
-  if (host.hasLastConnected) {
-    std::wstring when = fsv::shell::relativeTimeText(static_cast<unsigned long long>(_time64(0)),
-                                                     host.lastConnected);
-    paintChip(x, row.right, row, when.c_str(), neutral, theme.mutedText, IDR_LUCIDE_CLOCK,
-              noDot);
-  }
-}
-
-float HomePage::paintChip(float x, float right, const D2D1_RECT_F &row, const wchar_t *text,
-                          ThemeColor fill, ThemeColor color, int iconId, ThemeColor dot)
-{
-  const ThemeTokens &theme = currentTheme();
-  bool hasDot = dot != 0xFFFFFFFF;
-  float textWidth = m_chrome.measureText(text, theme.fontSizeSmall, DWRITE_FONT_WEIGHT_SEMI_BOLD);
-  float lead = iconId != 0 ? kChipIcon + 5.0f : (hasDot ? kChipDot + 6.0f : 0.0f);
-  float width = std::ceil(kChipPadding + lead + textWidth + kChipPadding);
-  if (x > row.left) {
-    x += kChipGap;
-  }
-  if (x + width > right) {
-    // A long label is cut with an ellipsis when it is the first chip.
-    if (x > row.left || right - x < 2.0f * kChipPadding + lead + 24.0f) {
-      return x > row.left ? x - kChipGap : x;
+    float width = m_chrome.measureText(headers[i].label, kTableHeaderTextSize);
+    m_chrome.drawText(headers[i].label, D2D1::RectF(x, header.top, x + width + 2.0f, header.bottom),
+                      theme.text, kTableHeaderTextSize);
+    if (item != ITEM_NONE) {
+      bool sorted = m_sort.column == headers[i].sort;
+      int icon = !sorted ? IDR_LUCIDE_CHEVRONS_UP_DOWN
+                 : m_sort.descending ? IDR_LUCIDE_CHEVRON_DOWN : IDR_LUCIDE_CHEVRON_UP;
+      wchar_t glyph = !sorted ? kGlyphSort : m_sort.descending ? kGlyphChevronDown : kGlyphChevronUp;
+      paintIcon(icon, glyph, centeredSquare(x + width + 6.0f, centerY, kSortIcon),
+                sorted ? theme.text : theme.mutedText, kSortIcon - 2.0f);
+      if (m_focus == item && focused && !m_rows.empty()) {
+        paintFocusRing(itemRect(item), 5.0f);
+      }
     }
-    width = right - x;
   }
-  D2D1_RECT_F chip = D2D1::RectF(x, row.top, x + width, row.bottom);
-  m_chrome.fillRoundRect(chip, kChipHeight / 2.0f, fill);
-  float centerY = (row.top + row.bottom) / 2.0f;
-  float contentX = x + kChipPadding;
-  if (iconId != 0) {
-    paintIcon(iconId, kGlyphHistory,
-              D2D1::RectF(contentX, centerY - kChipIcon / 2.0f, contentX + kChipIcon,
-                          centerY + kChipIcon / 2.0f),
-              color, kChipIcon - 2.0f);
-  } else if (hasDot) {
-    m_chrome.fillEllipse(D2D1::Point2F(contentX + kChipDot / 2.0f, centerY), kChipDot / 2.0f,
-                         kChipDot / 2.0f, dot);
+  float line = m_chrome.pixelsToDips(1);
+  m_chrome.fillRect(D2D1::RectF(table.left, header.bottom - line, table.right, header.bottom),
+                    theme.border);
+
+  if (m_rows.empty()) {
+    D2D1_RECT_F area = D2D1::RectF(table.left, header.bottom, table.right, table.bottom);
+    bool none = m_recentHosts.empty();
+    paintEmpty(area, none ? IDR_LUCIDE_HISTORY : IDR_LUCIDE_SEARCH,
+               none ? kEmptyRecentTitle : kNoMatchTitle, none ? kEmptyRecentLine : kNoMatchLine);
   }
-  m_chrome.drawText(text, D2D1::RectF(contentX + lead, row.top, chip.right - kChipPadding + 2.0f,
-                                      row.bottom),
-                    color, theme.fontSizeSmall, DWRITE_FONT_WEIGHT_SEMI_BOLD);
-  return chip.right;
+  for (size_t i = 0; i < m_rows.size(); i++) {
+    D2D1_RECT_F rect = scrolled(rowRect(i));
+    if (rect.bottom > m_viewport.top && rect.top < m_viewport.bottom) {
+      paintRow(i, rect);
+    }
+  }
+  m_chrome.drawRoundRect(inflate(table, -0.5f), kTableRadius, theme.border, 1.0f);
 }
 
-void HomePage::paintEmptyState()
+void HomePage::paintRow(size_t index, const D2D1_RECT_F &rect)
 {
-  // A round icon and two lines, centered at the top of the grid viewport.
+  using namespace fsv::shell;
   const ThemeTokens &theme = currentTheme();
-  bool favorites = m_segment == SEGMENT_FAVORITES;
-  D2D1_RECT_F area = D2D1::RectF(m_list.left, m_list.top, m_list.right - kScrollbarGutter,
-                                 m_list.bottom);
-  float centerX = (area.left + area.right) / 2.0f;
-  D2D1_RECT_F icon = D2D1::RectF(centerX - kEmptyCircle / 2.0f, area.top + kEmptyTop,
-                                 centerX + kEmptyCircle / 2.0f, area.top + kEmptyTop + kEmptyCircle);
-  m_chrome.fillRoundRect(icon, kEmptyCircle / 2.0f, theme.surface);
-  float glyphInset = (kEmptyCircle - kEmptyGlyph) / 2.0f;
-  paintIcon(favorites ? IDR_LUCIDE_STAR : IDR_LUCIDE_HISTORY,
-            favorites ? kGlyphNotFavorite : kGlyphHistory, inflate(icon, -glyphInset),
-            theme.mutedText, kEmptyGlyph - 2.0f);
-  float y = icon.bottom + 16.0f;
-  m_chrome.drawText(favorites ? kEmptyFavoritesTitle : kEmptyRecentTitle,
-                    D2D1::RectF(area.left, y, area.right, y + 24.0f), theme.text,
-                    theme.fontSizeBody + 1.0f, DWRITE_FONT_WEIGHT_SEMI_BOLD,
-                    DWRITE_TEXT_ALIGNMENT_CENTER);
-  y += 24.0f;
-  m_chrome.drawText(favorites ? kEmptyFavoritesLine : kEmptyRecentLine,
-                    D2D1::RectF(area.left, y, area.right, y + 20.0f), theme.mutedText,
-                    theme.fontSizeSmall + 1.0f, DWRITE_FONT_WEIGHT_NORMAL,
-                    DWRITE_TEXT_ALIGNMENT_CENTER);
+  const HostRow &row = m_recentHosts[m_rows[index]];
+  int item = ITEM_FIRST_ROW + static_cast<int>(index);
+  bool hovered = m_hover == item;
+  bool focused = m_focus == item && (GetFocus() == m_hwnd ||
+                                     (m_labelEdit != 0 && GetFocus() == m_labelEdit));
+  bool last = index + 1 == m_rows.size();
+  // Hover and pressed fills stay inside the rounded bottom of the table.
+  D2D1_RECT_F fillRect = rect;
+  if (last) {
+    fillRect.bottom -= 1.0f;
+  }
+  if (m_pressed == item && m_pressedPart == PART_BODY) {
+    m_chrome.fillRoundRect(fillRect, last ? kTableRadius - 1.0f : 0.0f, theme.pressed);
+  } else if (hovered) {
+    m_chrome.fillRoundRect(fillRect, last ? kTableRadius - 1.0f : 0.0f, theme.rowHover);
+  }
+  if (index > 0) {
+    float line = m_chrome.pixelsToDips(1);
+    m_chrome.fillRect(D2D1::RectF(rect.left + 1.0f, rect.top, rect.right - 1.0f, rect.top + line),
+                      theme.border);
+  }
+  TableColumns columns = tableColumns(rect.right - rect.left);
+  float centerY = (rect.top + rect.bottom) / 2.0f;
+  float x = rect.left + columns.name;
+  paintIcon(IDR_LUCIDE_MONITOR, kGlyphHost, centeredSquare(x, centerY, kTableIcon), theme.accent,
+            kTableIcon - 2.0f);
+  D2D1_RECT_F name = scrolled(rowNameRect(index));
+  if (m_labelEdit != 0 && m_labelOnRow && row.key == m_labelKey) {
+    m_chrome.fillRoundRect(name, 5.0f, theme.field);
+    m_chrome.drawRoundRect(name, 5.0f, theme.accent, 1.5f);
+  } else {
+    m_chrome.drawText(row.title.c_str(), D2D1::RectF(name.left, rect.top, name.right, rect.bottom),
+                      theme.text, kTableTextSize + 0.5f, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+  }
+  std::wstring address = row.name + L":" + std::to_wstring(row.port);
+  m_chrome.drawText(address.c_str(),
+                    D2D1::RectF(rect.left + columns.address, rect.top,
+                                rect.left + columns.lastConnected - 12.0f, rect.bottom),
+                    theme.text, kTableTextSize);
+  std::wstring when = row.hasLastConnected ? lastConnectedLabel(row.lastConnected) : kNever;
+  m_chrome.drawText(when.c_str(),
+                    D2D1::RectF(rect.left + columns.lastConnected, rect.top,
+                                rect.left + columns.status - 12.0f, rect.bottom),
+                    row.hasLastConnected ? theme.text : theme.mutedText, kTableTextSize);
+  HostStatus status = statusOf(row);
+  if (status == HostStatus::Unknown) {
+    m_chrome.drawText(kUnknown, D2D1::RectF(rect.left + columns.status, rect.top,
+                                            rect.left + columns.menu, rect.bottom),
+                      theme.mutedText, kTableTextSize);
+  } else {
+    paintStatusDot(rect.left + columns.status, centerY, status, false);
+  }
+  D2D1_RECT_F menu = scrolled(rowMenuRect(index));
+  bool menuHovered = hovered && m_hoverPart == PART_MENU;
+  if (m_pressed == item && m_pressedPart == PART_MENU) {
+    m_chrome.fillRoundRect(menu, 6.0f, theme.pressed);
+  } else if (menuHovered) {
+    m_chrome.fillRoundRect(menu, 6.0f, theme.hover);
+  }
+  paintIcon(IDR_LUCIDE_ELLIPSIS, kGlyphMore, centeredIn(menu, kMenuIcon), theme.text,
+            kMenuIcon - 2.0f);
+  if (focused) {
+    paintFocusRing(inflate(rect, -2.0f), 5.0f);
+  }
 }

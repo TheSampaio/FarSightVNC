@@ -322,8 +322,8 @@ inline std::wstring twentyFourHourTime(int hour, int minute)
 // The Recent Connections table: a header row and one row per host, in DIPs
 // from the top left corner of the table.
 
-const float kTableHeaderHeight = 34.0f;
-const float kTableRowHeight = 34.0f;
+const float kTableHeaderHeight = 32.0f;
+const float kTableRowHeight = 32.0f;
 // Room at the right of a row for its menu button.
 const float kTableMenuWidth = 44.0f;
 // Space before the monitor icon of the Name column.
