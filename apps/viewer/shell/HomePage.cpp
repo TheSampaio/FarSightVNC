@@ -40,69 +40,26 @@
 #include <cmath>
 #include <ctime>
 #include <cwchar>
+#include "UiText.h"
 
 #ifndef LOCALE_SMONTHDAY
 #define LOCALE_SMONTHDAY 0x00000078
 #endif
 
+using fsv::i18n::T;
+using fsv::i18n::tr;
+
 namespace {
 
 const wchar_t kWindowClassName[] = L"FsvHomePage";
 
-// Texts of the page (the viewer UI is in English).
-const wchar_t kHeading[] = L"Connect to a remote computer";
-const wchar_t kSubtitle[] = L"Enter the address of a computer that runs a VNC server.";
-const wchar_t kFavoritesHeading[] = L"Favorites";
-const wchar_t kFavoritesSubtitle[] = L"The computers you starred. Double-click one to connect.";
-const wchar_t kRecentHeading[] = L"Recent connections";
-const wchar_t kRecentSubtitle[] = L"Every computer you connected to. Double-click one to connect.";
-const wchar_t kPlaceholder[] = L"Host address (e.g. 192.168.0.10 or host:5901)";
-// The placeholder of a field too narrow for kPlaceholder.
-const wchar_t kShortPlaceholder[] = L"Host address";
-const wchar_t kConnect[] = L"Connect";
-const wchar_t kOptions[] = L"Connection options";
-const wchar_t kAppName[] = L"FarSightVNC";
-const wchar_t kAppSubtitle[] = L"Remote desktop viewer";
-const wchar_t kNavHome[] = L"Home";
-const wchar_t kNavFavorites[] = L"Favorites";
-const wchar_t kNavRecent[] = L"Recent";
-const wchar_t kSettings[] = L"Settings";
-const wchar_t kListen[] = L"Listening Mode";
-const wchar_t kListenLine[] = L"Accept incoming connections";
-const wchar_t kListeningFormat[] = L"Listening on :%d";
-const wchar_t kVersionFormat[] = L"FarSightVNC v%s";
-const wchar_t kFavoritesTitle[] = L"Favorites";
-const wchar_t kRecentTitle[] = L"Recent Connections";
-// The search matches the nickname, the machine name, the host and the
+// The texts of the page are in UiText.h (English and Brazilian Portuguese);
+// the product name and the dash of an unknown status are the same in both.
+// The search box matches the nickname, the machine name, the host and the
 // address (HomeLists.h); on Home it searches the favorites and the history.
-const wchar_t kSearchHint[] = L"Search by nickname, name or address";
-const wchar_t kSeeAll[] = L"See All";
-const wchar_t kColumnName[] = L"Name";
-const wchar_t kColumnAddress[] = L"Address";
-const wchar_t kColumnLast[] = L"Last Connected";
-const wchar_t kColumnStatus[] = L"Status";
-const wchar_t kNever[] = L"Never";
+const wchar_t kAppName[] = L"FarSightVNC";
+const wchar_t kVersionFormat[] = L"FarSightVNC v%s";
 const wchar_t kUnknown[] = L"\x2014";
-const wchar_t kOnline[] = L"Online";
-const wchar_t kOffline[] = L"Offline";
-const wchar_t kEmptyFavoritesTitle[] = L"No favorites yet";
-const wchar_t kEmptyFavoritesLine[] = L"Use the menu of a recent connection to add it here.";
-const wchar_t kEmptyRecentTitle[] = L"No recent connections";
-const wchar_t kEmptyRecentLine[] = L"The computers you connect to appear here.";
-const wchar_t kNoMatchTitle[] = L"Nothing matches";
-const wchar_t kNoMatchLine[] = L"Change the search or the filter.";
-const wchar_t kMenuConnect[] = L"Connect";
-const wchar_t kMenuViewOnly[] = L"Connect in view-only mode";
-const wchar_t kMenuAddFavorite[] = L"Add to favorites";
-const wchar_t kMenuRemoveFavorite[] = L"Remove from favorites";
-const wchar_t kMenuRemoveRecent[] = L"Remove from history";
-const wchar_t kMenuSetLabel[] = L"Set nickname\x2026";
-const wchar_t kMenuEditLabel[] = L"Edit nickname\x2026";
-const wchar_t kMenuClearLabel[] = L"Remove nickname";
-const wchar_t kFilterAll[] = L"All";
-const wchar_t kFilterOnline[] = L"Online";
-const wchar_t kFilterOffline[] = L"Offline";
-const wchar_t kLabelCue[] = L"Nickname";
 
 // System icon font glyphs: the fallback of the Lucide icons (no SVG before
 // Windows 10 1703).
@@ -524,7 +481,7 @@ void HomePage::createEdits()
     m_editBaseProc = reinterpret_cast<WNDPROC>(
       SetWindowLongPtr(m_edit, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(editProc)));
     // Shown while the field is empty, focused or not (Common Controls 6).
-    SendMessage(m_edit, EM_SETCUEBANNER, TRUE, reinterpret_cast<LPARAM>(kPlaceholder));
+    SendMessage(m_edit, EM_SETCUEBANNER, TRUE, reinterpret_cast<LPARAM>(tr(T::HomePlaceholder)));
     Theme::applyControlTheme(m_edit);
   }
   m_search = CreateWindowExW(0, L"EDIT", L"",
@@ -534,7 +491,7 @@ void HomePage::createEdits()
     SetWindowLongPtr(m_search, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(this));
     m_searchBaseProc = reinterpret_cast<WNDPROC>(
       SetWindowLongPtr(m_search, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(searchProc)));
-    SendMessage(m_search, EM_SETCUEBANNER, TRUE, reinterpret_cast<LPARAM>(kSearchHint));
+    SendMessage(m_search, EM_SETCUEBANNER, TRUE, reinterpret_cast<LPARAM>(tr(T::HomeSearchHint)));
     SendMessage(m_search, EM_LIMITTEXT, 128, 0);
     Theme::applyControlTheme(m_search);
   }
@@ -1305,7 +1262,7 @@ void HomePage::layout()
   if (m_view != VIEW_RECENT) {
     m_favoritesHeader = D2D1::RectF(left, y, right, y + kSectionHeight);
     m_filter = D2D1::RectF(right - kFilterWidth, y, right, y + kSectionHeight);
-    m_searchBox = D2D1::RectF(m_filter.left - kToolGap - searchWidth(kFavoritesTitle, left, right), y,
+    m_searchBox = D2D1::RectF(m_filter.left - kToolGap - searchWidth(tr(T::HomeFavoritesTitle), left, right), y,
                               m_filter.left - kToolGap, y + kSectionHeight);
     y += kSectionHeight + kListGap;
     float column = right - left;
@@ -1327,12 +1284,12 @@ void HomePage::layout()
   if (m_view != VIEW_FAVORITES) {
     m_recentHeader = D2D1::RectF(left, y, right, y + kSectionHeight);
     if (m_view == VIEW_HOME) {
-      float linkWidth = m_chrome.measureText(kSeeAll, kSeeAllSize, DWRITE_FONT_WEIGHT_SEMI_BOLD) +
+      float linkWidth = m_chrome.measureText(tr(T::HomeSeeAll), kSeeAllSize, DWRITE_FONT_WEIGHT_SEMI_BOLD) +
                         6.0f + kSeeAllIcon;
       m_seeAll = D2D1::RectF(right - linkWidth - 4.0f, y, right + 2.0f, y + kSectionHeight);
     } else {
       m_filter = D2D1::RectF(right - kFilterWidth, y, right, y + kSectionHeight);
-      m_searchBox = D2D1::RectF(m_filter.left - kToolGap - searchWidth(kRecentTitle, left, right), y,
+      m_searchBox = D2D1::RectF(m_filter.left - kToolGap - searchWidth(tr(T::HomeRecentTitle), left, right), y,
                                 m_filter.left - kToolGap, y + kSectionHeight);
     }
     y += kSectionHeight + kTableGap;
@@ -1343,12 +1300,12 @@ void HomePage::layout()
     float headerBottom = y + fsv::shell::kTableHeaderHeight;
     m_sortName = D2D1::RectF(left + columns.name - 6.0f, y + 3.0f,
                              left + columns.name + 6.0f +
-                               m_chrome.measureText(kColumnName, kTableHeaderTextSize) + 6.0f +
+                               m_chrome.measureText(tr(T::HomeColumnName), kTableHeaderTextSize) + 6.0f +
                                kSortIcon,
                              headerBottom - 3.0f);
     m_sortLast = D2D1::RectF(left + columns.lastConnected - 6.0f, y + 3.0f,
                              left + columns.lastConnected + 6.0f +
-                               m_chrome.measureText(kColumnLast, kTableHeaderTextSize) + 6.0f +
+                               m_chrome.measureText(tr(T::HomeColumnLast), kTableHeaderTextSize) + 6.0f +
                                kSortIcon,
                              headerBottom - 3.0f);
     y = m_table.bottom;
@@ -1434,9 +1391,9 @@ void HomePage::placeEdits()
     placeChild(edits[i], rect, !isEmpty(box));
     if (i == 0) {
       // The example of the placeholder only when it fits.
-      const wchar_t *cue = m_chrome.measureText(kPlaceholder, kFieldFontSize) <= rect.right - rect.left
-                             ? kPlaceholder
-                             : kShortPlaceholder;
+      const wchar_t *cue = m_chrome.measureText(tr(T::HomePlaceholder), kFieldFontSize) <= rect.right - rect.left
+                             ? tr(T::HomePlaceholder)
+                             : tr(T::HomeShortPlaceholder);
       SendMessage(m_edit, EM_SETCUEBANNER, TRUE, reinterpret_cast<LPARAM>(cue));
     }
   }
@@ -2174,21 +2131,21 @@ void HomePage::showHostMenu(int item, const POINT *screenPoint)
   if (menu == 0) {
     return;
   }
-  AppendMenuW(menu, MF_STRING, MENU_CONNECT, kMenuConnect);
+  AppendMenuW(menu, MF_STRING, MENU_CONNECT, tr(T::HomeMenuConnect));
   SetMenuDefaultItem(menu, MENU_CONNECT, FALSE);
-  AppendMenuW(menu, MF_STRING, MENU_VIEW_ONLY, kMenuViewOnly);
+  AppendMenuW(menu, MF_STRING, MENU_VIEW_ONLY, tr(T::HomeMenuViewOnly));
   AppendMenuW(menu, MF_SEPARATOR, 0, 0);
-  AppendMenuW(menu, MF_STRING, MENU_FAVORITE, row.favorite ? kMenuRemoveFavorite : kMenuAddFavorite);
+  AppendMenuW(menu, MF_STRING, MENU_FAVORITE, row.favorite ? tr(T::HomeMenuRemoveFavorite) : tr(T::HomeMenuAddFavorite));
   if (!row.key.empty()) {
     // The nickname: shown as the name of the computer and found by the search.
     AppendMenuW(menu, MF_SEPARATOR, 0, 0);
-    AppendMenuW(menu, MF_STRING, MENU_EDIT_LABEL, row.label.empty() ? kMenuSetLabel : kMenuEditLabel);
+    AppendMenuW(menu, MF_STRING, MENU_EDIT_LABEL, row.label.empty() ? tr(T::HomeMenuSetLabel) : tr(T::HomeMenuEditLabel));
     if (!row.label.empty()) {
-      AppendMenuW(menu, MF_STRING, MENU_CLEAR_LABEL, kMenuClearLabel);
+      AppendMenuW(menu, MF_STRING, MENU_CLEAR_LABEL, tr(T::HomeMenuClearLabel));
     }
   }
   if (row.inHistory) {
-    AppendMenuW(menu, MF_STRING, MENU_REMOVE_RECENT, kMenuRemoveRecent);
+    AppendMenuW(menu, MF_STRING, MENU_REMOVE_RECENT, tr(T::HomeMenuRemoveRecent));
   }
 
   std::shared_ptr<bool> alive = m_alive;
@@ -2241,9 +2198,9 @@ void HomePage::showFilterMenu()
   }
   // Online and Offline need the online status (a setting).
   UINT status = m_showStatus ? MF_ENABLED : MF_GRAYED;
-  AppendMenuW(menu, MF_STRING, MENU_FILTER_ALL, kFilterAll);
-  AppendMenuW(menu, MF_STRING | status, MENU_FILTER_ONLINE, kFilterOnline);
-  AppendMenuW(menu, MF_STRING | status, MENU_FILTER_OFFLINE, kFilterOffline);
+  AppendMenuW(menu, MF_STRING, MENU_FILTER_ALL, tr(T::HomeFilterAll));
+  AppendMenuW(menu, MF_STRING | status, MENU_FILTER_ONLINE, tr(T::HomeFilterOnline));
+  AppendMenuW(menu, MF_STRING | status, MENU_FILTER_OFFLINE, tr(T::HomeFilterOffline));
   StatusFilter shown = m_showStatus ? filter : StatusFilter::All;
   UINT checked = shown == StatusFilter::Online ? MENU_FILTER_ONLINE
                  : shown == StatusFilter::Offline ? MENU_FILTER_OFFLINE : MENU_FILTER_ALL;
@@ -2338,7 +2295,7 @@ void HomePage::beginLabelEdit(int item)
   m_labelEditBaseProc = reinterpret_cast<WNDPROC>(
     SetWindowLongPtr(m_labelEdit, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(labelEditProc)));
   SendMessage(m_labelEdit, EM_LIMITTEXT, 64, 0);
-  SendMessage(m_labelEdit, EM_SETCUEBANNER, TRUE, reinterpret_cast<LPARAM>(kLabelCue));
+  SendMessage(m_labelEdit, EM_SETCUEBANNER, TRUE, reinterpret_cast<LPARAM>(tr(T::HomeLabelCue)));
   if (m_labelFont != 0) {
     DeleteObject(m_labelFont);
   }
@@ -2674,11 +2631,11 @@ void HomePage::paintSidebar()
     m_chrome.fillRoundRect(m_logo, kNavRadius, theme.accent);
   }
   m_chrome.drawText(kAppName, m_appName, theme.text, kAppNameSize, DWRITE_FONT_WEIGHT_BOLD);
-  m_chrome.drawText(kAppSubtitle, m_appSubtitle, theme.mutedText, kAppSubtitleSize);
+  m_chrome.drawText(tr(T::HomeAppSubtitle), m_appSubtitle, theme.mutedText, kAppSubtitleSize);
 
   // Home, Favorites, Recent (the view shown is a pill), a divider, Settings.
   const int items[4] = { ITEM_NAV_HOME, ITEM_NAV_FAVORITES, ITEM_NAV_RECENT, ITEM_SETTINGS };
-  const wchar_t *labels[4] = { kNavHome, kNavFavorites, kNavRecent, kSettings };
+  const wchar_t *labels[4] = { tr(T::HomeNavHome), tr(T::HomeNavFavorites), tr(T::HomeNavRecent), tr(T::HomeNavSettings) };
   const int icons[4] = { IDR_LUCIDE_HOUSE, IDR_LUCIDE_STAR, IDR_LUCIDE_CLOCK, IDR_LUCIDE_SETTINGS };
   const wchar_t glyphs[4] = { kGlyphHome, kGlyphNotFavorite, kGlyphHistory, kGlyphSettings };
   const View views[3] = { VIEW_HOME, VIEW_FAVORITES, VIEW_RECENT };
@@ -2729,9 +2686,9 @@ void HomePage::paintSidebar()
                                   m_listen.right - 4.0f, centerY + kSwitchHeight / 2.0f);
   float textLeft = iconLeft + kListenIcon + 8.0f;
   float textRight = track.left - 4.0f;
-  m_chrome.drawText(kListen, D2D1::RectF(textLeft, centerY - 20.0f, textRight, centerY + 1.0f),
+  m_chrome.drawText(tr(T::HomeListen), D2D1::RectF(textLeft, centerY - 20.0f, textRight, centerY + 1.0f),
                     theme.text, 14.0f, DWRITE_FONT_WEIGHT_SEMI_BOLD);
-  m_chrome.drawText(kListenLine, D2D1::RectF(textLeft, centerY + 1.0f, textRight, centerY + 19.0f),
+  m_chrome.drawText(tr(T::HomeListenLine), D2D1::RectF(textLeft, centerY + 1.0f, textRight, centerY + 19.0f),
                     theme.mutedText, 11.5f);
   // The switch: brand blue with the knob at the right when on, a gray track
   // with the knob at the left when off.
@@ -2774,7 +2731,7 @@ void HomePage::paintStatusBar()
   // Listening: a green dot and the port, at the right.
   if (m_actions->isListening()) {
     wchar_t text[64];
-    swprintf_s(text, kListeningFormat, ViewerConfig::getInstance()->getListenPort());
+    swprintf_s(text, tr(T::HomeListeningFormat), ViewerConfig::getInstance()->getListenPort());
     float width = m_chrome.measureText(text, kStatusTextSize);
     float right = m_statusBar.right - kContentMargin;
     float textLeft = right - width - 1.0f;
@@ -2788,10 +2745,10 @@ void HomePage::paintStatusBar()
 void HomePage::paintHome()
 {
   const ThemeTokens &theme = currentTheme();
-  const wchar_t *heading = m_view == VIEW_HOME ? kHeading
-                           : m_view == VIEW_FAVORITES ? kFavoritesHeading : kRecentHeading;
-  const wchar_t *subtitle = m_view == VIEW_HOME ? kSubtitle
-                            : m_view == VIEW_FAVORITES ? kFavoritesSubtitle : kRecentSubtitle;
+  const wchar_t *heading = m_view == VIEW_HOME ? tr(T::HomeHeading)
+                           : m_view == VIEW_FAVORITES ? tr(T::HomeFavoritesHeading) : tr(T::HomeRecentHeading);
+  const wchar_t *subtitle = m_view == VIEW_HOME ? tr(T::HomeSubtitle)
+                            : m_view == VIEW_FAVORITES ? tr(T::HomeFavoritesSubtitle) : tr(T::HomeRecentSubtitle);
   m_chrome.drawText(heading, scrolled(m_heading), theme.text, kHeadingSize, DWRITE_FONT_WEIGHT_BOLD);
   m_chrome.drawText(subtitle, scrolled(m_subtitle), theme.mutedText, kSubtitleSize);
   if (m_view == VIEW_HOME) {
@@ -2800,7 +2757,7 @@ void HomePage::paintHome()
     paintOptionsRow();
   }
   if (!isEmpty(m_favoritesHeader)) {
-    paintSectionHeader(IDR_LUCIDE_STAR, kGlyphFavorite, true, kFavoritesTitle, m_cards.size(),
+    paintSectionHeader(IDR_LUCIDE_STAR, kGlyphFavorite, true, tr(T::HomeFavoritesTitle), m_cards.size(),
                        m_favoritesHeader, true);
     paintCards();
   }
@@ -2808,7 +2765,7 @@ void HomePage::paintHome()
     // Home counts the whole history, unless a search narrows the table.
     bool searching = !fsv::shell::searchQuery(m_favoriteSearch).empty();
     size_t count = m_view == VIEW_HOME && !searching ? m_recentHosts.size() : m_rows.size();
-    paintSectionHeader(IDR_LUCIDE_CLOCK, kGlyphHistory, false, kRecentTitle, count, m_recentHeader,
+    paintSectionHeader(IDR_LUCIDE_CLOCK, kGlyphHistory, false, tr(T::HomeRecentTitle), count, m_recentHeader,
                        m_view == VIEW_RECENT);
     if (m_view == VIEW_HOME) {
       paintSeeAll();
@@ -2847,14 +2804,14 @@ void HomePage::paintConnect()
     fill = theme.accentHover;
   }
   m_chrome.fillRoundRect(button, kFieldRadius, fill);
-  float labelWidth = m_chrome.measureText(kConnect, kConnectTextSize, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+  float labelWidth = m_chrome.measureText(tr(T::HomeConnect), kConnectTextSize, DWRITE_FONT_WEIGHT_SEMI_BOLD);
   float groupWidth = kConnectIcon + 8.0f + labelWidth;
   float x = std::floor((button.left + button.right - groupWidth) / 2.0f);
   float centerY = (button.top + button.bottom) / 2.0f;
   paintIcon(IDR_LUCIDE_ARROW_RIGHT, kGlyphForward, centeredSquare(x, centerY, kConnectIcon),
             theme.accentText, kConnectIcon - 2.0f);
   x += kConnectIcon + 8.0f;
-  m_chrome.drawText(kConnect, D2D1::RectF(x, button.top, x + labelWidth + 2.0f, button.bottom),
+  m_chrome.drawText(tr(T::HomeConnect), D2D1::RectF(x, button.top, x + labelWidth + 2.0f, button.bottom),
                     theme.accentText, kConnectTextSize, DWRITE_FONT_WEIGHT_SEMI_BOLD);
   if (m_focus == ITEM_CONNECT && GetFocus() == m_hwnd) {
     paintFocusRing(inflate(button, 3.0f), kFieldRadius + 3.0f);
@@ -2899,7 +2856,7 @@ void HomePage::paintOptionsRow()
             expanded ? kGlyphChevronUp : kGlyphChevronDown,
             centeredSquare(chevronRight - kOptionsIcon, centerY, kOptionsIcon), theme.text,
             kOptionsIcon - 4.0f);
-  m_chrome.drawText(kOptions, D2D1::RectF(x + kOptionsIcon + 12.0f, row.top,
+  m_chrome.drawText(tr(T::HomeOptions), D2D1::RectF(x + kOptionsIcon + 12.0f, row.top,
                                           chevronRight - kOptionsIcon - 8.0f, row.bottom),
                     theme.text, kConnectTextSize - 0.5f);
   if (m_focus == ITEM_OPTIONS && GetFocus() == m_hwnd) {
@@ -2984,9 +2941,9 @@ void HomePage::paintSeeAll()
   float right = link.right - 2.0f;
   paintIcon(IDR_LUCIDE_ARROW_RIGHT, kGlyphForward, centeredSquare(right - kSeeAllIcon, centerY, kSeeAllIcon),
             color, kSeeAllIcon - 2.0f);
-  float textWidth = m_chrome.measureText(kSeeAll, kSeeAllSize, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+  float textWidth = m_chrome.measureText(tr(T::HomeSeeAll), kSeeAllSize, DWRITE_FONT_WEIGHT_SEMI_BOLD);
   float textRight = right - kSeeAllIcon - 6.0f;
-  m_chrome.drawText(kSeeAll, D2D1::RectF(textRight - textWidth - 1.0f, link.top, textRight + 1.0f,
+  m_chrome.drawText(tr(T::HomeSeeAll), D2D1::RectF(textRight - textWidth - 1.0f, link.top, textRight + 1.0f,
                                          link.bottom),
                     color, kSeeAllSize, DWRITE_FONT_WEIGHT_SEMI_BOLD);
   if (m_focus == ITEM_SEE_ALL && GetFocus() == m_hwnd) {
@@ -3020,8 +2977,8 @@ void HomePage::paintCards()
     m_chrome.drawRoundRect(inflate(area, -0.5f), kCardRadius, theme.border, 1.0f);
     bool none = m_favoriteHosts.empty();
     paintEmpty(area, none ? IDR_LUCIDE_STAR : IDR_LUCIDE_SEARCH,
-               none ? kEmptyFavoritesTitle : kNoMatchTitle,
-               none ? kEmptyFavoritesLine : kNoMatchLine);
+               none ? tr(T::HomeEmptyFavoritesTitle) : tr(T::HomeNoMatchTitle),
+               none ? tr(T::HomeEmptyFavoritesLine) : tr(T::HomeNoMatchLine));
     return;
   }
   for (size_t i = 0; i < m_cards.size(); i++) {
@@ -3038,7 +2995,7 @@ void HomePage::paintStatusDot(float x, float centerY, fsv::shell::HostStatus sta
   // "● Online" in green or "● Offline" in gray; on a card as a chip.
   const ThemeTokens &theme = currentTheme();
   bool online = status == fsv::shell::HostStatus::Online;
-  const wchar_t *text = online ? kOnline : kOffline;
+  const wchar_t *text = online ? tr(T::HomeOnline) : tr(T::HomeOffline);
   float size = chip ? kChipTextSize : kTableTextSize;
   float textWidth = m_chrome.measureText(text, size);
   float dot = chip ? kChipDot : kRowDot;
@@ -3173,19 +3130,19 @@ void HomePage::paintTable()
     SortColumn sort;
   };
   const Column headers[4] = {
-    { kColumnName, columns.name, ITEM_SORT_NAME, SortColumn::Name },
-    { kColumnAddress, columns.address, ITEM_NONE, SortColumn::Name },
-    { kColumnLast, columns.lastConnected, ITEM_SORT_LAST, SortColumn::LastConnected },
-    { kColumnStatus, columns.status, ITEM_NONE, SortColumn::Name },
+    { tr(T::HomeColumnName), columns.name, ITEM_SORT_NAME, SortColumn::Name },
+    { tr(T::HomeColumnAddress), columns.address, ITEM_NONE, SortColumn::Name },
+    { tr(T::HomeColumnLast), columns.lastConnected, ITEM_SORT_LAST, SortColumn::LastConnected },
+    { tr(T::HomeColumnStatus), columns.status, ITEM_NONE, SortColumn::Name },
   };
   for (int i = 0; i < 4; i++) {
     float x = table.left + headers[i].x;
     int item = headers[i].item;
-    if (columns.compact && headers[i].label == kColumnAddress) {
+    if (columns.compact && headers[i].label == tr(T::HomeColumnAddress)) {
       continue;
     }
-    if (columns.compact && headers[i].label == kColumnStatus &&
-        m_chrome.measureText(kColumnStatus, kTableHeaderTextSize) > columns.menu - columns.status) {
+    if (columns.compact && headers[i].label == tr(T::HomeColumnStatus) &&
+        m_chrome.measureText(tr(T::HomeColumnStatus), kTableHeaderTextSize) > columns.menu - columns.status) {
       continue;
     }
     if (item != ITEM_NONE && !m_rows.empty()) {
@@ -3219,7 +3176,7 @@ void HomePage::paintTable()
     D2D1_RECT_F area = D2D1::RectF(table.left, header.bottom, table.right, table.bottom);
     bool none = m_recentHosts.empty();
     paintEmpty(area, none ? IDR_LUCIDE_HISTORY : IDR_LUCIDE_SEARCH,
-               none ? kEmptyRecentTitle : kNoMatchTitle, none ? kEmptyRecentLine : kNoMatchLine);
+               none ? tr(T::HomeEmptyRecentTitle) : tr(T::HomeNoMatchTitle), none ? tr(T::HomeEmptyRecentLine) : tr(T::HomeNoMatchLine));
   }
   for (size_t i = 0; i < m_rows.size(); i++) {
     D2D1_RECT_F rect = scrolled(rowRect(i));
@@ -3282,7 +3239,7 @@ void HomePage::paintRow(size_t index, const D2D1_RECT_F &rect)
                                   rect.left + columns.lastConnected - 12.0f, rect.bottom),
                       theme.text, kTableTextSize);
   }
-  std::wstring when = row.hasLastConnected ? lastConnectedLabel(row.lastConnected) : kNever;
+  std::wstring when = row.hasLastConnected ? lastConnectedLabel(row.lastConnected) : tr(T::HomeNever);
   m_chrome.drawText(when.c_str(),
                     D2D1::RectF(rect.left + columns.lastConnected, rect.top,
                                 rect.left + columns.status - 12.0f, rect.bottom),

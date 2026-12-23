@@ -20,6 +20,8 @@
 #ifndef _HOME_LISTS_H_
 #define _HOME_LISTS_H_
 
+#include "UiText.h"
+
 #include <algorithm>
 #include <cstddef>
 #include <string>
@@ -29,7 +31,7 @@
 // Connections table, on Home and on their own pages), without any window or
 // registry type so that they can be tested: search, status filter, sorting,
 // the rows Home shows, the "Last Connected" text and the geometry of the
-// table. The viewer UI is in English; dates and times come formatted in the
+// table. The texts come from UiText.h; dates and times come formatted in the
 // user's locale.
 namespace fsv::shell {
 
@@ -283,7 +285,7 @@ inline std::wstring lastConnectedText(const LocalDay &today, const LocalDay &the
                                       const std::wstring &fullDate)
 {
   if (sameDay(today, then)) {
-    return L"Today, " + time;
+    return fsv::i18n::tr(fsv::i18n::T::HomeToday) + time;
   }
   return (then.year == today.year ? monthDay : fullDate) + L", " + time;
 }
