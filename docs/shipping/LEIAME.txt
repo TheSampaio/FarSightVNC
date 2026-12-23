@@ -1,5 +1,5 @@
-FarSightVNC Viewer v1.9.0
-========================
+FarSightVNC Viewer v1.10.0
+=========================
 
 Cliente VNC para Windows baseado no TightVNC Viewer 2.8.90.
 Licença: GNU GPL versão 2 ou posterior (ver LICENSE.txt).
@@ -14,7 +14,7 @@ Correções de segurança na transferência de arquivos e um interruptor
 para ela (v1.4.0a). Abas no estilo navegador e o visual novo em todas as
 janelas, inclusive a de senha (v1.5.0a). Janela única com a identidade do
 FarSightVNC, nova tela inicial e painéis dentro da janela (v1.6.0a). Tudo
-das versões anteriores continua aqui. Ver O QUE MUDOU NA v1.9.0 abaixo.
+das versões anteriores continua aqui. Ver O QUE MUDOU NA v1.10.0 abaixo.
 
 
 *** MUDANÇA INCOMPATÍVEL na v1.0.0a (continua valendo) ***
@@ -91,6 +91,28 @@ pode ignorá-lo e manter os arquivos onde estão.
   documento (README.txt, ...) é gravado ali, então um README.txt seu continua
   como está.
 
+
+O QUE MUDOU NA v1.10.0
+----------------------
+- Interface em português do Brasil. Em Settings > General (Configurações >
+  Geral) há a opção Idioma: Automático (segue o idioma de exibição do
+  Windows), English ou Português (Brasil). A troca vale na hora. Algumas
+  janelas antigas herdadas do TightVNC continuam em inglês.
+- Busca por apelido na Home. A caixa de busca agora filtra também a tabela
+  de conexões recentes e encontra qualquer computador do histórico, não só
+  os cinco mais recentes. Ela busca por apelido, nome ou endereço. O menu de
+  um cartão ou de uma linha tem "Definir apelido..." (ou "Editar apelido..."
+  e "Remover apelido").
+- Home maior: cartões, textos, tabela, campo de endereço, botão Conectar e
+  painel lateral cerca de 1,3 vez maiores. O painel lateral tem 255 pixels
+  (em 100% de escala), um pouco mais largo que a aba FarSightVNC.
+- Janela de atualização nova, nos temas claro e escuro: versão instalada e
+  versão nova lado a lado, as notas da versão, as etapas baixar, verificar e
+  instalar com uma barra de progresso, e os botões Atualizar agora, Mais
+  tarde, Ver a versão e Pular esta versão. Depois de um erro, Tentar de novo.
+- Settings > Updates mostra o canal da versão instalada, a última
+  verificação no formato de data do Windows e um botão para a página de
+  versões.
 
 O QUE MUDOU NA v1.9.0
 ---------------------

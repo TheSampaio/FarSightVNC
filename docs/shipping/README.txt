@@ -1,5 +1,5 @@
-FarSightVNC Viewer v1.9.0
-========================
+FarSightVNC Viewer v1.10.0
+=========================
 
 VNC client for Windows based on TightVNC Viewer 2.8.90.
 License: GNU GPL version 2 or later (see LICENSE.txt).
@@ -14,7 +14,7 @@ Security fixes in file transfer, and a switch for it (v1.4.0a).
 Browser-style tabs and the new look in every window, the password prompt
 included (v1.5.0a). Single window with the FarSightVNC identity, a new
 start page and panels inside the window (v1.6.0a). Everything from earlier
-versions is retained. See CHANGES IN v1.9.0 below.
+versions is retained. See CHANGES IN v1.10.0 below.
 
 
 *** BREAKING CHANGE in v1.0.0a (still applies) ***
@@ -86,6 +86,27 @@ can ignore it and keep the files where they are.
   (README.txt, ...) is ever written there, so a README.txt of your own stays
   as it is.
 
+
+CHANGES IN v1.10.0
+------------------
+- The interface in Brazilian Portuguese. Settings > General has a Language
+  option: Automatic (follows the Windows display language), English or
+  Portugues (Brasil). The change applies at once. A few legacy windows
+  inherited from TightVNC stay in English.
+- Search by nickname on Home. The search box now filters the recent
+  connections table too and finds any computer of the history, not only the
+  five most recent. It searches by nickname, name or address. The menu of a
+  card or a row has "Set nickname..." (or "Edit nickname..." and "Remove
+  nickname").
+- A larger Home page: the cards, texts, table, address field, Connect
+  button and side panel are about 1.3 times larger. The side panel is 255
+  pixels wide (at 100% scaling), a little wider than the FarSightVNC tab.
+- A new update window, in the light and dark themes: the installed and the
+  new version side by side, the release notes, the download, verify and
+  install steps with a progress bar, and the Update now, Later, View release
+  and Skip this version buttons. After an error, Try again.
+- Settings > Updates shows the channel of the installed version, the last
+  check in the Windows date format and a button for the releases page.
 
 CHANGES IN v1.9.0
 -----------------
