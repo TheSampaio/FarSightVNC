@@ -8,7 +8,7 @@
 #include "updater/FsUtil.h"
 #include "updater/ZipReader.h"
 
-#include "vendor/zlib/zlib.h"
+#include "third_party/zlib/zlib.h"
 
 #include <cstring>
 #include <filesystem>

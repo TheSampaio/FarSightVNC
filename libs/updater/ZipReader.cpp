@@ -6,7 +6,7 @@
 #include "FsUtil.h"
 #include "Win32Util.h"
 
-#include "vendor/zlib/zlib.h"
+#include "third_party/zlib/zlib.h"
 
 #include <algorithm>
 #include <cstring>

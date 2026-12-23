@@ -127,7 +127,7 @@ public:
   // Draws a short text placeholder of an icon centered in box: the fallback
   // of drawSvgIcon() and drawIconGlyph().
   void drawGlyph(const wchar_t *glyph, const D2D1_RECT_F &box, ThemeColor color);
-  // Draws the Lucide icon of the RCDATA resource resourceId (vendor/lucide/)
+  // Draws the Lucide icon of the RCDATA resource resourceId (third_party/lucide/)
   // in color, centered in box and scaled to it (DIPs, so at the DPI of the
   // window). filled also paints the inside of its shapes (SvgIconCache::draw).
   // Returns false and draws nothing when the system cannot draw SVG (before

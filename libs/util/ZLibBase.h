@@ -25,7 +25,7 @@
 #ifndef _ZLIB_BASE_H_
 #define _ZLIB_BASE_H_
 
-#include "vendor/zlib/zlib.h"
+#include "third_party/zlib/zlib.h"
 #include <vector>
 
 class ZLibBase

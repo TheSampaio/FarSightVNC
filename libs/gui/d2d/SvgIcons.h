@@ -33,7 +33,7 @@
 struct ID2D1DeviceContext5;
 struct ID2D1SvgDocument;
 
-// Draws the Lucide icons embedded as RCDATA resources (vendor/lucide/) with
+// Draws the Lucide icons embedded as RCDATA resources (third_party/lucide/) with
 // ID2D1DeviceContext5 (Windows 10 1703 or later). One cache belongs to one
 // render target: the parsed documents are resources of its device, so
 // ChromeRenderer releases the cache with the target.

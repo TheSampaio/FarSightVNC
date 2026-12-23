@@ -77,7 +77,7 @@ const wchar_t kLicense[] =
   L"This program is free software; you can redistribute it and/or modify it under the "
   L"terms of the GNU General Public License, version 2 or (at your option) any later "
   L"version. It comes WITH ABSOLUTELY NO WARRANTY; see the license for details.";
-// Notice of Lucide (vendor/lucide/LICENSE of lucide-static 0.468.0): ISC, with
+// Notice of Lucide (third_party/lucide/LICENSE of lucide-static 0.468.0): ISC, with
 // portions from Feather (MIT). The copyright line is kept as in that file and
 // must stay in sync with docs/shipping/LEIAME.txt and README.txt.
 const wchar_t kLucideSource[] =

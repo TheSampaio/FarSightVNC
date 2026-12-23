@@ -1,7 +1,7 @@
 # FarSightVNC - CMake build of every project: the viewer (tvnviewer), the
 # updater (farsight-updater), the server (tvnserver, hookldr, screenhooks,
-# setup-helper), every library they link (including vendor/zlib and
-# vendor/libjpeg) and the test programs. CMake is the only build system; the
+# setup-helper), every library they link (including third_party/zlib and
+# third_party/libjpeg) and the test programs. CMake is the only build system; the
 # targets were ported from the .vcxproj files of tightvnc2017.sln (removed) and
 # keep their settings.
 #
@@ -58,7 +58,7 @@ set(FSV_ROOT "${CMAKE_CURRENT_SOURCE_DIR}")
 # Include roots: the code includes headers by project folder, as in
 # "network/socket/SocketIPv4.h" (libs/) or "viewer/resource.h" (apps/), so
 # every folder that holds projects is a root. The repository root stays last
-# for "vendor/zlib/zlib.h".
+# for "third_party/zlib/zlib.h".
 set(FSV_INCLUDE_ROOTS "${FSV_ROOT}/libs" "${FSV_ROOT}/apps" "${FSV_ROOT}")
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 include(FsvTargets)
@@ -66,8 +66,8 @@ include(FsvTargets)
 enable_testing()
 
 # Third-party libraries (C).
-add_subdirectory(vendor/zlib)
-add_subdirectory(vendor/libjpeg)
+add_subdirectory(third_party/zlib)
+add_subdirectory(third_party/libjpeg)
 
 # Libraries shared by the viewer and the tests.
 add_subdirectory(libs/util)

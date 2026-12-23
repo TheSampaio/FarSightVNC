@@ -51,7 +51,7 @@
 #include "viewer-core/RreDecoder.h"
 #include "viewer-core/ZrleDecoder.h"
 
-#include "vendor/zlib/zlib.h"
+#include "third_party/zlib/zlib.h"
 
 #include <stdint.h>
 #include <string.h>

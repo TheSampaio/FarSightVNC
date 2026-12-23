@@ -40,7 +40,7 @@
 #ifdef LIBJPEG_TURBO
 #include "libjpeg-turbo/jpeglib.h"
 #else
-#include "vendor/libjpeg/jpeglib.h"
+#include "third_party/libjpeg/jpeglib.h"
 #endif
 
 //
