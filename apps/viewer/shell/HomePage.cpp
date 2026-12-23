@@ -1369,6 +1369,7 @@ void HomePage::placeEdits()
   HWND edits[2] = { m_edit, m_search };
   HFONT fonts[2] = { m_editFont, m_searchFont };
   const D2D1_RECT_F *boxes[2] = { &m_field, &m_searchBox };
+  float sizes[2] = { kFieldFontSize, kSearchFontSize };
   float insets[2] = { kFieldPadding + kFieldIcon + 12.0f, 12.0f + kSearchIcon + 10.0f };
   for (int i = 0; i < 2; i++) {
     if (edits[i] == 0) {
@@ -1389,13 +1390,13 @@ void HomePage::placeEdits()
     float top = std::floor((box.top + box.bottom - lineHeight) / 2.0f);
     D2D1_RECT_F rect = D2D1::RectF(box.left + insets[i], top, box.right - 10.0f, top + lineHeight);
     placeChild(edits[i], rect, !isEmpty(box));
-    if (i == 0) {
-      // The example of the placeholder only when it fits.
-      const wchar_t *cue = m_chrome.measureText(tr(T::HomePlaceholder), kFieldFontSize) <= rect.right - rect.left
-                             ? tr(T::HomePlaceholder)
-                             : tr(T::HomeShortPlaceholder);
-      SendMessage(m_edit, EM_SETCUEBANNER, TRUE, reinterpret_cast<LPARAM>(cue));
-    }
+    // The long placeholder only when it fits; else the short one.
+    const wchar_t *longCue = tr(i == 0 ? T::HomePlaceholder : T::HomeSearchHint);
+    const wchar_t *shortCue = tr(i == 0 ? T::HomeShortPlaceholder : T::HomeSearchShort);
+    const wchar_t *cue = m_chrome.measureText(longCue, sizes[i]) <= rect.right - rect.left
+                           ? longCue
+                           : shortCue;
+    SendMessage(edits[i], EM_SETCUEBANNER, TRUE, reinterpret_cast<LPARAM>(cue));
   }
   if (m_search != 0) {
     m_settingSearch = true;
