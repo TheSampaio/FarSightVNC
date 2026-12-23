@@ -27,12 +27,14 @@
 
 #include <algorithm>
 #include <cmath>
+#include "UiText.h"
+
+using fsv::i18n::T;
+using fsv::i18n::tr;
 
 namespace {
 
 const wchar_t kWindowClassName[] = L"FsvSettingsPage";
-const wchar_t kTitle[] = L"Settings";
-const wchar_t kBack[] = L"Back";
 const wchar_t kGlyphBack = 0xE72B;   // Back (Lucide: arrow-left)
 
 // Child control IDs.
@@ -62,7 +64,7 @@ SettingsPage::SettingsPage(HWND shell, SettingsActions *actions, SettingsSection
     return;
   }
   // A control parent: Tab reaches the controls of the form inside it.
-  CreateWindowExW(WS_EX_CONTROLPARENT, kWindowClassName, kTitle,
+  CreateWindowExW(WS_EX_CONTROLPARENT, kWindowClassName, tr(T::SettingsTitle),
                   WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS,
                   0, 0, 0, 0, shell, 0, GetModuleHandle(0), this);
   if (m_hwnd == 0) {
@@ -73,7 +75,7 @@ SettingsPage::SettingsPage(HWND shell, SettingsActions *actions, SettingsSection
   // Creation order is the tab order: Back, the navigation, the form.
   std::vector<SettingsNav::Item> back(1);
   back[0].glyph = kGlyphBack;
-  back[0].label = kBack;
+  back[0].label = tr(T::SettingsBack);
   m_back.reset(new SettingsNav(m_hwnd, ID_BACK, SettingsNav::MODE_BUTTON, back));
   std::vector<SettingsNav::Item> sections(SETTINGS_SECTION_COUNT);
   for (int i = 0; i < SETTINGS_SECTION_COUNT; i++) {
@@ -351,7 +353,7 @@ void SettingsPage::paint()
   m_chrome.clear(theme.surface);
   float line = m_chrome.pixelsToDips(1);
   m_chrome.fillRect(D2D1::RectF(kColumnWidth - line, 0.0f, kColumnWidth, height), theme.border);
-  m_chrome.drawText(kTitle, D2D1::RectF(kColumnPadding + 12.0f, kTitleTop,
+  m_chrome.drawText(tr(T::SettingsTitle), D2D1::RectF(kColumnPadding + 12.0f, kTitleTop,
                                         kColumnWidth - kColumnPadding, kTitleTop + kTitleHeight),
                     theme.text, kTitleSize, DWRITE_FONT_WEIGHT_SEMI_BOLD);
   m_chrome.endDraw();

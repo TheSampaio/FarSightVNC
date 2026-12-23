@@ -50,29 +50,15 @@
 #include <ctime>
 #include <string>
 #include <vector>
+#include "UiText.h"
+
+using fsv::i18n::T;
+using fsv::i18n::tr;
 
 namespace {
 
-// Texts of the sections (the viewer UI is in English).
-const wchar_t kAppearanceSubtitle[] =
-  L"Choose how FarSightVNC looks. Auto follows the Windows app theme.";
-const wchar_t kConnectionSubtitle[] =
-  L"Options of new connections. A computer you connected to before keeps the "
-  L"options it was last used with.";
-const wchar_t kInputSubtitle[] =
-  L"Keyboard, mouse and clipboard options of new connections.";
-const wchar_t kFileTransferNote[] =
-  L"Ask: the File Transfer window, which lists the remote folders as it opens, and the paste "
-  L"of files with Ctrl+V stay off until you confirm once in the session. Allow: they work "
-  L"whenever the remote computer supports them. Never: file transfer is not announced to the "
-  L"remote computer, so it is unavailable and the paste of files is off.";
-const wchar_t kDisplaySubtitle[] = L"How the remote screen is drawn.";
-const wchar_t kGeneralSubtitle[] = L"Toolbar, Home page, history, listening mode and logging.";
-const wchar_t kOnlineStatusNote[] =
-  L"Every minute while the Home page is shown, FarSightVNC checks whether each favorite on the "
-  L"screen accepts connections on its VNC port. The connection is closed at once; nothing is sent.";
-const wchar_t kUpdatesSubtitle[] = L"FarSightVNC can check GitHub for new versions.";
-const wchar_t kAboutSubtitle[] = L"FarSightVNC for Windows, a remote desktop viewer.";
+// The texts of the sections are in UiText.h, except the license notices,
+// which stay in English as published.
 const wchar_t kLicense[] =
   L"This program is free software; you can redistribute it and/or modify it under the "
   L"terms of the GNU General Public License, version 2 or (at your option) any later "
@@ -99,20 +85,20 @@ const wchar_t kLucideDisclaimer[] =
 
 struct SectionInfo
 {
-  const wchar_t *title;
+  T title;
   wchar_t glyph;
 };
 
 // Segoe Fluent Icons / Segoe MDL2 Assets placeholders (Lucide: palette,
 // plug, keyboard, monitor, settings, refresh-cw, info).
 const SectionInfo kSections[SETTINGS_SECTION_COUNT] = {
-  { L"Appearance", 0xE790 },   // Color
-  { L"Connection", 0xE703 },   // Connect
-  { L"Input", 0xE765 },        // KeyboardClassic
-  { L"Display", 0xE7F4 },      // TVMonitor
-  { L"General", 0xE713 },      // Setting
-  { L"Updates", 0xE895 },      // Sync
-  { L"About", 0xE946 },        // Info
+  { T::SetSectionAppearance, 0xE790 },   // Color
+  { T::SetSectionConnection, 0xE703 },   // Connect
+  { T::SetSectionInput, 0xE765 },        // KeyboardClassic
+  { T::SetSectionDisplay, 0xE7F4 },      // TVMonitor
+  { T::SetSectionGeneral, 0xE713 },      // Setting
+  { T::SetSectionUpdates, 0xE895 },      // Sync
+  { T::SetSectionAbout, 0xE946 },        // Info
 };
 
 // Controls of the sections that have no resource ID (0x5F00 and above are
@@ -220,11 +206,11 @@ public:
   virtual void build(SettingsForm *form)
   {
     m_form = form;
-    form->setHeading(SettingsSections::title(SETTINGS_APPEARANCE), kAppearanceSubtitle);
-    form->header(L"Theme");
-    form->radio(CTL_THEME_AUTO, L"Auto (follow Windows)", true);
-    form->radio(CTL_THEME_LIGHT, L"Light", false);
-    form->radio(CTL_THEME_DARK, L"Dark", false);
+    form->setHeading(SettingsSections::title(SETTINGS_APPEARANCE), tr(T::SetAppearanceSubtitle));
+    form->header(tr(T::SetTheme));
+    form->radio(CTL_THEME_AUTO, tr(T::SetThemeAuto), true);
+    form->radio(CTL_THEME_LIGHT, tr(T::SetThemeLight), false);
+    form->radio(CTL_THEME_DARK, tr(T::SetThemeDark), false);
     int theme = ViewerConfig::getInstance()->getTheme();
     check(form->control(CTL_THEME_AUTO + theme), true);
   }
@@ -258,7 +244,7 @@ std::wstring localKeyName(unsigned index)
   wchar_t plain[64] = L"";
   LONG lParam = static_cast<LONG>(scan << 16);
   if (scan == 0 || GetKeyNameTextW(lParam | (extended ? 0x1000000 : 0), name, 64) <= 0) {
-    swprintf_s(name, L"Key %02X", vk);
+    swprintf_s(name, tr(T::SetKeyName), vk);
   }
   std::wstring result(name);
   // The same name for the extended and the plain key: tell them apart.
@@ -317,16 +303,11 @@ public:
   void build(SettingsForm *form)
   {
     m_form = form;
-    form->header(L"Local shortcuts");
-    form->note(L"Keys listed here go to Windows and the applications of this computer "
-               L"(a screenshot tool, for example) and are never sent to the remote "
-               L"computer, in every session. Only the key alone is local: with Ctrl, Alt "
-               L"or Shift held the modifier still goes to the remote computer. Numpad keys "
-               L"depend on Num Lock. Print Screen is local by default and can be removed "
-               L"with Clear, then added again with Add key.");
-    form->textField(CTL_LOCAL_KEYS, L"Local keys");
-    m_addButton = form->button(CTL_LOCAL_ADD, L"Add key…");
-    form->button(CTL_LOCAL_CLEAR, L"Clear", true);
+    form->header(tr(T::SetLocalShortcuts));
+    form->note(tr(T::SetLocalKeysNote));
+    form->textField(CTL_LOCAL_KEYS, tr(T::SetLocalKeys));
+    m_addButton = form->button(CTL_LOCAL_ADD, tr(T::SetAddKey));
+    form->button(CTL_LOCAL_CLEAR, tr(T::SetClearKeys), true);
     if (m_addButton != 0) {
       SetWindowSubclass(m_addButton, captureProc, kSubclassId, reinterpret_cast<DWORD_PTR>(this));
     }
@@ -375,7 +356,7 @@ private:
     m_capturing = true;
     // The focus loss of the button ends the capture.
     SetFocus(m_addButton);
-    SetWindowTextW(m_form->control(CTL_LOCAL_KEYS), L"Press a key… (Esc to cancel)");
+    SetWindowTextW(m_form->control(CTL_LOCAL_KEYS), tr(T::SetPressKey));
   }
 
   // Ends the capture from outside (focus lost, Clear, button destroyed):
@@ -433,7 +414,7 @@ private:
       text += localKeyName(i);
     }
     if (text.empty()) {
-      text = L"None";
+      text = tr(T::SetNoKeys);
     }
     SetWindowTextW(m_form->control(CTL_LOCAL_KEYS), text.c_str());
   }
@@ -524,7 +505,7 @@ public:
 private:
   void buildConnection(SettingsForm *form)
   {
-    form->setHeading(SettingsSections::title(m_id), kConnectionSubtitle);
+    form->setHeading(SettingsSections::title(m_id), tr(T::SetConnectionSubtitle));
     ConnectionOptionRows::addEncoding(form);
     ConnectionOptionRows::addSession(form);
     ConnectionOptionRows::addCursors(form);
@@ -532,13 +513,13 @@ private:
 
   void buildInput(SettingsForm *form)
   {
-    form->setHeading(SettingsSections::title(m_id), kInputSubtitle);
+    form->setHeading(SettingsSections::title(m_id), tr(T::SetInputSubtitle));
     ConnectionOptionRows::addRestrictions(form);
-    form->header(L"File transfer");
-    form->radio(CTL_FT_ASK, L"Ask once per session before using it (recommended)", true);
-    form->radio(CTL_FT_ALLOW, L"Allow, without asking", false);
-    form->radio(CTL_FT_NEVER, L"Never (not offered to the remote computer)", false);
-    form->note(kFileTransferNote);
+    form->header(tr(T::SetFileTransfer));
+    form->radio(CTL_FT_ASK, tr(T::SetFtAsk), true);
+    form->radio(CTL_FT_ALLOW, tr(T::SetFtAllow), false);
+    form->radio(CTL_FT_NEVER, tr(T::SetFtNever), false);
+    form->note(tr(T::SetFileTransferNote));
     ConnectionOptionRows::addMouse(form);
     m_localKeys.build(form);
   }
@@ -565,20 +546,17 @@ public:
   virtual void build(SettingsForm *form)
   {
     m_form = form;
-    form->setHeading(SettingsSections::title(SETTINGS_DISPLAY), kDisplaySubtitle);
-    form->header(L"Renderer");
-    form->radio(CTL_RENDERER_GDI, L"GDI (most compatible)", true);
-    form->radio(CTL_RENDERER_AUTO, L"Automatic (GPU when available, GDI otherwise)", false);
-    form->radio(CTL_RENDERER_GPU, L"GPU (Direct3D 11, GDI as the fallback)", false);
-    form->note(L"Applies to new connections.");
+    form->setHeading(SettingsSections::title(SETTINGS_DISPLAY), tr(T::SetDisplaySubtitle));
+    form->header(tr(T::SetRenderer));
+    form->radio(CTL_RENDERER_GDI, tr(T::SetRendererGdi), true);
+    form->radio(CTL_RENDERER_AUTO, tr(T::SetRendererAuto), false);
+    form->radio(CTL_RENDERER_GPU, tr(T::SetRendererGpu), false);
+    form->note(tr(T::SetRendererNote));
     if (RenderSettings::isOverridden()) {
-      form->note(L"This run uses the renderer of the command line (-renderer) or of the "
-                 L"FARSIGHTVNC_RENDERER variable; the choice above applies the next time "
-                 L"FarSightVNC starts without them.");
+      form->note(tr(T::SetRendererOverride));
     }
-    form->header(L"Scaling");
-    form->note(L"The remote screen always fits the window, keeping its aspect ratio, in a "
-               L"window and in full screen. There are no scroll bars.");
+    form->header(tr(T::SetScaling));
+    form->note(tr(T::SetScalingNote));
     RenderSettings::Mode mode = RenderSettings::DEFAULT_MODE;
     RenderSettings::readStored(&mode);
     check(form->control(CTL_RENDERER_GDI + mode), true);
@@ -612,27 +590,27 @@ public:
   {
     m_form = form;
     ViewerConfig *config = ViewerConfig::getInstance();
-    form->setHeading(SettingsSections::title(SETTINGS_GENERAL), kGeneralSubtitle);
-    form->header(L"Interface");
-    check(form->checkBox(CTL_SHOW_TOOLBAR, L"Show the toolbar in new sessions"),
+    form->setHeading(SettingsSections::title(SETTINGS_GENERAL), tr(T::SetGeneralSubtitle));
+    form->header(tr(T::SetInterface));
+    check(form->checkBox(CTL_SHOW_TOOLBAR, tr(T::SetShowToolbar)),
           config->isToolbarShown());
-    form->header(L"Home page");
-    check(form->checkBox(CTL_ONLINE_STATUS, L"Show online status of saved computers"),
+    form->header(tr(T::SetHomePage));
+    check(form->checkBox(CTL_ONLINE_STATUS, tr(T::SetOnlineStatus)),
           HostMetadata().isOnlineStatusShown());
-    form->note(kOnlineStatusNote);
-    form->header(L"History");
-    setNumber(form->numberField(CTL_HISTORY_LIMIT, L"Computers to remember", 0, 1024),
+    form->note(tr(T::SetOnlineStatusNote));
+    form->header(tr(T::SetHistory));
+    setNumber(form->numberField(CTL_HISTORY_LIMIT, tr(T::SetHistoryLimit), 0, 1024),
               config->getHistoryLimit());
-    form->button(CTL_CLEAR_HISTORY, L"Clear history", true);
-    form->note(L"Favorites are kept when the history is cleared.");
-    form->header(L"Listening mode");
-    setNumber(form->numberField(CTL_LISTEN_PORT, L"Port for incoming connections", 1, 65535),
+    form->button(CTL_CLEAR_HISTORY, tr(T::SetClearHistory), true);
+    form->note(tr(T::SetClearHistoryNote));
+    form->header(tr(T::SetListeningMode));
+    setNumber(form->numberField(CTL_LISTEN_PORT, tr(T::SetListenPort), 1, 65535),
               config->getListenPort());
-    form->header(L"Logging");
-    setNumber(form->numberField(CTL_LOG_LEVEL, L"Log level (0 turns it off)", 0, 9),
+    form->header(tr(T::SetLogging));
+    setNumber(form->numberField(CTL_LOG_LEVEL, tr(T::SetLogLevel), 0, 9),
               config->getLogLevel());
-    SetWindowTextW(form->textField(CTL_LOG_FILE, L"Log file"), logFileName().c_str());
-    form->button(CTL_LOCATE_LOG, L"Locate", true);
+    SetWindowTextW(form->textField(CTL_LOG_FILE, tr(T::SetLogFile)), logFileName().c_str());
+    form->button(CTL_LOCATE_LOG, tr(T::SetLocateLog), true);
     updateLocate();
   }
 
@@ -770,21 +748,21 @@ public:
   {
     m_form = form;
     UpdateController::Preferences preferences = m_actions->updatePreferences();
-    form->setHeading(SettingsSections::title(SETTINGS_UPDATES), kUpdatesSubtitle);
-    form->value(L"Installed version", preferences.available && !preferences.currentVersion.empty()
+    form->setHeading(SettingsSections::title(SETTINGS_UPDATES), tr(T::SetUpdatesSubtitle));
+    form->value(tr(T::SetInstalledVersion), preferences.available && !preferences.currentVersion.empty()
                                         ? preferences.currentVersion.c_str()
                                         : SettingsSections::productVersion().c_str());
-    form->value(L"Last check", lastCheckText(preferences.lastCheckUnix).c_str());
-    form->header(L"Checks");
-    HWND autoCheck = form->checkBox(CTL_AUTO_CHECK, L"Check for updates automatically");
-    HWND prereleases = form->checkBox(CTL_PRERELEASES, L"Include pre-release versions (alpha and beta)");
+    form->value(tr(T::SetLastCheck), lastCheckText(preferences.lastCheckUnix).c_str());
+    form->header(tr(T::SetChecks));
+    HWND autoCheck = form->checkBox(CTL_AUTO_CHECK, tr(T::SetAutoCheck));
+    HWND prereleases = form->checkBox(CTL_PRERELEASES, tr(T::SetPrereleases));
     check(autoCheck, preferences.autoCheck);
     check(prereleases, preferences.includePrereleases);
-    HWND checkNow = form->button(CTL_CHECK_NOW, L"Check now");
+    HWND checkNow = form->button(CTL_CHECK_NOW, tr(T::SetCheckNow));
     if (preferences.disabledByPolicy) {
-      form->note(L"Update checks are disabled by your administrator.");
+      form->note(tr(T::SetUpdatesPolicy));
     } else if (!preferences.available) {
-      form->note(L"This build of FarSightVNC cannot be updated automatically.");
+      form->note(tr(T::SetUpdatesUnavailable));
     }
     bool enabled = preferences.available && !preferences.disabledByPolicy;
     EnableWindow(autoCheck, enabled);
@@ -814,12 +792,12 @@ private:
   static std::wstring lastCheckText(std::uint64_t unixTime)
   {
     if (unixTime == 0) {
-      return L"Never";
+      return tr(T::SetNever);
     }
     time_t time = static_cast<time_t>(unixTime);
     struct tm local;
     if (localtime_s(&local, &time) != 0) {
-      return L"Never";
+      return tr(T::SetNever);
     }
     wchar_t text[64];
     wcsftime(text, 64, L"%Y-%m-%d %H:%M", &local);
@@ -837,18 +815,18 @@ class AboutSection : public SettingsSection
 public:
   virtual void build(SettingsForm *form)
   {
-    form->setHeading(SettingsSections::title(SETTINGS_ABOUT), kAboutSubtitle);
-    form->value(L"Version", SettingsSections::productVersion().c_str());
-    form->value(L"Based on", L"TightVNC Viewer 2.8.90");
-    form->header(L"License");
+    form->setHeading(SettingsSections::title(SETTINGS_ABOUT), tr(T::SetAboutSubtitle));
+    form->value(tr(T::SetVersion), SettingsSections::productVersion().c_str());
+    form->value(tr(T::SetBasedOn), L"TightVNC Viewer 2.8.90");
+    form->header(tr(T::SetLicense));
     form->note(L"Copyright (C) 2026 FarSightVNC contributors.");
     form->note(L"Copyright (C) 2026 GlavSoft LLC. All Rights Reserved.");
     form->note(kLicense);
-    form->header(L"Project");
-    form->note(L"Source code: https://github.com/TheSampaio/FarSightVNC");
-    form->button(CTL_WEB_SITE, L"Visit the web site");
-    form->button(CTL_LICENSE, L"GPL license", true);
-    form->header(L"Third-party notices");
+    form->header(tr(T::SetProject));
+    form->note(tr(T::SetSourceCode));
+    form->button(CTL_WEB_SITE, tr(T::SetWebSite));
+    form->button(CTL_LICENSE, tr(T::SetGplLicense), true);
+    form->header(tr(T::SetThirdParty));
     form->note(kLucideSource);
     form->note(kLucideCopyright);
     form->note(kLucidePermission);
@@ -892,7 +870,7 @@ std::wstring SettingsSections::productVersion()
 
 const wchar_t *SettingsSections::title(SettingsSectionId section)
 {
-  return section < SETTINGS_SECTION_COUNT ? kSections[section].title : L"";
+  return section < SETTINGS_SECTION_COUNT ? tr(kSections[section].title) : L"";
 }
 
 wchar_t SettingsSections::glyph(SettingsSectionId section)

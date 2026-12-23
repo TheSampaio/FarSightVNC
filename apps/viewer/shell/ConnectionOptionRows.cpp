@@ -20,54 +20,58 @@
 #include "ConnectionOptionRows.h"
 
 #include "SettingsForm.h"
+#include "UiText.h"
 #include "../resource.h"
+
+using fsv::i18n::T;
+using fsv::i18n::tr;
 
 namespace ConnectionOptionRows {
 
 void addEncoding(SettingsForm *form)
 {
-  form->header(L"Encoding");
-  form->comboBox(IDC_CUSEENC, L"Preferred encoding", 160.0f);
-  form->checkBox(IDC_CEIGHTBIT, L"256 colors (less traffic)");
-  form->checkBox(IDC_CCOMPRLVL, L"Custom compression level");
-  form->trackBar(IDC_SCOMP, IDC_SFAST, L"Fast", IDC_SBEST, L"Best", IDC_SQUALITY, 1);
-  form->checkBox(IDC_CJPEG, L"Allow JPEG, with image quality");
-  form->trackBar(IDC_SJPEG, IDC_SPOOR, L"Poor", IDC_SBEST2, L"Best", IDC_SQUALITY2, 1);
-  form->checkBox(IDC_CCOPYRECT, L"Allow CopyRect encoding");
+  form->header(tr(T::OptEncoding));
+  form->comboBox(IDC_CUSEENC, tr(T::OptPreferredEncoding), 160.0f);
+  form->checkBox(IDC_CEIGHTBIT, tr(T::OptEightBit));
+  form->checkBox(IDC_CCOMPRLVL, tr(T::OptCompression));
+  form->trackBar(IDC_SCOMP, IDC_SFAST, tr(T::OptFast), IDC_SBEST, tr(T::OptBest), IDC_SQUALITY, 1);
+  form->checkBox(IDC_CJPEG, tr(T::OptJpeg));
+  form->trackBar(IDC_SJPEG, IDC_SPOOR, tr(T::OptPoor), IDC_SBEST2, tr(T::OptBest), IDC_SQUALITY2, 1);
+  form->checkBox(IDC_CCOPYRECT, tr(T::OptCopyRect));
 }
 
 void addSession(SettingsForm *form)
 {
-  form->header(L"Session");
-  form->checkBox(IDC_CSHAREDSES, L"Request a shared session (other viewers stay connected)");
-  form->checkBox(IDC_CFULLSCR, L"Start in full screen");
-  form->checkBox(IDC_CDEICONFY, L"Restore the window on a remote bell");
+  form->header(tr(T::OptSession));
+  form->checkBox(IDC_CSHAREDSES, tr(T::OptShared));
+  form->checkBox(IDC_CFULLSCR, tr(T::OptFullScreen));
+  form->checkBox(IDC_CDEICONFY, tr(T::OptDeiconify));
 }
 
 void addCursors(SettingsForm *form)
 {
-  form->header(L"Remote cursor");
-  form->radio(IDC_RTRACK, L"Track the remote cursor locally", true);
-  form->radio(IDC_RCURSOR, L"Let the remote computer draw the cursor", false);
-  form->radio(IDC_RNCURSOR, L"Don't show the remote cursor", false);
-  form->header(L"Local cursor shape");
-  form->radio(IDC_RDOT, L"Normal dot", true);
-  form->radio(IDC_RSMALLDOT, L"Small dot", false);
-  form->radio(IDC_RARROW, L"Arrow", false);
-  form->radio(IDC_RNLOCAL, L"No local cursor", false);
+  form->header(tr(T::OptRemoteCursor));
+  form->radio(IDC_RTRACK, tr(T::OptTrackCursor), true);
+  form->radio(IDC_RCURSOR, tr(T::OptRemoteDraws), false);
+  form->radio(IDC_RNCURSOR, tr(T::OptNoRemoteCursor), false);
+  form->header(tr(T::OptLocalCursor));
+  form->radio(IDC_RDOT, tr(T::OptNormalDot), true);
+  form->radio(IDC_RSMALLDOT, tr(T::OptSmallDot), false);
+  form->radio(IDC_RARROW, tr(T::OptArrow), false);
+  form->radio(IDC_RNLOCAL, tr(T::OptNoLocalCursor), false);
 }
 
 void addRestrictions(SettingsForm *form)
 {
-  form->header(L"Restrictions");
-  form->checkBox(IDC_CVIEWONLY, L"View only (keyboard and mouse are not sent)");
-  form->checkBox(IDC_CDISCLIP, L"Disable clipboard transfer");
+  form->header(tr(T::OptRestrictions));
+  form->checkBox(IDC_CVIEWONLY, tr(T::OptViewOnly));
+  form->checkBox(IDC_CDISCLIP, tr(T::OptNoClipboard));
 }
 
 void addMouse(SettingsForm *form)
 {
-  form->header(L"Mouse");
-  form->checkBox(IDC_CSWAPMOUSE, L"Swap the right and middle buttons");
+  form->header(tr(T::OptMouse));
+  form->checkBox(IDC_CSWAPMOUSE, tr(T::OptSwapMouse));
 }
 
 }
