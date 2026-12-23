@@ -19,6 +19,7 @@
 // Modified for FarSightVNC on 2026-11-12: "+" button (new connection, Lucide icon) right after the tab.
 // Modified for FarSightVNC on 2026-11-12: the application icon (IDI_APPICON) is the logo of the bar.
 // Modified for FarSightVNC on 2026-11-23: any number of tabs, each with a close button; hit tests return the tab index.
+// Modified for FarSightVNC on 2026-12-23: the logo moves into the Home tab; session and Settings tabs have a Lucide icon; every tab shows its close button.
 //
 
 #include "TitleBar.h"
@@ -31,7 +32,12 @@ namespace {
 
 // Sizes in DIPs. The window buttons follow the Windows 11 caption buttons.
 const float kCaptionButtonWidth = 46.0f;
-const float kLogoSize = 20.0f;
+// Icon of a tab and the space after it.
+const float kTabIconSize = 16.0f;
+const float kTabIconGap = 8.0f;
+const float kTabPadding = 10.0f;
+// Room left of the first tab.
+const float kStripInset = 8.0f;
 const float kTabVerticalMargin = 6.0f;
 const float kCaptionGlyphSize = 10.0f;
 const float kNewTabIconSize = 16.0f;
@@ -48,6 +54,9 @@ const wchar_t kGlyphAdd = 0xE710;
 // Fallback of the Lucide "x" icon of a tab: the glyph of the window close
 // button.
 const wchar_t kGlyphTabClose = 0xE8BB;
+// Fallbacks of the Lucide icons of the tabs.
+const wchar_t kGlyphMonitor = 0xE7F4;
+const wchar_t kGlyphSettings = 0xE713;
 
 bool contains(const D2D1_RECT_F &rect, float x, float y)
 {
@@ -60,7 +69,6 @@ TitleBar::TitleBar()
 : m_width(0.0f),
   m_stripLeft(0.0f),
   m_stripRight(0.0f),
-  m_logo(D2D1::RectF()),
   m_minimize(D2D1::RectF()),
   m_maximize(D2D1::RectF()),
   m_close(D2D1::RectF()),
@@ -88,11 +96,7 @@ void TitleBar::layout(float width)
   m_maximize = D2D1::RectF(m_close.left - kCaptionButtonWidth, 0.0f, m_close.left, h);
   m_minimize = D2D1::RectF(m_maximize.left - kCaptionButtonWidth, 0.0f, m_maximize.left, h);
 
-  float logoTop = (h - kLogoSize) / 2.0f;
-  m_logo = D2D1::RectF(theme.spacing + theme.spacingSmall, logoTop,
-                       theme.spacing + theme.spacingSmall + kLogoSize, logoTop + kLogoSize);
-
-  m_stripLeft = m_logo.right + theme.spacing + theme.spacingSmall;
+  m_stripLeft = kStripInset;
   m_stripRight = m_minimize.left - theme.spacing;
   if (m_stripRight < m_stripLeft) {
     m_stripRight = m_stripLeft;
@@ -106,9 +110,12 @@ void TitleBar::layoutTabs()
                 m_titles.size(), m_titles.empty() ? TabStripLayout::npos : m_activeTab);
 }
 
-void TitleBar::setTabs(const std::vector<std::wstring> &titles, size_t active)
+void TitleBar::setTabs(const std::vector<std::wstring> &titles, const std::vector<int> &icons,
+                      size_t active)
 {
   m_titles = titles;
+  m_icons = icons;
+  m_icons.resize(m_titles.size(), TAB_ICON_SESSION);
   m_activeTab = active;
   if (m_hoverTab != kNoTab && m_hoverTab >= m_titles.size()) {
     m_hoverTab = kNoTab;
@@ -135,8 +142,8 @@ D2D1_RECT_F TitleBar::tabLabelRect(size_t index) const
   const ThemeTokens &theme = currentTheme();
   const D2D1_RECT_F &tab = m_tabs.tab(index);
   D2D1_RECT_F close = m_tabs.closeButton(index);
-  return D2D1::RectF(tab.left + theme.spacing, tab.top, close.left - theme.spacingSmall / 2.0f,
-                     tab.bottom);
+  return D2D1::RectF(tab.left + kTabPadding + kTabIconSize + kTabIconGap, tab.top,
+                     close.left - theme.spacingSmall / 2.0f, tab.bottom);
 }
 
 TitleBarPart TitleBar::hitTest(float x, float y, size_t *tab) const
@@ -311,14 +318,34 @@ void TitleBar::paintTab(ChromeRenderer *renderer, size_t index, bool active, flo
   }
   ThemeColor text = (selected && active) || hovered ? theme.text
                     : selected ? theme.mutedText : theme.tabInactiveText;
+  // The icon: the logo on Home, a monitor on a session (brand blue while the
+  // window is active), a gear on Settings.
+  float cy = (tab.top + tab.bottom) / 2.0f;
+  float iconLeft = tab.left + kTabPadding;
+  D2D1_RECT_F iconBox = D2D1::RectF(iconLeft, cy - kTabIconSize / 2.0f, iconLeft + kTabIconSize,
+                                    cy + kTabIconSize / 2.0f);
+  if (iconBox.right < m_tabs.closeButton(index).left) {
+    int kind = index < m_icons.size() ? m_icons[index] : TAB_ICON_SESSION;
+    if (kind == TAB_ICON_APP) {
+      if (!renderer->drawIconResource(IDI_APPICON, iconBox)) {
+        renderer->fillRoundRect(iconBox, theme.cornerRadius - 2.0f, theme.accent);
+      }
+    } else {
+      bool session = kind == TAB_ICON_SESSION;
+      ThemeColor color = session && active ? theme.accent : text;
+      if (!renderer->drawSvgIcon(session ? IDR_LUCIDE_MONITOR : IDR_LUCIDE_SETTINGS, iconBox,
+                                 color)) {
+        renderer->drawIconGlyph(session ? kGlyphMonitor : kGlyphSettings, iconBox, color,
+                                kTabIconSize - 2.0f);
+      }
+    }
+  }
   D2D1_RECT_F label = tabLabelRect(index);
   if (label.right > label.left) {
-    renderer->drawText(m_titles[index].c_str(), label, text, theme.fontSizeSmall);
+    renderer->drawText(m_titles[index].c_str(), label, text, theme.fontSizeSmall + 1.0f);
   }
-  if (!selected && !hovered) {
-    return;
-  }
-  // Close button: its background follows its own hover and pressed state.
+  // Close button, on every tab: its background follows its own hover and
+  // pressed state.
   D2D1_RECT_F close = m_tabs.closeButton(index);
   bool overClose = hovered && m_hover == TITLE_BAR_TAB_CLOSE;
   bool pressedClose = m_pressed == TITLE_BAR_TAB_CLOSE && m_pressedTab == index;
@@ -328,7 +355,6 @@ void TitleBar::paintTab(ChromeRenderer *renderer, size_t index, bool active, flo
     renderer->fillRoundRect(close, theme.cornerRadius - 2.0f, theme.selectedHover);
   }
   float cx = (close.left + close.right) / 2.0f;
-  float cy = (close.top + close.bottom) / 2.0f;
   float half = kCloseIconSize / 2.0f;
   D2D1_RECT_F icon = D2D1::RectF(cx - half, cy - half, cx + half, cy + half);
   if (!renderer->drawSvgIcon(IDR_LUCIDE_X, icon, text) &&
@@ -341,20 +367,10 @@ void TitleBar::paint(ChromeRenderer *renderer, bool active, bool maximized) cons
 {
   const ThemeTokens &theme = currentTheme();
   float h = height();
-  ThemeColor text = active ? theme.text : theme.mutedText;
-
   renderer->fillRect(D2D1::RectF(0.0f, 0.0f, m_width, h), theme.titleBar);
   // Separator between the bar and the content, one pixel thick.
   float line = renderer->pixelsToDips(1);
   renderer->fillRect(D2D1::RectF(0.0f, h - line, m_width, h), theme.border);
-
-  // The application icon, else a drawn placeholder with its initial.
-  if (!renderer->drawIconResource(IDI_APPICON, m_logo)) {
-    renderer->fillRoundRect(m_logo, theme.cornerRadius - 1.0f,
-                            active ? theme.accent : theme.mutedText);
-    renderer->drawText(L"F", m_logo, theme.closeHoverText, theme.fontSizeSmall + 1.0f,
-                       DWRITE_FONT_WEIGHT_BOLD, DWRITE_TEXT_ALIGNMENT_CENTER);
-  }
 
   for (size_t i = 0; i < m_tabs.count(); i++) {
     paintTab(renderer, i, active, line);

@@ -18,6 +18,7 @@
 //
 // Modified for FarSightVNC on 2026-11-12: "+" button (new connection, Lucide icon) right after the tab.
 // Modified for FarSightVNC on 2026-11-22: any number of tabs, each with a close button; hit tests return the tab index.
+// Modified for FarSightVNC on 2026-12-23: an icon in every tab (the logo on Home), every tab shows its close button, no logo at the left.
 //
 
 #ifndef _TITLE_BAR_H_
@@ -33,7 +34,7 @@
 enum TitleBarPart
 {
   TITLE_BAR_NONE,
-  TITLE_BAR_CAPTION,   // Empty space, logo: drags the window.
+  TITLE_BAR_CAPTION,   // Empty space: drags the window.
   TITLE_BAR_TAB,
   TITLE_BAR_TAB_CLOSE, // "x" button of a tab.
   TITLE_BAR_NEW_TAB,   // "+" button: a new Home tab.
@@ -42,8 +43,17 @@ enum TitleBarPart
   TITLE_BAR_CLOSE
 };
 
+// Icon at the left of a tab, before its title.
+enum TitleBarTabIcon
+{
+  TAB_ICON_APP,       // The application logo: the Home tab.
+  TAB_ICON_SESSION,   // A Lucide monitor: a session.
+  TAB_ICON_SETTINGS   // A Lucide gear: the Settings tab.
+};
+
 // Title bar drawn by the shell in the top of its client area (custom
-// caption): logo, tab strip and the window buttons. It
+// caption): the tab strip (each tab with its icon, title and close button,
+// then "+") and the window buttons. It
 // keeps the layout, the hover/pressed state and the titles of the tabs; the
 // shell turns its parts into hit test codes and commands. Coordinates are in
 // DIPs, relative to the client area.
@@ -72,8 +82,10 @@ public:
   size_t tabCount() const { return m_titles.size(); }
   const std::wstring &tabTitle(size_t index) const { return m_titles[index]; }
 
-  // The tabs (their titles) and the active one; lays the strip out again.
-  void setTabs(const std::vector<std::wstring> &titles, size_t active);
+  // The tabs (their titles and icons, one TitleBarTabIcon each) and the
+  // active one; lays the strip out again.
+  void setTabs(const std::vector<std::wstring> &titles, const std::vector<int> &icons,
+               size_t active);
   // Hover and pressed parts (tab: the tab of a TITLE_BAR_TAB or
   // TITLE_BAR_TAB_CLOSE part); the setters return true when the state
   // changed (the bar must be repainted).
@@ -104,13 +116,13 @@ private:
   // Horizontal extent of the tab strip, from layout().
   float m_stripLeft;
   float m_stripRight;
-  D2D1_RECT_F m_logo;
   TabStripLayout m_tabs;
   D2D1_RECT_F m_minimize;
   D2D1_RECT_F m_maximize;
   D2D1_RECT_F m_close;
   D2D1_RECT_F m_empty;
   std::vector<std::wstring> m_titles;
+  std::vector<int> m_icons;
   size_t m_activeTab;
   TitleBarPart m_hover;
   size_t m_hoverTab;
