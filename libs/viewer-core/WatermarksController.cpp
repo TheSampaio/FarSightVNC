@@ -23,7 +23,7 @@
 //
 
 #include "WatermarksController.h"
-#include "watermark-bmp.h"
+#include "WatermarkBmp.h"
 #include "thread/AutoLock.h"
 #include "rfb/PixelConverter.h"
 

@@ -1,7 +1,7 @@
 # viewer-keysym-test: console test program, ported from viewer-keysym-test.vcxproj (no PCH).
 add_executable(viewer-keysym-test
   KeySymTest.cpp
-  viewer-keysym-test.cpp)
+  main.cpp)
 
 fsv_configure_executable(viewer-keysym-test)
 target_include_directories(viewer-keysym-test PRIVATE ${FSV_INCLUDE_ROOTS})

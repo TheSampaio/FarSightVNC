@@ -2,7 +2,7 @@
 # server; ported from hookldr.vcxproj (no PCH, and, like the project, hookldr.rc is
 # not compiled).
 add_executable(hookldr WIN32
-  hookldr.cpp
+  main.cpp
   HookLoaderApplication.cpp
   ParentWatcher.cpp)
 

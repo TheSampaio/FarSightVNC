@@ -4,7 +4,7 @@
 # event log messages that win-event-log generates with mc.exe.
 add_executable(tvnserver WIN32
   BuildTime.cpp
-  tvnserver.cpp
+  main.cpp
   tvnserver.rc
   "${FSV_WIN_EVENT_LOG_RC}"
   DPIAware.manifest)
