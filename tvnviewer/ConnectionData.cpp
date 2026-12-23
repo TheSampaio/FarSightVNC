@@ -22,6 +22,7 @@
 //-------------------------------------------------------------------------
 //
 // Modified for FarSightVNC on 2026-11-03: in-memory reconnection attempt counter.
+// Modified for FarSightVNC on 2026-12-05: getDisplayHost(), the address shown to the user as "host:port".
 //
 
 #include <iomanip>
@@ -176,6 +177,19 @@ void ConnectionData::getReducedHost(StringStorage *strHost) const
 {
   AnsiStringStorage ansiStr(m_hostPath.getVncHost());
   ansiStr.toStringStorage(strHost);
+}
+
+StringStorage ConnectionData::getDisplayHost() const
+{
+  if (m_hostPath.getVncHost() == 0) {
+    // Not parsed: as given.
+    return getHost();
+  }
+  StringStorage host;
+  getReducedHost(&host);
+  StringStorage address;
+  address.format(_T("%s:%d"), host.getString(), getPort());
+  return address;
 }
 
 int ConnectionData::getPort() const

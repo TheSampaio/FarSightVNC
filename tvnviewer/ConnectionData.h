@@ -22,6 +22,7 @@
 //-------------------------------------------------------------------------
 //
 // Modified for FarSightVNC on 2026-11-03: in-memory reconnection attempt counter.
+// Modified for FarSightVNC on 2026-12-05: getDisplayHost(), the address shown to the user as "host:port".
 //
 
 #ifndef _CONNECTION_DATA_
@@ -46,6 +47,14 @@ public:
   // This method return hostname without port.
   //
   void getReducedHost(StringStorage *strHost) const;
+
+  //
+  // Address shown to the user: "host:port" with one colon whatever the
+  // syntax of the host string ("host", "host:display", "host::port"), or the
+  // host string itself when it cannot be parsed (empty when no host is set).
+  // Only for display: connections and saved settings keep getHost().
+  //
+  StringStorage getDisplayHost() const;
 
   //
   // This method return port.

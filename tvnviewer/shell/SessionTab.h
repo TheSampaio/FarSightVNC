@@ -17,6 +17,7 @@
 // 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 //
 // Modified for FarSightVNC on 2026-11-22: the tab is the SessionHost of its session (created before the ViewerInstance, bound to it later).
+// Modified for FarSightVNC on 2026-12-05: the tab shortcuts work while the password panel asks.
 //
 
 #ifndef _SESSION_TAB_H_
@@ -63,6 +64,7 @@ public:
   virtual bool requestClose();
   virtual SessionTab *asSession() { return this; }
   virtual HMENU sessionMenu() const;
+  virtual bool takesTabShortcuts() const;
 
   // SessionHost implementation.
   virtual HWND hostHwnd() const;

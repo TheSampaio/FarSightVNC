@@ -17,6 +17,9 @@
     <ClCompile Include="ConnectionFavorites.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="HostMetadata.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="ConnectionConfigSM.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -32,6 +35,9 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="ConnectionFavorites.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="HostMetadata.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="ConnectionConfigSM.h">

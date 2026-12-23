@@ -37,14 +37,13 @@ enum TitleBarPart
   TITLE_BAR_TAB,
   TITLE_BAR_TAB_CLOSE, // "x" button of a tab.
   TITLE_BAR_NEW_TAB,   // "+" button: a new Home tab.
-  TITLE_BAR_SETTINGS,
   TITLE_BAR_MINIMIZE,
   TITLE_BAR_MAXIMIZE,
   TITLE_BAR_CLOSE
 };
 
 // Title bar drawn by the shell in the top of its client area (custom
-// caption): logo, tab strip, settings button and the window buttons. It
+// caption): logo, tab strip and the window buttons. It
 // keeps the layout, the hover/pressed state and the titles of the tabs; the
 // shell turns its parts into hit test codes and commands. Coordinates are in
 // DIPs, relative to the client area.
@@ -75,9 +74,6 @@ public:
 
   // The tabs (their titles) and the active one; lays the strip out again.
   void setTabs(const std::vector<std::wstring> &titles, size_t active);
-  // The Settings page is shown: the settings button looks selected.
-  void setSettingsActive(bool active) { m_settingsActive = active; }
-
   // Hover and pressed parts (tab: the tab of a TITLE_BAR_TAB or
   // TITLE_BAR_TAB_CLOSE part); the setters return true when the state
   // changed (the bar must be repainted).
@@ -110,7 +106,6 @@ private:
   float m_stripRight;
   D2D1_RECT_F m_logo;
   TabStripLayout m_tabs;
-  D2D1_RECT_F m_settings;
   D2D1_RECT_F m_minimize;
   D2D1_RECT_F m_maximize;
   D2D1_RECT_F m_close;
@@ -121,7 +116,6 @@ private:
   size_t m_hoverTab;
   TitleBarPart m_pressed;
   size_t m_pressedTab;
-  bool m_settingsActive;
 };
 
 #endif

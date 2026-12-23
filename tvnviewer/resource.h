@@ -1,6 +1,6 @@
 //{{NO_DEPENDENCIES}}
-// Включаемый файл, созданный в Microsoft Visual C++.
-// Используется tvnviewer.rc
+// пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ, пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ Microsoft Visual C++.
+// пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ tvnviewer.rc
 // Modified for FarSightVNC on 2026-11-03: IDs of the Options dialog tab pages.
 // Modified for FarSightVNC on 2026-11-03: IDs of the login dialog favorite and recent controls.
 // Modified for FarSightVNC on 2026-11-09: IDs of the update dialog and IDS_CHECK_FOR_UPDATES.
@@ -8,6 +8,10 @@
 // Modified for FarSightVNC on 2026-11-11: IDs of the removed login dialog, its logo bitmap and licensing URL removed.
 // Modified for FarSightVNC on 2026-11-12: IDR_LUCIDE_PLUS, the Lucide "plus" icon (RCDATA).
 // Modified for FarSightVNC on 2026-11-22: IDR_LUCIDE_X, the Lucide "x" icon (RCDATA), close button of a tab.
+// Modified for FarSightVNC on 2026-12-05: IDR_LUCIDE_MONITOR to IDR_LUCIDE_HISTORY, Lucide icons of the Home page (RCDATA).
+// Modified for FarSightVNC on 2026-12-05: IDR_LUCIDE_LOCK, IDR_LUCIDE_EYE and IDR_LUCIDE_EYE_OFF, Lucide icons of the password panel (RCDATA).
+// Modified for FarSightVNC on 2026-12-05: IDR_LUCIDE_HOUSE to IDR_LUCIDE_TAG, Lucide icons of the Home page v2 (RCDATA).
+// Modified for FarSightVNC on 2026-12-05: IDR_LUCIDE_CHEVRON_UP to IDR_LUCIDE_CIRCLE_ALERT, Lucide icons of the in-window panels (RCDATA).
 // Modified for FarSightVNC on 2026-11-20: IDs of the password dialog heading, host line and Show password (IDC_EHOST removed).
 // Modified for FarSightVNC on 2026-11-20: IDs of the themed reconnect dialog (the buttons keep the ids of the task dialog).
 //
@@ -81,6 +85,26 @@
 #define IDD_UPDATE_DIALOG               235
 #define IDR_LUCIDE_PLUS                 236
 #define IDR_LUCIDE_X                    239
+#define IDR_LUCIDE_MONITOR              240
+#define IDR_LUCIDE_STAR                 241
+#define IDR_LUCIDE_SETTINGS             242
+#define IDR_LUCIDE_SLIDERS              243
+#define IDR_LUCIDE_RADIO                244
+#define IDR_LUCIDE_HISTORY              245
+#define IDR_LUCIDE_LOCK                 246
+#define IDR_LUCIDE_EYE                  247
+#define IDR_LUCIDE_EYE_OFF              248
+#define IDR_LUCIDE_HOUSE                249
+#define IDR_LUCIDE_INFO                 250
+#define IDR_LUCIDE_LOG_IN               251
+#define IDR_LUCIDE_CHEVRON_DOWN         252
+#define IDR_LUCIDE_CLOCK                253
+#define IDR_LUCIDE_ELLIPSIS             254
+#define IDR_LUCIDE_TAG                  255
+#define IDR_LUCIDE_CHEVRON_UP          256
+#define IDR_LUCIDE_REFRESH_CW          257
+#define IDR_LUCIDE_WIFI_OFF            258
+#define IDR_LUCIDE_CIRCLE_ALERT        259
 #define IDD_RECONNECT                   238
 #define IDC_LABEL                       1001
 #define IDC_FILENAME_EDIT               1002
@@ -178,6 +202,13 @@
 #define IDC_AUTH_SHOW                   1128
 #define IDC_RECONNECT_INSTRUCTION       1129
 #define IDC_RECONNECT_CONTENT           1130
+#define IDC_FT_HEADING                  1131
+#define IDC_FT_LOCAL                    1132
+#define IDC_FT_REMOTE                   1133
+#define IDC_FT_UP_LOCAL                 1134
+#define IDC_FT_UP_REMOTE                1135
+#define IDC_FT_ACTIVITY                 1136
+#define IDC_FT_STATUS                   1137
 #define IDC_RECONNECT_RECONNECT         1001
 #define IDC_RECONNECT_CLOSE             1002
 #define IDC_RECONNECT_STOP              1003
@@ -193,9 +224,9 @@
 // 
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
-#define _APS_NEXT_RESOURCE_VALUE        240
+#define _APS_NEXT_RESOURCE_VALUE        260
 #define _APS_NEXT_COMMAND_VALUE         40010
-#define _APS_NEXT_CONTROL_VALUE         1131
+#define _APS_NEXT_CONTROL_VALUE         1138
 #define _APS_NEXT_SYMED_VALUE           101
 #endif
 #endif

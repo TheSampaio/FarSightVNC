@@ -29,8 +29,8 @@
 
 #include <memory>
 
-// Settings of the viewer inside the shell window, in place of the tab it
-// covers: a "Back" button and the section navigation in a left column drawn
+// Settings of the viewer in a shell tab. The "Back" button and section
+// navigation are in a left column drawn
 // with ChromeRenderer, and the controls of the selected section on the right
 // (SettingsForm). Every change applies at once.
 //

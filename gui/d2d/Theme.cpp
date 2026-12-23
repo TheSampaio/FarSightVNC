@@ -409,10 +409,20 @@ bool customDrawButton(HWND button, void *nmcustomdraw)
   int state = base + offset;
 
   HDC dc = custom->hdc;
-  HBRUSH background = CreateSolidBrush(toColorRef(tokens().background));
-  if (background != 0) {
-    FillRect(dc, &custom->rc, background);
-    DeleteObject(background);
+  // The background the parent gives its buttons (WM_CTLCOLORBTN), as a
+  // button that draws itself would use: a panel may be a card on another
+  // color than the page. Without one, the page color.
+  HBRUSH parentBrush = reinterpret_cast<HBRUSH>(
+    SendMessage(GetParent(button), WM_CTLCOLORBTN, reinterpret_cast<WPARAM>(dc),
+                reinterpret_cast<LPARAM>(button)));
+  if (parentBrush != 0) {
+    FillRect(dc, &custom->rc, parentBrush);
+  } else {
+    HBRUSH background = CreateSolidBrush(toColorRef(tokens().background));
+    if (background != 0) {
+      FillRect(dc, &custom->rc, background);
+      DeleteObject(background);
+    }
   }
   HFONT font = reinterpret_cast<HFONT>(SendMessage(button, WM_GETFONT, 0, 0));
   HGDIOBJ oldFont = font != 0 ? SelectObject(dc, font) : 0;

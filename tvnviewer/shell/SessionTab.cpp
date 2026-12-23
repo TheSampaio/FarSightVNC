@@ -16,6 +16,9 @@
 // with this program; if not, write to the Free Software Foundation, Inc.,
 // 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 //
+// Modified for FarSightVNC on 2026-12-05: the tab shortcuts work while the password panel asks.
+// Modified for FarSightVNC on 2026-12-05: and while the options drawer has the keyboard.
+//
 
 #include "SessionTab.h"
 
@@ -112,6 +115,14 @@ bool SessionTab::requestClose()
 HMENU SessionTab::sessionMenu() const
 {
   return m_window != 0 ? m_window->getSessionMenu() : 0;
+}
+
+bool SessionTab::takesTabShortcuts() const
+{
+  // Only while a panel of the tab (the password panel, the options drawer)
+  // has the keyboard: the keys belong to the panel then, never to the remote
+  // computer.
+  return m_window != 0 && m_window->panelHasKeyboard();
 }
 
 unsigned SessionTab::tabId() const

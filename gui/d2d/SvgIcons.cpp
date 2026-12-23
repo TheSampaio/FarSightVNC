@@ -73,16 +73,25 @@ bool loadResource(int resourceId, std::string *text)
   return true;
 }
 
-// Replaces every stroke="currentColor" (and fill="currentColor") with color.
-void applyColor(std::string *svg, ThemeColor color)
+// Replaces every occurrence of from with to.
+void replaceAll(std::string *text, const std::string &from, const std::string &to)
+{
+  for (size_t pos = text->find(from); pos != std::string::npos;
+       pos = text->find(from, pos + to.size())) {
+    text->replace(pos, from.size(), to);
+  }
+}
+
+// Replaces every stroke="currentColor" (and fill="currentColor") with color;
+// filled also turns fill="none" into the color.
+void applyColor(std::string *svg, ThemeColor color, bool filled)
 {
   char hex[8];
   sprintf_s(hex, "#%06X", color & 0xFFFFFF);
-  const std::string from = "\"currentColor\"";
   const std::string to = std::string("\"") + hex + "\"";
-  for (size_t pos = svg->find(from); pos != std::string::npos;
-       pos = svg->find(from, pos + to.size())) {
-    svg->replace(pos, from.size(), to);
+  replaceAll(svg, "\"currentColor\"", to);
+  if (filled) {
+    replaceAll(svg, "fill=\"none\"", "fill=" + to);
   }
 }
 
@@ -144,17 +153,18 @@ void SvgIconCache::release()
   safeRelease(m_context);
 }
 
-ID2D1SvgDocument *SvgIconCache::document(int resourceId, ThemeColor color)
+ID2D1SvgDocument *SvgIconCache::document(int resourceId, ThemeColor color, bool filled)
 {
   for (size_t i = 0; i < m_entries.size(); i++) {
-    if (m_entries[i].resourceId == resourceId && m_entries[i].color == color) {
+    if (m_entries[i].resourceId == resourceId && m_entries[i].color == color &&
+        m_entries[i].filled == filled) {
       return m_entries[i].document;
     }
   }
-  Entry entry = { resourceId, color, 0 };
+  Entry entry = { resourceId, color, filled, 0 };
   std::string svg;
   if (loadResource(resourceId, &svg)) {
-    applyColor(&svg, color);
+    applyColor(&svg, color, filled);
     IStream *stream = createStream(svg);
     if (stream != 0) {
       if (FAILED(m_context->CreateSvgDocument(stream, D2D1::SizeF(kIconViewBox, kIconViewBox),
@@ -168,12 +178,12 @@ ID2D1SvgDocument *SvgIconCache::document(int resourceId, ThemeColor color)
   return entry.document;
 }
 
-bool SvgIconCache::draw(int resourceId, const D2D1_RECT_F &box, ThemeColor color)
+bool SvgIconCache::draw(int resourceId, const D2D1_RECT_F &box, ThemeColor color, bool filled)
 {
   if (m_context == 0) {
     return false;
   }
-  ID2D1SvgDocument *svg = document(resourceId, color);
+  ID2D1SvgDocument *svg = document(resourceId, color, filled);
   if (svg == 0) {
     return false;
   }

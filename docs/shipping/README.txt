@@ -1,9 +1,9 @@
-FarSightVNC Viewer v1.5.0a (alpha)
-==================================
+FarSightVNC Viewer v1.7.0
+========================
 
 VNC client for Windows based on TightVNC Viewer 2.8.90.
 License: GNU GPL version 2 or later (see LICENSE.txt).
-Date: 2026-11-24 - branch develop.
+Date: 2026-12-22 - branch develop.
 
 
 Pinned favorites on Home, local shortcut capture and a button to release
@@ -12,8 +12,9 @@ default and configurable. Optional Ctrl+V file paste requires FarSightVNC
 support on both ends; it stays dormant with existing TightVNC servers.
 Security fixes in file transfer, and a switch for it (v1.4.0a).
 Browser-style tabs and the new look in every window, the password prompt
-included (v1.5.0a). Everything from earlier versions is retained. See
-CHANGES IN v1.5.0a below.
+included (v1.5.0a). Single window with the FarSightVNC identity, a new
+start page and panels inside the window (v1.6.0a). Everything from earlier
+versions is retained. See CHANGES IN v1.7.0 below.
 
 
 *** BREAKING CHANGE in v1.0.0a (still applies) ***
@@ -84,6 +85,48 @@ can ignore it and keep the files where they are.
   fsvncviewer.exe and fsvncupdater.exe are replaced or added; no document
   (README.txt, ...) is ever written there, so a README.txt of your own stays
   as it is.
+
+
+CHANGES IN v1.7.0
+-----------------
+- The viewer opens in full screen with the tabs visible. Closing the
+  last connection brings you back to Home.
+- Home fits four computer cards per row at 1920 x 1080 and 100% or 125%
+  Windows display scaling.
+- Open a computer card menu to rename it or start a view-only session.
+  View-only blocks keyboard, mouse and clipboard for that session.
+- Open Settings from the Home sidebar to use its own tab.
+- File Transfer has a resizable window with local and remote lists,
+  Send and Receive actions, folder navigation, progress and activity.
+
+CHANGES IN v1.6.0a (single window, with the FarSightVNC look)
+-------------------------------------------------------------
+- New look with the FarSightVNC identity: a blue sidebar with the logo and
+  the brand blue accent, in both the Light and Dark themes.
+- New start page (Home): a sidebar with Home, listening mode, Settings and
+  the version; an address field with the Connect button; and a grid of
+  Favorites and Recent cards with an editable label, a menu (the three
+  dots) and a relative "last connected" time.
+- Online status: each card shows whether the computer answers. The option
+  is under Settings > General and is on by default. It is only a port
+  probe (a connection that closes at once, nothing sent); turn it off if
+  you do not want the viewer to query saved addresses.
+- Addresses are shown as host:port. In the Home field, "host:N" with N
+  below 100 is the display number and N of 100 or more is the port. The
+  command line and .vnc files work as before (host::port).
+- Panels inside the window instead of loose windows: password (with the
+  wrong-password error on the same screen), connection options (on Home
+  and, in a session, in a drawer on the right), connecting and reconnect
+  with a countdown, and a disconnection or connection error explained in
+  the tab itself.
+- The known issue of v1.5.0a (a reconnecting tab showing what the previous
+  tab left on screen) is fixed.
+- Still separate windows: file transfer, update, help, the full screen
+  notice, connection info and several Windows message boxes, which do not
+  follow the theme yet.
+
+Nothing changes about how you connect to the TightVNC servers you already
+have.
 
 
 CHANGES IN v1.5.0a (tabs and the new look of the dialogs)

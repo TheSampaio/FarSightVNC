@@ -22,12 +22,16 @@
 // Modified for FarSightVNC on 2026-11-14: the Local shortcuts note says that only the bare key is local and that Numpad keys depend on Num Lock.
 // Modified for FarSightVNC on 2026-11-16: Add key... takes the key-down through a swallowing keyboard hook (a screenshot tool no longer fires during the capture).
 // Modified for FarSightVNC on 2026-11-17: File transfer policy (ask, allow, never) in Input.
+// Modified for FarSightVNC on 2026-12-05: "Show online status of saved computers" (Home page) in General.
+// Modified for FarSightVNC on 2026-12-05: the connection option rows come from ConnectionOptionRows, shared with the in-window panels.
 //
 
 #include "SettingsSections.h"
 
+#include "ConnectionOptionRows.h"
 #include "SettingsForm.h"
 #include "gui/d2d/Theme.h"
+#include "client-config-lib/HostMetadata.h"
 #include "client-config-lib/ViewerConfig.h"
 #include "client-config-lib/ViewerSettingsManager.h"
 #include "file-lib/File.h"
@@ -63,7 +67,10 @@ const wchar_t kFileTransferNote[] =
   L"whenever the remote computer supports them. Never: file transfer is not announced to the "
   L"remote computer, so it is unavailable and the paste of files is off.";
 const wchar_t kDisplaySubtitle[] = L"How the remote screen is drawn.";
-const wchar_t kGeneralSubtitle[] = L"Toolbar, history, listening mode and logging.";
+const wchar_t kGeneralSubtitle[] = L"Toolbar, Home page, history, listening mode and logging.";
+const wchar_t kOnlineStatusNote[] =
+  L"Every minute while the Home page is shown, FarSightVNC checks whether each favorite on the "
+  L"screen accepts connections on its VNC port. The connection is closed at once; nothing is sent.";
 const wchar_t kUpdatesSubtitle[] = L"FarSightVNC can check GitHub for new versions.";
 const wchar_t kAboutSubtitle[] = L"FarSightVNC for Windows, a remote desktop viewer.";
 const wchar_t kLicense[] =
@@ -136,7 +143,8 @@ enum ControlId
   CTL_LOCAL_CLEAR,
   CTL_FT_ASK,
   CTL_FT_ALLOW,
-  CTL_FT_NEVER
+  CTL_FT_NEVER,
+  CTL_ONLINE_STATUS
 };
 
 std::wstring toWide(const TCHAR *text)
@@ -203,27 +211,6 @@ void openUrl(UINT stringId)
   } catch (...) {
     MessageBeep(MB_ICONWARNING);
   }
-}
-
-// Product version of the executable ("1.0.0a"), from its resource.
-std::wstring productVersion()
-{
-  StringStorage path;
-  Environment::getCurrentModulePath(&path);
-  DWORD handle = 0;
-  DWORD size = GetFileVersionInfoSize(path.getString(), &handle);
-  if (size == 0) {
-    return L"unknown";
-  }
-  std::vector<char> data(size);
-  TCHAR *text = 0;
-  UINT length = 0;
-  if (GetFileVersionInfo(path.getString(), handle, size, &data[0]) &&
-      VerQueryValue(&data[0], _T("\\StringFileInfo\\040904b0\\ProductVersion"),
-                    reinterpret_cast<void **>(&text), &length) && length > 0) {
-    return toWide(text);
-  }
-  return L"unknown";
 }
 
 // ---------------------------------------------------------------- Appearance
@@ -539,42 +526,21 @@ private:
   void buildConnection(SettingsForm *form)
   {
     form->setHeading(SettingsSections::title(m_id), kConnectionSubtitle);
-    form->header(L"Encoding");
-    form->comboBox(IDC_CUSEENC, L"Preferred encoding", 160.0f);
-    form->checkBox(IDC_CEIGHTBIT, L"256 colors (less traffic)");
-    form->checkBox(IDC_CCOMPRLVL, L"Custom compression level");
-    form->trackBar(IDC_SCOMP, IDC_SFAST, L"Fast", IDC_SBEST, L"Best", IDC_SQUALITY, 1);
-    form->checkBox(IDC_CJPEG, L"Allow JPEG, with image quality");
-    form->trackBar(IDC_SJPEG, IDC_SPOOR, L"Poor", IDC_SBEST2, L"Best", IDC_SQUALITY2, 1);
-    form->checkBox(IDC_CCOPYRECT, L"Allow CopyRect encoding");
-    form->header(L"Session");
-    form->checkBox(IDC_CSHAREDSES, L"Request a shared session (other viewers stay connected)");
-    form->checkBox(IDC_CFULLSCR, L"Start in full screen");
-    form->checkBox(IDC_CDEICONFY, L"Restore the window on a remote bell");
-    form->header(L"Remote cursor");
-    form->radio(IDC_RTRACK, L"Track the remote cursor locally", true);
-    form->radio(IDC_RCURSOR, L"Let the remote computer draw the cursor", false);
-    form->radio(IDC_RNCURSOR, L"Don't show the remote cursor", false);
-    form->header(L"Local cursor shape");
-    form->radio(IDC_RDOT, L"Normal dot", true);
-    form->radio(IDC_RSMALLDOT, L"Small dot", false);
-    form->radio(IDC_RARROW, L"Arrow", false);
-    form->radio(IDC_RNLOCAL, L"No local cursor", false);
+    ConnectionOptionRows::addEncoding(form);
+    ConnectionOptionRows::addSession(form);
+    ConnectionOptionRows::addCursors(form);
   }
 
   void buildInput(SettingsForm *form)
   {
     form->setHeading(SettingsSections::title(m_id), kInputSubtitle);
-    form->header(L"Restrictions");
-    form->checkBox(IDC_CVIEWONLY, L"View only (keyboard and mouse are not sent)");
-    form->checkBox(IDC_CDISCLIP, L"Disable clipboard transfer");
+    ConnectionOptionRows::addRestrictions(form);
     form->header(L"File transfer");
     form->radio(CTL_FT_ASK, L"Ask once per session before using it (recommended)", true);
     form->radio(CTL_FT_ALLOW, L"Allow, without asking", false);
     form->radio(CTL_FT_NEVER, L"Never (not offered to the remote computer)", false);
     form->note(kFileTransferNote);
-    form->header(L"Mouse");
-    form->checkBox(IDC_CSWAPMOUSE, L"Swap the right and middle buttons");
+    ConnectionOptionRows::addMouse(form);
     m_localKeys.build(form);
   }
 
@@ -653,6 +619,10 @@ public:
           config->isToolbarShown());
     check(form->checkBox(CTL_WARN_FULLSCREEN, L"Explain how to leave full screen when entering it"),
           config->isPromptOnFullscreenEnabled());
+    form->header(L"Home page");
+    check(form->checkBox(CTL_ONLINE_STATUS, L"Show online status of saved computers"),
+          HostMetadata().isOnlineStatusShown());
+    form->note(kOnlineStatusNote);
     form->header(L"History");
     setNumber(form->numberField(CTL_HISTORY_LIMIT, L"Computers to remember", 0, 1024),
               config->getHistoryLimit());
@@ -679,6 +649,12 @@ public:
         config->showToolbar(isChecked(m_form->control(CTL_SHOW_TOOLBAR)));
         config->promptOnFullscreen(isChecked(m_form->control(CTL_WARN_FULLSCREEN)));
         changed();
+      }
+      break;
+    case CTL_ONLINE_STATUS:
+      // FarSightVNC's own key; the Home page reads it when it is shown again.
+      if (notification == BN_CLICKED) {
+        HostMetadata().setOnlineStatusShown(isChecked(m_form->control(CTL_ONLINE_STATUS)));
       }
       break;
     case CTL_HISTORY_LIMIT:
@@ -802,7 +778,7 @@ public:
     form->setHeading(SettingsSections::title(SETTINGS_UPDATES), kUpdatesSubtitle);
     form->value(L"Installed version", preferences.available && !preferences.currentVersion.empty()
                                         ? preferences.currentVersion.c_str()
-                                        : productVersion().c_str());
+                                        : SettingsSections::productVersion().c_str());
     form->value(L"Last check", lastCheckText(preferences.lastCheckUnix).c_str());
     form->header(L"Checks");
     HWND autoCheck = form->checkBox(CTL_AUTO_CHECK, L"Check for updates automatically");
@@ -867,7 +843,7 @@ public:
   virtual void build(SettingsForm *form)
   {
     form->setHeading(SettingsSections::title(SETTINGS_ABOUT), kAboutSubtitle);
-    form->value(L"Version", productVersion().c_str());
+    form->value(L"Version", SettingsSections::productVersion().c_str());
     form->value(L"Based on", L"TightVNC Viewer 2.8.90");
     form->header(L"License");
     form->note(L"Copyright (C) 2026 FarSightVNC contributors.");
@@ -897,6 +873,26 @@ public:
   }
 };
 
+}
+
+std::wstring SettingsSections::productVersion()
+{
+  StringStorage path;
+  Environment::getCurrentModulePath(&path);
+  DWORD handle = 0;
+  DWORD size = GetFileVersionInfoSize(path.getString(), &handle);
+  if (size == 0) {
+    return L"unknown";
+  }
+  std::vector<char> data(size);
+  TCHAR *text = 0;
+  UINT length = 0;
+  if (GetFileVersionInfo(path.getString(), handle, size, &data[0]) &&
+      VerQueryValue(&data[0], _T("\\StringFileInfo\\040904b0\\ProductVersion"),
+                    reinterpret_cast<void **>(&text), &length) && length > 0) {
+    return toWide(text);
+  }
+  return L"unknown";
 }
 
 const wchar_t *SettingsSections::title(SettingsSectionId section)

@@ -44,12 +44,23 @@
 
 // HomeLayoutTest.cpp.
 void testHomeLayout(void (*check)(bool, const char *));
+void testHomeCardGrid(void (*check)(bool, const char *));
 // TabModelTest.cpp.
 void testTabModel(void (*check)(bool, const char *));
 // TabStripLayoutTest.cpp.
 void testTabStripLayout(void (*check)(bool, const char *));
 // ShellShortcutsTest.cpp.
 void testShellShortcuts(void (*check)(bool, const char *));
+// HostAddressTest.cpp.
+void testHostAddress(void (*check)(bool, const char *));
+// HostMetadataTest.cpp.
+void testHostMetadata(void (*check)(bool, const char *));
+// OnlineProbeTest.cpp.
+void testOnlineProbeSchedule(void (*check)(bool, const char *));
+// HomeCardTextTest.cpp.
+void testHomeCardText(void (*check)(bool, const char *));
+// ReconnectPromptStateTest.cpp.
+void testReconnectPromptState(void (*check)(bool, const char *));
 
 namespace {
 
@@ -300,9 +311,15 @@ int main()
   testReconnectBackoff();
   testReconnectCountdown();
   testHomeLayout(check);
+  testHomeCardGrid(check);
   testTabModel(check);
   testTabStripLayout(check);
   testShellShortcuts(check);
+  testHostAddress(check);
+  testHostMetadata(check);
+  testOnlineProbeSchedule(check);
+  testHomeCardText(check);
+  testReconnectPromptState(check);
   printf("viewer-favorites-test: %d passed, %d failed\n", g_passed, g_failed);
   return g_failed == 0 ? 0 : 1;
 }

@@ -52,7 +52,7 @@ class FileTransferMainDialog : public BaseDialog,
                                public FileTransferInterface
 {
 public:
-  FileTransferMainDialog(FileTransferCore *core);
+  FileTransferMainDialog(FileTransferCore *core, HWND owner, const TCHAR *sessionName);
   virtual ~FileTransferMainDialog();
 
   //
@@ -103,6 +103,7 @@ protected:
   virtual BOOL onNotify(UINT controlID, LPARAM data);
   virtual BOOL onCommand(UINT controlID, UINT notificationID);
   virtual BOOL onDestroy();
+  virtual BOOL onDrawItem(WPARAM controlID, LPDRAWITEMSTRUCT item);
 
   virtual void onMessageReceived(UINT uMsg, WPARAM wParam, LPARAM lParam);
 
@@ -144,8 +145,7 @@ protected:
   // depending of file list views selected items count.
   //
 
-  void checkRemoteListViewSelection();
-  void checkLocalListViewSelection();
+  void updateFolderActions();
 
   //
   // Text notification methods
@@ -166,6 +166,9 @@ private:
   //
 
   void initControls();
+  void layout();
+  bool hasFileSelection(FileInfoListView &list);
+  void setStatus(const TCHAR *text);
 
 
   //
@@ -280,10 +283,14 @@ protected:
   FileInfo *m_fakeMoveUpFolder;
 
   DialogTheme m_theme;
+  Control m_owner;
+  StringStorage m_title;
+  bool m_layoutReady;
 
 private:
 
   static const UINT WM_OPERATION_FINISHED = WM_USER + 2;
+  static const UINT WM_TRANSFER_PROGRESS = WM_USER + 3;
 };
 
 #endif

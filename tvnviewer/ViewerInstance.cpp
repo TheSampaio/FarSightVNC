@@ -25,6 +25,7 @@
 // Modified for FarSightVNC on 2026-11-11: the session window is a child of the given frame (SessionHost).
 // Modified for FarSightVNC on 2026-11-11: a session started in a frame that is already shown (reconnection) shows the "connecting" state.
 // Modified for FarSightVNC on 2026-11-17: the file transfer policy of the connection decides whether file transfer is announced to the server.
+// Modified for FarSightVNC on 2026-12-05: the session window asks for the password (panel of the tab); stopping the session cancels a waiting prompt.
 //
 
 #include "ViewerInstance.h"
@@ -59,7 +60,7 @@ ViewerInstance::ViewerInstance(WindowsApplication *application,
               &m_conConf,
               host,
               ViewerConfig::getInstance()->getLogger()),
-  m_vncAuthHandler(&m_condata),
+  m_vncAuthHandler(&m_condata, &m_viewerWnd),
   m_viewerCore(ViewerConfig::getInstance()->getLogger())
 {
 }
@@ -77,7 +78,7 @@ ViewerInstance::ViewerInstance(WindowsApplication *application,
               &m_conConf,
               host,
               ViewerConfig::getInstance()->getLogger()),
-  m_vncAuthHandler(&m_condata),
+  m_vncAuthHandler(&m_condata, &m_viewerWnd),
   m_viewerCore(ViewerConfig::getInstance()->getLogger())
 {
 }
@@ -87,6 +88,9 @@ ViewerInstance::~ViewerInstance()
 {
   // Modified for FarSightVNC on 2026-11-02: let the core drain input before
   // it shuts down outbound or accepted reverse sockets.
+  // A core thread waiting for the password panel gets Cancel first, or
+  // waitTermination() would wait for an answer that never comes.
+  m_viewerWnd.cancelPasswordPrompt();
   m_viewerCore.stop();
   m_viewerCore.waitTermination();
 
@@ -118,6 +122,8 @@ bool ViewerInstance::isStopped() const
 
 void ViewerInstance::stop()
 {
+  // Thread safe: the caller may wait for the core next (destroyAllInstances).
+  m_viewerWnd.cancelPasswordPrompt();
   m_viewerWnd.postMessage(ViewerWindow::WM_USER_STOP);
 }
 

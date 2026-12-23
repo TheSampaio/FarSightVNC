@@ -24,6 +24,7 @@
 #include "SettingsSection.h"
 
 #include <memory>
+#include <string>
 
 class ConnectionConfig;
 
@@ -35,6 +36,10 @@ namespace SettingsSections
   // MDL2 Assets) until the Lucide icons.
   const wchar_t *title(SettingsSectionId section);
   wchar_t glyph(SettingsSectionId section);
+
+  // Product version of the executable ("1.6.0a"), from its version
+  // resource; "unknown" when it cannot be read.
+  std::wstring productVersion();
 
   // The section of an ID. Connection and Input edit defaults, the options of
   // new connections (saved in History\.default at every change).

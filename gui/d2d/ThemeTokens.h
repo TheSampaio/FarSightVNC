@@ -50,6 +50,28 @@ struct ThemeTokens
   ThemeColor selectedPressed;
   ThemeColor selectedText; // Glyph of a toggle that is on.
   ThemeColor disabledText; // Glyph of a disabled button.
+  ThemeColor accentDisabled;     // Primary button disabled: a pale brand tint, not gray.
+  ThemeColor accentDisabledText; // Its label.
+  ThemeColor headerWash;   // Top of the header band of a page, fading to background.
+  ThemeColor success;      // "Online": text and dot.
+  ThemeColor successSurface; // Background of an "Online" chip.
+  ThemeColor danger;       // Error text (wrong password) and error icons.
+  ThemeColor dangerSurface; // Tile behind an error icon.
+  float cardShadowOpacity; // Soft shadow under the cards of a page.
+
+  // FarSight brand: the blues of the logo (assets/images/logo-far-sigh-vnc.png),
+  // the same in both palettes. The brand panel of the Home page is a vertical
+  // gradient from brandGradientTop to brandGradientBottom with brandText (and
+  // brandMutedText, at least 4.5:1 on the lightest end) on it; a hovered or
+  // pressed part of the panel is brandHover drawn over it at the opacity
+  // given, so the gradient shows through.
+  ThemeColor brandGradientTop;
+  ThemeColor brandGradientBottom;
+  ThemeColor brandText;
+  ThemeColor brandMutedText;
+  ThemeColor brandHover;
+  float brandHoverOpacity;
+  float brandPressedOpacity;
 
   // Shapes and sizes, in DIPs.
   float cornerRadius;
@@ -68,7 +90,8 @@ struct ThemeTokens
   float fontSizeTitle;
 };
 
-// Neutral, modern light palette.
+// Neutral, modern light palette with the FarSight brand blue as the accent
+// (white on accent 5.8:1, accent on white 5.8:1).
 inline constexpr ThemeTokens kLightTheme = {
   .background     = 0xFFFFFF,
   .surface        = 0xF4F4F5,
@@ -76,20 +99,36 @@ inline constexpr ThemeTokens kLightTheme = {
   .border         = 0xE4E4E7,
   .text           = 0x18181B,
   .mutedText      = 0x71717A,
-  .accent         = 0x2563EB,
-  .accentHover    = 0x1D4ED8,
-  .accentPressed  = 0x1E40AF,
+  .accent         = 0x015BE5,
+  .accentHover    = 0x014FCB,
+  .accentPressed  = 0x0130A1,
   .accentText     = 0xFFFFFF,
   .hover          = 0xE4E4E7,
   .closeHover     = 0xE81123,
   .closeHoverText = 0xFFFFFF,
   .pressed        = 0xD4D4D8,
   .closePressed   = 0xF1707A,
-  .selected       = 0xDBEAFE,
-  .selectedHover  = 0xBFDBFE,
-  .selectedPressed = 0x93C5FD,
-  .selectedText   = 0x1D4ED8,
+  .selected       = 0xDCE8FF,
+  .selectedHover  = 0xC3D7FF,
+  .selectedPressed = 0xA3C2FF,
+  .selectedText   = 0x014FCB,
   .disabledText   = 0xA1A1AA,
+  .accentDisabled     = 0xB3CDF8,
+  .accentDisabledText = 0xFFFFFF,
+  .headerWash     = 0xEAF1FF,
+  .success        = 0x15803D,
+  .successSurface = 0xDCFCE7,
+  .danger         = 0xDC2626,
+  .dangerSurface  = 0xFEE2E2,
+  .cardShadowOpacity = 0.10f,
+
+  .brandGradientTop    = 0x015BE5,
+  .brandGradientBottom = 0x011064,
+  .brandText           = 0xFFFFFF,
+  .brandMutedText      = 0xDCE6FF,
+  .brandHover          = 0xFFFFFF,
+  .brandHoverOpacity   = 0.12f,
+  .brandPressedOpacity = 0.20f,
 
   .cornerRadius   = 6.0f,
   .titleBarHeight = 40.0f,
@@ -107,6 +146,8 @@ inline constexpr ThemeTokens kLightTheme = {
 };
 
 // Neutral, modern dark palette: the same sizes and typography, other colors.
+// The accent is a lighter brand blue: white on it 4.6:1, as a focus ring
+// 3.8:1 on the background and 3.2:1 on surfaces.
 inline constexpr ThemeTokens kDarkTheme = {
   .background     = 0x18181B,
   .surface        = 0x27272A,
@@ -114,20 +155,36 @@ inline constexpr ThemeTokens kDarkTheme = {
   .border         = 0x3F3F46,
   .text           = 0xFAFAFA,
   .mutedText      = 0xA1A1AA,
-  .accent         = 0x3B82F6,
-  .accentHover    = 0x60A5FA,
-  .accentPressed  = 0x2563EB,
+  .accent         = 0x1F6FEB,
+  .accentHover    = 0x1863DC,
+  .accentPressed  = 0x0F55C8,
   .accentText     = 0xFFFFFF,
   .hover          = 0x3F3F46,
   .closeHover     = 0xE81123,
   .closeHoverText = 0xFFFFFF,
   .pressed        = 0x52525B,
   .closePressed   = 0xF1707A,
-  .selected       = 0x1E3A8A,
-  .selectedHover  = 0x1D4ED8,
-  .selectedPressed = 0x2563EB,
-  .selectedText   = 0x93C5FD,
+  .selected       = 0x0B2E73,
+  .selectedHover  = 0x123B8A,
+  .selectedPressed = 0x1A4AA8,
+  .selectedText   = 0x9CC2FF,
   .disabledText   = 0x52525B,
+  .accentDisabled     = 0x172C4F,
+  .accentDisabledText = 0x6F86AD,
+  .headerWash     = 0x14203A,
+  .success        = 0x4ADE80,
+  .successSurface = 0x12321F,
+  .danger         = 0xF87171,
+  .dangerSurface  = 0x3B1C1C,
+  .cardShadowOpacity = 0.45f,
+
+  .brandGradientTop    = 0x015BE5,
+  .brandGradientBottom = 0x011064,
+  .brandText           = 0xFFFFFF,
+  .brandMutedText      = 0xDCE6FF,
+  .brandHover          = 0xFFFFFF,
+  .brandHoverOpacity   = 0.12f,
+  .brandPressedOpacity = 0.20f,
 
   .cornerRadius   = 6.0f,
   .titleBarHeight = 40.0f,

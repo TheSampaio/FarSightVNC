@@ -303,9 +303,11 @@
     <ClCompile Include="FileTransferWireTest.cpp" />
     <ClCompile Include="RfbLimitsTest.cpp" />
     <ClCompile Include="FrameBufferRaiiTest.cpp" />
+    <ClCompile Include="PasswordPromptTest.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="SecurityTestHarness.h" />
+    <ClInclude Include="..\tvnviewer\PasswordPromptBroker.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\util\util.vcxproj">

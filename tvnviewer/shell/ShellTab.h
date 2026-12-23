@@ -17,6 +17,7 @@
 // 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 //
 // Modified for FarSightVNC on 2026-11-23: a tab keeps its titles and knows whether the user is closing it; isHome(), sessionMenu().
+// Modified for FarSightVNC on 2026-12-05: takesTabShortcuts().
 //
 
 #ifndef _SHELL_TAB_H_
@@ -57,14 +58,17 @@ public:
     m_tabTitle = tabTitle;
   }
 
-  // The user asked to close the tab and its session is closing: when it ends
-  // the tab goes away instead of turning into a Home tab.
+  // The user asked to close the tab and its session is closing.
   bool isClosing() const { return m_closing; }
   void setClosing(bool closing) { m_closing = closing; }
 
   // Menu with the commands of the session of the tab (the shell copies it
   // into its system menu while the tab is the active one), or 0.
   virtual HMENU sessionMenu() const { return 0; }
+
+  // Ctrl+T, Ctrl+W and Ctrl+Tab reach the shell (pages); a session sends
+  // every key to the remote computer instead.
+  virtual bool takesTabShortcuts() const { return true; }
 
   // Child window of the shell that shows the tab.
   virtual HWND viewHwnd() const = 0;
@@ -91,9 +95,8 @@ public:
   // State of the application shown by the tab changed (listening mode).
   virtual void onAppStateChanged() {}
 
-  // The Settings page covers the tab, whose view the shell hides (a session
-  // keeps running), or the tab is shown again. The shell moves the focus
-  // away before covering and sends WM_ACTIVATE again after uncovering.
+  // The tab is hidden while another is active, or shown again. A hidden
+  // session keeps running and gets WM_ACTIVATE again when shown.
   virtual void onCovered() {}
   virtual void onUncovered() {}
 

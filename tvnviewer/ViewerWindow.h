@@ -38,6 +38,11 @@
 // Modified for FarSightVNC on 2026-11-16: keyboard release toggle (the keys go to the local machine while it is on).
 // Modified for FarSightVNC on 2026-11-17: file transfer policy (ask once per session, allow, never).
 // Modified for FarSightVNC on 2026-11-23: getSessionMenu().
+// Modified for FarSightVNC on 2026-12-05: password panel inside the session tab (PasswordPrompter, WM_USER_PASSWORD_PROMPT).
+// Modified for FarSightVNC on 2026-12-05: connection options of the session in a drawer inside the tab (OptionsDrawer).
+// Modified for FarSightVNC on 2026-12-05: connecting and reconnect prompt as a panel inside the tab (SessionStatusPanel).
+// Modified for FarSightVNC on 2026-12-05: authentication errors inside the tab (wrong password in the password panel).
+// Modified for FarSightVNC on 2026-12-05: disconnection and connection errors inside the tab.
 //
 
 #ifndef _VIEWER_WINDOW_H_
@@ -50,8 +55,14 @@
 #include "FullScreenToolbar.h"
 #include "NamingDefs.h"
 #include "OptionsDialog.h"
+#include "PasswordPromptBroker.h"
+#include "PasswordPrompter.h"
+#include "ReconnectPromptState.h"
 #include "ScaleManager.h"
 #include "ViewerMenu.h"
+#include "shell/OptionsDrawer.h"
+#include "shell/PasswordPanel.h"
+#include "shell/SessionStatusPanel.h"
 #include "shell/SessionHost.h"
 #include "shell/SessionToolbar.h"
 #include "log-writer/LogWriter.h"
@@ -65,6 +76,10 @@
 
 class ViewerWindow : public BaseWindow,
                      public CoreEventsAdapter,
+                     public PasswordPrompter,
+                     private PasswordPanelListener,
+                     private OptionsDrawerListener,
+                     private SessionStatusPanelListener,
                      private HookEventListener,
                      private DesktopPointerListener,
                      private DesktopFilePasteListener,
@@ -94,7 +109,8 @@ public:
 
   //
   // Shows the window before the session is established, with the
-  // "connecting" state in its title. Used by reconnection attempts.
+  // "connecting" state in its title and the connecting panel over the
+  // session area. Used by reconnection attempts.
   //
   void showConnecting();
 
@@ -124,12 +140,34 @@ public:
   // True when the frame is visible (a reconnection reuses a shown frame).
   bool isFrameShown() const;
 
+  //
+  // Password panel of the session tab.
+  //
+  // PasswordPrompter, on the connection thread: posts
+  // WM_USER_PASSWORD_PROMPT and waits for Connect or Cancel on the panel.
+  virtual Answer promptPassword(StringStorage *password);
+  // Any thread: the prompt can no longer be answered (the session stops):
+  // a waiting request and every later one get Cancel.
+  void cancelPasswordPrompt();
+  // Window thread: the panel is shown (its keys are the tab shortcuts of
+  // the shell, not the remote keyboard).
+  bool isPromptingPassword() const;
+  // Window thread: a panel of the tab has the keyboard (password, status,
+  // options drawer): Ctrl+T, Ctrl+W and Ctrl+Tab are the tab shortcuts of the
+  // shell.
+  bool panelHasKeyboard() const;
+
   static const int WM_USER_ERROR = WM_USER + 1;
   static const int WM_USER_STOP = WM_USER + 2;
   static const int WM_USER_DISCONNECT = WM_USER + 3;
   static const int WM_USER_AUTH_ERROR = WM_USER + 4;
   static const int WM_USER_FS_WARNING = WM_USER + 5;
   static const int WM_USER_CONNECTED = WM_USER + 6;
+  // wParam: serial of the password request (PasswordPromptBroker).
+  static const int WM_USER_PASSWORD_PROMPT = WM_USER + 7;
+  // wParam: a StatusAction chosen on the status panel, carried out from
+  // its own message (never inside a handler of the panel it destroys).
+  static const int WM_USER_STATUS_ACTION = WM_USER + 8;
 
 protected:
   static const int TIMER_DESKTOP_STATE = 1;
@@ -143,6 +181,72 @@ protected:
   bool onError();
 
   bool onFsWarning();
+  // Shows the password panel for request serial (window thread).
+  bool onPasswordPrompt(WPARAM serial);
+  // Hides the panel and gives the session area back to the remote desktop.
+  void hidePasswordPanel();
+  // Implementation of PasswordPanelListener.
+  virtual void onPasswordPanelSubmit();
+  virtual void onPasswordPanelCancel();
+  // Implementation of OptionsDrawerListener: OK applies the options like
+  // the Options dialog did, Cancel drops them.
+  virtual void onOptionsDrawerOk();
+  virtual void onOptionsDrawerCancel();
+  // Hides the drawer; the remote desktop gets the focus back if it had it.
+  void hideOptionsDrawer();
+
+  // What the status panel shows over the session area.
+  enum StatusMode
+  {
+    STATUS_NONE,
+    STATUS_CONNECTING,
+    STATUS_RECONNECT,
+    // An authentication error other than a wrong password: Retry, Cancel.
+    STATUS_AUTH_ERROR,
+    // A disconnection or an error that ends the session: Close.
+    STATUS_MESSAGE
+  };
+  // Decisions of the status panel (WM_USER_STATUS_ACTION).
+  enum StatusAction
+  {
+    // The session ends (Cancel, Close): the tab becomes Home.
+    ACTION_END = 1,
+    // The session ends and the next reconnection attempt starts.
+    ACTION_RECONNECT,
+    // The session ends and a new connection asks the password again (Retry
+    // after an authentication error).
+    ACTION_RETRY_AUTH,
+    // The session ends and a new connection uses the password typed after
+    // a wrong one (m_retryPassword).
+    ACTION_RETRY_PASSWORD
+  };
+  // Shows content over the session area (the remote desktop is hidden and
+  // gets no key); bringForward: the frame comes forward, as the dialog did.
+  void showStatusPanel(const SessionStatusPanel::Content &content, StatusMode mode,
+                       bool bringForward);
+  void hideStatusPanel();
+  // "Connecting" (or "Reconnecting", attempt n) with Cancel, while the
+  // session is not established and no password is asked.
+  void showConnectingPanel();
+  // Note and buttons of the reconnect prompt in its current state.
+  std::wstring reconnectNote(unsigned int secondsLeft) const;
+  std::vector<SessionStatusPanel::Button> reconnectButtons() const;
+  void postStatusAction(StatusAction action);
+  bool onStatusAction(WPARAM action);
+  // A wrong password: the password panel again with the error, for a new
+  // connection (Connect) or the end of the session (Cancel).
+  void showPasswordRetry();
+  // Any other authentication error: the status panel with Retry and Cancel
+  // (Close only for an incoming connection).
+  void showAuthErrorPanel();
+  // The end of the session explained in the tab (the former message box):
+  // title and text, Close turns the tab into Home. Returns false when the
+  // panel cannot be shown.
+  bool showEndMessage(int icon, wchar_t glyph, bool danger, const wchar_t *title,
+                      const TCHAR *text);
+  // Implementation of SessionStatusPanelListener.
+  virtual void onStatusPanelButton(int id);
+  virtual void onStatusPanelTick();
   // Shows the established session (window thread part of onConnected()).
   bool onSessionShown();
   // Offers to reconnect after an established session dropped
@@ -335,6 +439,34 @@ private:
   virtual LRESULT onHookProc(int code, WPARAM wParam, LPARAM lParam);
   WinHooks m_winHooks;
   bool m_hooksEnabledFirstTime;
+
+  // Password request of the connection thread and the panel that answers
+  // it. m_passwordPanelReady is set once, before the core starts.
+  fsv::PasswordPromptBroker m_passwordPrompt;
+  PasswordPanel m_passwordPanel;
+  bool m_passwordPanelReady;
+
+  // Connection options of the session (the drawer; without it, the
+  // modal Options dialog).
+  OptionsDrawer m_optionsDrawer;
+  bool m_optionsDrawerReady;
+
+  // Connecting, reconnect prompt (without it, the modal ReconnectDialog).
+  SessionStatusPanel m_statusPanel;
+  bool m_statusPanelReady;
+  StatusMode m_statusMode;
+  // The reconnect prompt: its decision and what its texts show.
+  std::unique_ptr<ReconnectPromptState> m_reconnectPrompt;
+  unsigned int m_reconnectAttemptsMade;
+  unsigned int m_reconnectMaxAttempts;
+  bool m_reconnectAutoRetry;
+  unsigned int m_reconnectShownSeconds;
+  // The password panel answers a wrong password (a new connection), not a
+  // request of the connection thread.
+  bool m_passwordRetry;
+  // The password typed after a wrong one, until ACTION_RETRY_PASSWORD uses
+  // and wipes it.
+  std::wstring m_retryPassword;
 
   // Floating toolbar of the full screen mode; it exists only in full screen.
   FullScreenToolbar m_fsToolbar;

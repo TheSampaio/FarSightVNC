@@ -302,7 +302,7 @@ void SettingsPage::back()
 {
   commit();
   // The shell destroys this page: not from inside its own messages.
-  PostMessage(m_shell, closeMessage(), 0, 0);
+  PostMessage(m_shell, closeMessage(), reinterpret_cast<WPARAM>(m_hwnd), 0);
 }
 
 void SettingsPage::layout()
