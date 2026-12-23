@@ -25,15 +25,16 @@
 #include "../resource.h"
 
 #include <algorithm>
+#include "UiText.h"
+
+using fsv::i18n::T;
+using fsv::i18n::tr;
 
 namespace {
 
 const wchar_t kWindowClassName[] = L"FsvOptionsDrawer";
 
 // Texts of the drawer (the viewer UI is in English).
-const wchar_t kTitle[] = L"Connection options";
-const wchar_t kOk[] = L"OK";
-const wchar_t kCancel[] = L"Cancel";
 
 const wchar_t kGlyphClose = 0xE711;  // Cancel
 
@@ -89,7 +90,7 @@ bool OptionsDrawer::create(HWND parent, OptionsDrawerListener *listener)
   if (!registerClass()) {
     return false;
   }
-  CreateWindowExW(0, kWindowClassName, kTitle, WS_CHILD | WS_CLIPCHILDREN | WS_CLIPSIBLINGS,
+  CreateWindowExW(0, kWindowClassName, tr(T::DrawerTitle), WS_CHILD | WS_CLIPCHILDREN | WS_CLIPSIBLINGS,
                   0, 0, 0, 0, parent, 0, GetModuleHandle(0), this);
   if (m_hwnd == 0) {
     return false;
@@ -530,7 +531,7 @@ void OptionsDrawer::paint()
   m_chrome.fillRect(D2D1::RectF(1.0f, m_body.top, width, m_body.top + 1.0f), theme.border);
   m_chrome.fillRect(D2D1::RectF(1.0f, m_footer.top, width, m_footer.top + 1.0f), theme.border);
 
-  m_chrome.drawText(kTitle, m_title, theme.text, kTitleSize, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+  m_chrome.drawText(tr(T::DrawerTitle), m_title, theme.text, kTitleSize, DWRITE_FONT_WEIGHT_SEMI_BOLD);
   m_chrome.drawText(m_host.c_str(), m_subtitle, theme.mutedText, theme.fontSizeBody);
 
   bool focused = GetFocus() == m_hwnd;
@@ -545,9 +546,9 @@ void OptionsDrawer::paint()
     m_chrome.drawIconGlyph(kGlyphClose, glyph, theme.mutedText, kCloseGlyph - 2.0f);
   }
 
-  PanelChrome::paintButton(&m_chrome, m_ok, kOk, true, m_hover == ITEM_OK,
+  PanelChrome::paintButton(&m_chrome, m_ok, tr(T::DrawerOk), true, m_hover == ITEM_OK,
                            m_pressed == ITEM_OK, focused && m_focus == ITEM_OK);
-  PanelChrome::paintButton(&m_chrome, m_cancel, kCancel, false, m_hover == ITEM_CANCEL,
+  PanelChrome::paintButton(&m_chrome, m_cancel, tr(T::DrawerCancel), false, m_hover == ITEM_CANCEL,
                            m_pressed == ITEM_CANCEL, focused && m_focus == ITEM_CANCEL);
   m_chrome.endDraw();
   EndPaint(m_hwnd, &ps);

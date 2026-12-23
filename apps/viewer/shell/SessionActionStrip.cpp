@@ -24,6 +24,10 @@
 #include "../resource.h"
 
 #include <CommCtrl.h>
+#include "UiText.h"
+
+using fsv::i18n::T;
+using fsv::i18n::tr;
 
 namespace {
 
@@ -68,53 +72,51 @@ struct ActionInfo
   wchar_t glyph;
   const wchar_t *label;
   float width;            // DIPs, chevron of a drop-down not included.
-  const wchar_t *tooltip;
+  T tooltip;
 };
 
 const ActionInfo kActions[SESSION_ACTION_COUNT] = {
   { SESSION_ACTION_FULL_SCREEN, GROUP_DISPLAY, KIND_TOGGLE, PLACE_BAR, IDS_TB_FULLSCREEN, 0xE740,
-    L"[ ]", 28.0f, L"Full screen (Ctrl+Alt+Shift+F)" },
+    L"[ ]", 28.0f, T::TipFullScreen },
   { SESSION_ACTION_MONITOR, GROUP_DISPLAY, KIND_MENU, PLACE_BOTH, 0, 0xE7F4,
-    L"Mon", 28.0f, L"Full screen on a monitor" },
+    L"Mon", 28.0f, T::TipMonitor },
 
   { SESSION_ACTION_CTRL_ALT_DEL, GROUP_INPUT, KIND_BUTTON, PLACE_BOTH, IDS_TB_CTRLALTDEL, 0xE785,
-    L"CAD", 28.0f, L"Send Ctrl+Alt+Del (Ctrl+Alt+Shift+Del)" },
+    L"CAD", 28.0f, T::TipCtrlAltDel },
   { SESSION_ACTION_WIN_KEY, GROUP_INPUT, KIND_BUTTON, PLACE_BOTH, ID_SEND_WIN_KEY, 0,
-    L"Win", 34.0f, L"Send the Win key" },
+    L"Win", 34.0f, T::TipWinKey },
   { SESSION_ACTION_CTRL_LATCH, GROUP_INPUT, KIND_TOGGLE, PLACE_BOTH, IDS_TB_CTRL, 0,
-    L"Ctrl", 36.0f, L"Ctrl key down" },
+    L"Ctrl", 36.0f, T::TipCtrl },
   { SESSION_ACTION_ALT_LATCH, GROUP_INPUT, KIND_TOGGLE, PLACE_BOTH, IDS_TB_ALT, 0,
-    L"Alt", 32.0f, L"Alt key down" },
+    L"Alt", 32.0f, T::TipAlt },
   { SESSION_ACTION_KEYBOARD, GROUP_INPUT, KIND_ALERT, PLACE_BOTH, IDS_TB_RELEASE_KEYBOARD, 0,
-    L"Kbd", 34.0f, L"Release the keyboard to this computer, so its own shortcuts work "
-    L"(Win+Shift+S, Alt+Print Screen...). Click again to type on the server." },
+    L"Kbd", 34.0f, T::TipKeyboard },
   { SESSION_ACTION_SPECIAL_KEYS, GROUP_INPUT, KIND_MENU, PLACE_BOTH, 0, 0xE765,
-    L"Keys", 28.0f, L"Special keys" },
+    L"Keys", 28.0f, T::TipSpecialKeys },
 
   { SESSION_ACTION_FILE_TRANSFER, GROUP_TRANSFER, KIND_BUTTON, PLACE_BOTH, IDS_TB_TRANSFER, 0xE8B7,
-    L"Files", 28.0f, L"Transfer files (Ctrl+Alt+Shift+E)" },
+    L"Files", 28.0f, T::TipFiles },
 
   { SESSION_ACTION_PAUSE, GROUP_SESSION, KIND_TOGGLE, PLACE_BOTH, IDS_TB_PAUSE, 0xE769,
-    L"||", 28.0f, L"Pause screen updates" },
+    L"||", 28.0f, T::TipPause },
   { SESSION_ACTION_REFRESH, GROUP_SESSION, KIND_BUTTON, PLACE_BOTH, IDS_TB_REFRESH, 0xE72C,
-    L"R", 28.0f, L"Request screen refresh (Ctrl+Alt+Shift+R)" },
+    L"R", 28.0f, T::TipRefresh },
 
   { SESSION_ACTION_MORE, GROUP_OVERFLOW, KIND_OVERFLOW, PLACE_BOTH, 0, 0xE712,
-    L"...", 28.0f, L"More" },
+    L"...", 28.0f, T::TipMore },
 
   { SESSION_ACTION_PIN, GROUP_WINDOW, KIND_TOGGLE, PLACE_PILL, ID_PILL_PIN, 0xE718,
-    L"Pin", 28.0f, L"Keep the toolbar visible" },
+    L"Pin", 28.0f, T::TipPin },
   { SESSION_ACTION_EXIT_FULL_SCREEN, GROUP_WINDOW, KIND_BUTTON, PLACE_PILL, IDS_TB_FULLSCREEN, 0xE73F,
-    L"Exit", 28.0f, L"Leave full screen (Ctrl+Alt+Shift+F)" },
+    L"Exit", 28.0f, T::TipExitFullScreen },
   { SESSION_ACTION_DISCONNECT, GROUP_WINDOW, KIND_DANGER, PLACE_PILL, ID_PILL_DISCONNECT, 0xE711,
-    L"X", 28.0f, L"Disconnect" },
+    L"X", 28.0f, T::TipDisconnect },
 };
 
 // Other glyphs.
 const wchar_t kGlyphChevronDown = 0xE70D;
 
 // Badge of the released keyboard.
-const wchar_t kKeyboardBadgeText[] = L"Keyboard: this computer";
 const float kBadgeHeight = 20.0f;
 const float kBadgePadding = 8.0f;
 const float kBadgeFallbackWidth = 150.0f;
@@ -190,7 +192,7 @@ float placeButtons(int placement, float left, float right, float top, float bott
 float sessionKeyboardBadgeWidth(ChromeRenderer *chrome)
 {
   const ThemeTokens &theme = currentTheme();
-  float text = chrome != 0 ? chrome->measureText(kKeyboardBadgeText, theme.fontSizeSmall,
+  float text = chrome != 0 ? chrome->measureText(tr(T::TipKeyboardBadge), theme.fontSizeSmall,
                                                  DWRITE_FONT_WEIGHT_SEMI_BOLD)
                            : 0.0f;
   // Without DirectWrite the text cannot be measured: a width that fits it at
@@ -213,7 +215,7 @@ void paintSessionKeyboardBadge(ChromeRenderer *chrome, const D2D1_RECT_F &rect)
   chrome->fillRoundRect(pill, kBadgeHeight / 2.0f, theme.accent);
   D2D1_RECT_F label = D2D1::RectF(pill.left + kBadgePadding, pill.top,
                                   pill.right - kBadgePadding, pill.bottom);
-  chrome->drawText(kKeyboardBadgeText, label, theme.accentText, theme.fontSizeSmall,
+  chrome->drawText(tr(T::TipKeyboardBadge), label, theme.accentText, theme.fontSizeSmall,
                    DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_TEXT_ALIGNMENT_CENTER);
 }
 
@@ -392,7 +394,7 @@ void SessionActionStrip::createTooltips()
     tool.uFlags = TTF_SUBCLASS;
     tool.hwnd = m_hwnd;
     tool.uId = static_cast<UINT_PTR>(i);
-    tool.lpszText = const_cast<wchar_t *>(kActions[i].tooltip);
+    tool.lpszText = const_cast<wchar_t *>(tr(kActions[i].tooltip));
     SendMessage(m_tooltip, TTM_ADDTOOLW, 0, reinterpret_cast<LPARAM>(&tool));
   }
 }

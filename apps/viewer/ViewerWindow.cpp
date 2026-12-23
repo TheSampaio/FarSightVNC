@@ -69,6 +69,10 @@
 #include "ViewerWindow.h"
 
 #include <stdio.h>
+#include "shell/UiText.h"
+
+using fsv::i18n::T;
+using fsv::i18n::tr;
 
 namespace {
 
@@ -88,7 +92,6 @@ const wchar_t kGlyphRefresh = 0xE72C;  // Refresh
 const wchar_t kGlyphNoWifi = 0xEB5E;   // WifiWarning4
 const wchar_t kGlyphError = 0xE783;    // Error
 
-const wchar_t kWrongPassword[] = L"Wrong password. Try again.";
 
 }
 
@@ -982,16 +985,8 @@ bool ViewerWindow::confirmFileTransfer()
   }
   m_askingFileTransfer = true;
   int answer = MessageBox(getHWnd(),
-                          _T("Allow file transfer with this remote computer for")
-                          _T(" this session?\n\n")
-                          _T("The file transfer window lists the remote folders as")
-                          _T(" soon as it opens, and a paste of files uses the same")
-                          _T(" channel. File and folder names come from the remote")
-                          _T(" computer. Allow it only for a computer you trust.\n\n")
-                          _T("The answer holds until this session ends. Choose")
-                          _T(" Allow in Settings, Input, File transfer, to skip")
-                          _T(" this question."),
-                          _T("File Transfer"),
+                          tr(T::SesFtQuestion),
+                          tr(T::SesFtTitle),
                           MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2);
   m_askingFileTransfer = false;
   m_fileTransfer->setConsent(answer == IDYES);
@@ -1005,9 +1000,8 @@ void ViewerWindow::showFileTransferDialog()
   // transfer core, so the dialog waits until the paste is done.
   if (isFilePasteInProgress()) {
     MessageBox(getHWnd(),
-               _T("A clipboard file paste is still copying files to the")
-               _T(" remote computer. Try again when it has finished."),
-               _T("File Transfer"), MB_OK | MB_ICONINFORMATION);
+               tr(T::SesFtBusy),
+               tr(T::SesFtTitle), MB_OK | MB_ICONINFORMATION);
     return;
   }
   bool canTransfer = m_fileTransfer != 0 && m_fileTransfer->isEnabled() &&
@@ -1322,20 +1316,20 @@ void ViewerWindow::showConnectingPanel()
   content.icon = attempt > 0 ? IDR_LUCIDE_REFRESH_CW : IDR_LUCIDE_MONITOR;
   content.glyph = attempt > 0 ? kGlyphRefresh : kGlyphMonitor;
   content.danger = false;
-  content.title = attempt > 0 ? L"Reconnecting\x2026" : L"Connecting\x2026";
+  content.title = attempt > 0 ? tr(T::SesReconnecting) : tr(T::SesConnecting);
   StringStorage host = panelAddress();
   content.host = host.getString();
   if (attempt > 0) {
     ReconnectPolicy policy;
     wchar_t line[96];
     if (attempt <= policy.getMaxAttempts()) {
-      swprintf_s(line, L"Attempt %u of %u.", attempt, policy.getMaxAttempts());
+      swprintf_s(line, tr(T::SesAttemptOf), attempt, policy.getMaxAttempts());
     } else {
-      swprintf_s(line, L"Attempt %u.", attempt);
+      swprintf_s(line, tr(T::SesAttempt), attempt);
     }
     content.detail = line;
   }
-  SessionStatusPanel::Button cancel = { STATUS_BUTTON_CANCEL, L"Cancel", false };
+  SessionStatusPanel::Button cancel = { STATUS_BUTTON_CANCEL, tr(T::SesCancel), false };
   content.buttons.push_back(cancel);
   content.focusId = STATUS_BUTTON_CANCEL;
   content.escapeId = STATUS_BUTTON_CANCEL;
@@ -1345,15 +1339,15 @@ void ViewerWindow::showConnectingPanel()
 std::wstring ViewerWindow::reconnectNote(unsigned int secondsLeft) const
 {
   if (!m_reconnectAutoRetry) {
-    return L"No automatic attempts are left.";
+    return tr(T::SesNoAttemptsLeft);
   }
   if (m_reconnectPrompt && m_reconnectPrompt->isCounting()) {
     wchar_t line[160];
-    swprintf_s(line, L"Reconnecting automatically in %u s (attempt %u of %u).",
+    swprintf_s(line, tr(T::SesReconnectIn),
                secondsLeft, m_reconnectAttemptsMade + 1, m_reconnectMaxAttempts);
     return line;
   }
-  return L"Automatic reconnection stopped.";
+  return tr(T::SesReconnectStopped);
 }
 
 std::vector<SessionStatusPanel::Button> ViewerWindow::reconnectButtons() const
@@ -1361,13 +1355,13 @@ std::vector<SessionStatusPanel::Button> ViewerWindow::reconnectButtons() const
   // As the dialog: Reconnect (focused first), Stop retrying while the
   // countdown runs, Close.
   std::vector<SessionStatusPanel::Button> buttons;
-  SessionStatusPanel::Button reconnect = { STATUS_BUTTON_RECONNECT_NOW, L"Reconnect now", true };
+  SessionStatusPanel::Button reconnect = { STATUS_BUTTON_RECONNECT_NOW, tr(T::SesReconnectNow), true };
   buttons.push_back(reconnect);
   if (m_reconnectPrompt && m_reconnectPrompt->isCounting()) {
-    SessionStatusPanel::Button stop = { STATUS_BUTTON_STOP_RETRYING, L"Stop retrying", false };
+    SessionStatusPanel::Button stop = { STATUS_BUTTON_STOP_RETRYING, tr(T::SesStopRetrying), false };
     buttons.push_back(stop);
   }
-  SessionStatusPanel::Button close = { STATUS_BUTTON_CLOSE, L"Close", false };
+  SessionStatusPanel::Button close = { STATUS_BUTTON_CLOSE, tr(T::SesClose), false };
   buttons.push_back(close);
   return buttons;
 }
@@ -1491,7 +1485,7 @@ void ViewerWindow::showPasswordRetry()
   m_statusMode = STATUS_NONE;
   StringStorage host = panelAddress();
   m_passwordPanel.show(host.getString());
-  m_passwordPanel.setError(kWrongPassword);
+  m_passwordPanel.setError(tr(T::SesWrongPassword));
   onSize(0, 0);
   if (m_dsktWnd.getHWnd() != 0) {
     ShowWindow(m_dsktWnd.getHWnd(), SW_HIDE);
@@ -1529,7 +1523,7 @@ bool ViewerWindow::showEndMessage(int icon, wchar_t glyph, bool danger, const wc
   StringStorage host = panelAddress();
   content.host = host.getString();
   content.detail = text != 0 ? text : _T("");
-  SessionStatusPanel::Button close = { STATUS_BUTTON_CLOSE, L"Close", true };
+  SessionStatusPanel::Button close = { STATUS_BUTTON_CLOSE, tr(T::SesClose), true };
   content.buttons.push_back(close);
   content.focusId = STATUS_BUTTON_CLOSE;
   content.escapeId = STATUS_BUTTON_CLOSE;
@@ -1546,20 +1540,20 @@ void ViewerWindow::showAuthErrorPanel()
   content.icon = IDR_LUCIDE_CIRCLE_ALERT;
   content.glyph = kGlyphError;
   content.danger = true;
-  content.title = L"Authentication failed";
+  content.title = tr(T::SesAuthFailed);
   StringStorage host = panelAddress();
   content.host = host.getString();
   content.detail = m_error.getMessage();
   if (m_conData->isIncoming()) {
     // Nothing to retry: the remote computer connected to this one.
-    SessionStatusPanel::Button close = { STATUS_BUTTON_CLOSE, L"Close", true };
+    SessionStatusPanel::Button close = { STATUS_BUTTON_CLOSE, tr(T::SesClose), true };
     content.buttons.push_back(close);
     content.focusId = STATUS_BUTTON_CLOSE;
     content.escapeId = STATUS_BUTTON_CLOSE;
   } else {
     // Retry and Cancel, as the message box.
-    SessionStatusPanel::Button retry = { STATUS_BUTTON_RETRY, L"Retry", true };
-    SessionStatusPanel::Button cancel = { STATUS_BUTTON_CANCEL, L"Cancel", false };
+    SessionStatusPanel::Button retry = { STATUS_BUTTON_RETRY, tr(T::SesRetry), true };
+    SessionStatusPanel::Button cancel = { STATUS_BUTTON_CANCEL, tr(T::SesCancel), false };
     content.buttons.push_back(retry);
     content.buttons.push_back(cancel);
     content.focusId = STATUS_BUTTON_RETRY;
@@ -1598,9 +1592,9 @@ void ViewerWindow::setConnectionState(ConnectionState state)
 const TCHAR *ViewerWindow::connectionStateLabel() const
 {
   switch (m_connectionState) {
-  case STATE_CONNECTING: return _T("Connecting...");
-  case STATE_CONNECTED: return _T("Connected");
-  default: return _T("Disconnected");
+  case STATE_CONNECTING: return tr(T::SesStateConnecting);
+  case STATE_CONNECTED: return tr(T::SesStateConnected);
+  default: return tr(T::SesStateDisconnected);
   }
 }
 
@@ -1641,9 +1635,9 @@ bool ViewerWindow::offerReconnect(bool sessionWasEstablished, const StringStorag
   bool autoRetry = policy.canRetryAutomatically(attemptsMade);
   StringStorage instruction;
   if (sessionWasEstablished) {
-    instruction.setString(_T("The connection to the remote computer was lost."));
+    instruction.setString(tr(T::SesLostInstruction));
   } else {
-    instruction.format(_T("Reconnection attempt %u failed."), attemptsMade);
+    instruction.format(tr(T::SesAttemptFailedInstruction), attemptsMade);
   }
   if (m_statusPanelReady && m_statusPanel.getHWnd() != 0) {
     // The prompt inside the tab: the decision comes later from the panel
@@ -1661,10 +1655,10 @@ bool ViewerWindow::offerReconnect(bool sessionWasEstablished, const StringStorag
     content.glyph = sessionWasEstablished ? kGlyphNoWifi : kGlyphRefresh;
     content.danger = false;
     if (sessionWasEstablished) {
-      content.title = L"Connection lost";
+      content.title = tr(T::SesConnectionLost);
     } else {
       wchar_t title[96];
-      swprintf_s(title, L"Reconnection attempt %u failed", attemptsMade);
+      swprintf_s(title, tr(T::SesAttemptFailed), attemptsMade);
       content.title = title;
     }
     StringStorage host = panelAddress();
@@ -1681,7 +1675,7 @@ bool ViewerWindow::offerReconnect(bool sessionWasEstablished, const StringStorag
 
   StringStorage details = *reason;
   if (!autoRetry) {
-    details.appendString(_T("\n\nNo automatic attempts are left."));
+    details.appendString(tr(T::SesNoAttemptsLeftDetail));
   }
   HWND owner = IsWindowVisible(m_host->rootHwnd()) ? m_host->rootHwnd() : 0;
   bool reconnect = ReconnectDialog::show(owner,
@@ -1707,7 +1701,7 @@ bool ViewerWindow::onDisconnect()
     return true;
   }
   // In the tab; the session ends from its Close button.
-  if (showEndMessage(IDR_LUCIDE_WIFI_OFF, kGlyphNoWifi, false, L"Disconnected",
+  if (showEndMessage(IDR_LUCIDE_WIFI_OFF, kGlyphNoWifi, false, tr(T::SesDisconnected),
                      m_disconnectMessage.getString())) {
     return true;
   }
@@ -1768,7 +1762,7 @@ bool ViewerWindow::onError()
   }
   // In the tab; the session ends from its Close button.
   if (showEndMessage(IDR_LUCIDE_CIRCLE_ALERT, kGlyphError, true,
-                     m_isConnected ? L"Connection error" : L"Could not connect",
+                     m_isConnected ? tr(T::SesConnectionError) : tr(T::SesCouldNotConnect),
                      m_error.getMessage())) {
     return true;
   }
@@ -2140,10 +2134,52 @@ void ViewerWindow::updateToolbar()
 
 namespace {
 
+// The text of a command of the toolbar menus (Special keys, More) in the
+// language of the interface; T::Count for a command that has none (its
+// resource string is used). The system menu keeps the resource strings.
+T commandText(UINT id)
+{
+  switch (id) {
+  case IDS_TB_NEWCONNECTION:
+    return T::MenuNewConnection;
+  case IDS_TB_SAVESESSION:
+    return T::MenuSaveSession;
+  case IDS_TB_CONNOPTIONS:
+    return T::MenuConnOptions;
+  case IDS_TB_CONNINFO:
+    return T::MenuConnInfo;
+  case IDS_TB_CTRLESC:
+    return T::MenuCtrlEsc;
+  case IDS_TB_CTRLALTDEL:
+    return T::MenuCtrlAltDel;
+  case IDS_TB_CTRL:
+    return T::MenuCtrl;
+  case IDS_TB_ALT:
+    return T::MenuAlt;
+  case IDS_TB_RELEASE_KEYBOARD:
+    return T::MenuReleaseKeyboard;
+  case IDS_TB_TOOLBAR:
+    return T::MenuToolbar;
+  case IDS_TB_CONFIGURATION:
+    return T::MenuConfiguration;
+  case IDS_CHECK_FOR_UPDATES:
+    return T::MenuCheckUpdates;
+  case IDS_ABOUT_VIEWER:
+    return T::MenuAbout;
+  default:
+    return T::Count;
+  }
+}
+
 void appendCommand(HMENU menu, UINT id, bool enabled = true, bool checked = false)
 {
   StringStorage text;
-  ResourceLoader::getInstance()->loadString(id, &text);
+  T translated = commandText(id);
+  if (translated != T::Count) {
+    text.setString(tr(translated));
+  } else {
+    ResourceLoader::getInstance()->loadString(id, &text);
+  }
   AppendMenu(menu, MF_STRING | (enabled ? 0 : MF_GRAYED) | (checked ? MF_CHECKED : 0),
              id, text.getString());
 }
@@ -2155,9 +2191,9 @@ HMENU ViewerWindow::createMonitorMenu()
   // The monitors may have changed since the last WM_DISPLAYCHANGE.
   refreshMonitorMenu();
   HMENU menu = CreatePopupMenu();
-  AppendMenu(menu, MF_STRING, 0xA810, _T("Full screen on the current monitor"));
+  AppendMenu(menu, MF_STRING, 0xA810, tr(T::SesMonitorCurrent));
   AppendMenu(menu, MF_STRING | (m_isFullScr && m_spanMonitors ? MF_CHECKED : 0),
-             0xA800, _T("Full screen across all monitors"));
+             0xA800, tr(T::SesMonitorAll));
   AppendMenu(menu, MF_SEPARATOR, 0, 0);
   for (size_t i = 0; i < m_fullscreenMonitors.size(); i++) {
     MONITORINFOEX info;
@@ -2166,10 +2202,10 @@ HMENU ViewerWindow::createMonitorMenu()
       continue;
     }
     StringStorage label;
-    label.format(_T("Monitor %u (%d x %d)%s"), (unsigned)i + 1,
+    label.format(tr(T::SesMonitorItem), (unsigned)i + 1,
                  (int)(info.rcMonitor.right - info.rcMonitor.left),
                  (int)(info.rcMonitor.bottom - info.rcMonitor.top),
-                 (info.dwFlags & MONITORINFOF_PRIMARY) != 0 ? _T(", primary") : _T(""));
+                 (info.dwFlags & MONITORINFOF_PRIMARY) != 0 ? tr(T::SesMonitorPrimary) : _T(""));
     bool selected = m_isFullScr && !m_spanMonitors &&
                     m_fullscreenMonitors[i] == m_fullscreenMonitor;
     AppendMenu(menu, MF_STRING | (selected ? MF_CHECKED : 0), 0xA000 + i * 16,
@@ -2183,7 +2219,7 @@ HMENU ViewerWindow::createSpecialKeysMenu()
   bool canType = m_isConnected && !m_keyboardReleased && !m_conConf->isViewOnly();
   HMENU menu = CreatePopupMenu();
   appendCommand(menu, IDS_TB_CTRLESC, canType);
-  AppendMenu(menu, MF_STRING | (canType ? 0 : MF_GRAYED), ID_SEND_WIN_KEY, _T("Send Win key"));
+  AppendMenu(menu, MF_STRING | (canType ? 0 : MF_GRAYED), ID_SEND_WIN_KEY, tr(T::SesSendWinKey));
   appendCommand(menu, IDS_TB_CTRLALTDEL, canType);
   AppendMenu(menu, MF_SEPARATOR, 0, 0);
   appendCommand(menu, IDS_TB_CTRL, canType, canType && m_dsktWnd.getCtrlState());
@@ -2324,9 +2360,9 @@ StringStorage ViewerWindow::formatWindowTitle() const
 {
   StringStorage windowName = formatWindowName();
   if (m_connectionState == STATE_CONNECTING) {
-    windowName.appendString(_T(" (connecting...)"));
+    windowName.appendString(tr(T::SesTitleConnecting));
   } else if (m_connectionState == STATE_DISCONNECTED) {
-    windowName.appendString(_T(" (disconnected)"));
+    windowName.appendString(tr(T::SesTitleDisconnected));
   }
   return windowName;
 }
