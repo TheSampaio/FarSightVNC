@@ -343,7 +343,7 @@ void TitleBar::paint(ChromeRenderer *renderer, bool active, bool maximized) cons
   float h = height();
   ThemeColor text = active ? theme.text : theme.mutedText;
 
-  renderer->fillRect(D2D1::RectF(0.0f, 0.0f, m_width, h), theme.surface);
+  renderer->fillRect(D2D1::RectF(0.0f, 0.0f, m_width, h), theme.titleBar);
   // Separator between the bar and the content, one pixel thick.
   float line = renderer->pixelsToDips(1);
   renderer->fillRect(D2D1::RectF(0.0f, h - line, m_width, h), theme.border);

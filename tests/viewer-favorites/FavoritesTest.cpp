@@ -71,6 +71,8 @@ void testOnlineProbeSchedule(void (*check)(bool, const char *));
 void testHomeCardText(void (*check)(bool, const char *));
 // HomeListsTest.cpp.
 void testHomeLists(void (*check)(bool, const char *));
+// ThemeContrastTest.cpp.
+void testThemeContrast(void (*check)(bool, const char *));
 // ReconnectPromptStateTest.cpp.
 void testReconnectPromptState(void (*check)(bool, const char *));
 
@@ -337,6 +339,7 @@ int main()
   testOnlineProbeSchedule(check);
   testHomeCardText(check);
   testHomeLists(check);
+  testThemeContrast(check);
   testReconnectPromptState(check);
   printf("viewer-favorites-test: %d passed, %d failed\n", g_passed, g_failed);
   return g_failed == 0 ? 0 : 1;
