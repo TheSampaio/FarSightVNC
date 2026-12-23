@@ -18,10 +18,10 @@
 //
 
 // Deterministic test for the tab shortcuts of a shell window
-// (tvnviewer/shell/ShellShortcuts.h): which key combinations open, close and
+// (viewer/shell/ShellShortcuts.h): which key combinations open, close and
 // switch tabs, and which ones are left alone.
 
-#include "tvnviewer/shell/ShellShortcuts.h"
+#include "viewer/shell/ShellShortcuts.h"
 
 using fsv::shell::TabShortcut;
 using fsv::shell::tabShortcutFromKey;

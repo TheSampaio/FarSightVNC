@@ -18,9 +18,9 @@
 //
 
 // Deterministic test of the texts of the Home host cards
-// (tvnviewer/shell/HomeCardText.h).
+// (viewer/shell/HomeCardText.h).
 
-#include "tvnviewer/shell/HomeCardText.h"
+#include "viewer/shell/HomeCardText.h"
 
 using fsv::shell::relativeTimeText;
 

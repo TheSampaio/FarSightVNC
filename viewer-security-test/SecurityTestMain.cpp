@@ -65,7 +65,7 @@ void runRfbLimitsTests(int *passed, int *failed);
 void runFrameBufferRaiiTests(int *passed, int *failed);
 
 // PasswordPromptTest.cpp: the password prompt hand-off between the connection
-// and window threads (tvnviewer/PasswordPromptBroker.h).
+// and window threads (viewer/PasswordPromptBroker.h).
 void runPasswordPromptTests(int *passed, int *failed);
 
 int main()

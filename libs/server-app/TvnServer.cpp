@@ -32,7 +32,7 @@
 
 #include "thread/GlobalMutex.h"
 
-#include "tvnserver/resource.h"
+#include "server/resource.h"
 
 #include "wsconfig/TvnLogFilename.h"
 
@@ -48,7 +48,7 @@
 #include "control-app/TransportFactory.h"
 #include "control-app/ControlPipeName.h"
 
-#include "tvnserver/BuildTime.h"
+#include "server/BuildTime.h"
 
 #include <crtdbg.h>
 #include <time.h>

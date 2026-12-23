@@ -17,11 +17,11 @@
 // 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 //
 
-// Deterministic test for the tabs of a shell window (tvnviewer/shell/
+// Deterministic test for the tabs of a shell window (viewer/shell/
 // TabModel.h): insertion after the active tab, removal and the choice of the
 // next active tab, replacement, activation and cycling. No window is created.
 
-#include "tvnviewer/shell/TabModel.h"
+#include "viewer/shell/TabModel.h"
 
 #include <memory>
 #include <string>

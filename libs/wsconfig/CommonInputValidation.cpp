@@ -28,7 +28,7 @@
 
 #include "gui/BalloonTip.h"
 
-#include "tvnserver/resource.h"
+#include "server/resource.h"
 
 #include "UIDataAccess.h"
 

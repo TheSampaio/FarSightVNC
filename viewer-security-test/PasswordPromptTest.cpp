@@ -18,14 +18,14 @@
 //
 
 // Tests of the password prompt hand-off between the connection thread and
-// the window thread (tvnviewer/PasswordPromptBroker.h): Connect, Cancel, a
+// the window thread (viewer/PasswordPromptBroker.h): Connect, Cancel, a
 // window that is gone, the session view closing while the prompt waits, stale
 // notifications, two sessions at once and the wiping of the password. Real
 // threads, no window; every wait has a time limit so a broken broker fails
 // instead of hanging the run.
 
 #include "viewer-security-test/SecurityTestHarness.h"
-#include "tvnviewer/PasswordPromptBroker.h"
+#include "viewer/PasswordPromptBroker.h"
 
 #include <atomic>
 #include <chrono>

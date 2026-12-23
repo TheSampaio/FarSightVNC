@@ -24,7 +24,7 @@
 
 #include "AboutDialog.h"
 
-#include "tvnserver/resource.h"
+#include "server/resource.h"
 
 #include "win-system/Shell.h"
 #include "win-system/VersionInfo.h"
@@ -32,7 +32,7 @@
 
 #include "gui/Control.h"
 
-#include "tvnserver/BuildTime.h"
+#include "server/BuildTime.h"
 
 AboutDialog::AboutDialog()
 : BaseDialog(IDD_ABOUT_DIALOG)

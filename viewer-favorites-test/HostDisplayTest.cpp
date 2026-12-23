@@ -18,10 +18,10 @@
 //
 
 // Deterministic test of how a computer is named on the Home cards, in the
-// titles and in the panels (tvnviewer/shell/HostDisplay.h): label, machine
+// titles and in the panels (viewer/shell/HostDisplay.h): label, machine
 // name (ServerInit or reverse DNS) and host. No window or registry is used.
 
-#include "tvnviewer/shell/HostDisplay.h"
+#include "viewer/shell/HostDisplay.h"
 
 using namespace fsv::shell;
 

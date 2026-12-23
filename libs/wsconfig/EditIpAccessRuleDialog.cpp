@@ -22,7 +22,7 @@
 //-------------------------------------------------------------------------
 //
 
-#include "tvnserver/resource.h"
+#include "server/resource.h"
 #include "EditIpAccessRuleDialog.h"
 #include "util/StringParser.h"
 #include "util/AnsiStringStorage.h"

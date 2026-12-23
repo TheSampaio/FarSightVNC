@@ -23,7 +23,7 @@
 //
 
 #include "ChangePasswordDialog.h"
-#include "tvnserver/resource.h"
+#include "server/resource.h"
 
 #include "server-config/ServerConfig.h"
 

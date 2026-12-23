@@ -29,7 +29,7 @@
 
 #include "SetPasswordsDialog.h"
 
-#include "tvnserver/resource.h"
+#include "server/resource.h"
 #include "util/AnsiStringStorage.h"
 
 SetPasswordsDialog::SetPasswordsDialog(bool initStateOfUseRfbAuth,

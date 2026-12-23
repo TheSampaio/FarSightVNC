@@ -59,7 +59,7 @@
 
 #include "network/socket/WindowsSocket.h"
 
-#include "tvnserver/resource.h"
+#include "server/resource.h"
 
 #include "wsconfig/ConfigDialog.h"
 #include "util/AnsiStringStorage.h"

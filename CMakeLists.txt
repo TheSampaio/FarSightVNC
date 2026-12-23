@@ -56,9 +56,10 @@ set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY "${FSV_BIN_DIR}")
 
 set(FSV_ROOT "${CMAKE_CURRENT_SOURCE_DIR}")
 # Include roots: the code includes headers by project folder, as in
-# "network/socket/SocketIPv4.h", so every folder that holds projects is a root.
-# The repository root stays last for "vendor/zlib/zlib.h".
-set(FSV_INCLUDE_ROOTS "${FSV_ROOT}/libs" "${FSV_ROOT}")
+# "network/socket/SocketIPv4.h" (libs/) or "viewer/resource.h" (apps/), so
+# every folder that holds projects is a root. The repository root stays last
+# for "vendor/zlib/zlib.h".
+set(FSV_INCLUDE_ROOTS "${FSV_ROOT}/libs" "${FSV_ROOT}/apps" "${FSV_ROOT}")
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 include(FsvTargets)
 
@@ -101,11 +102,11 @@ add_subdirectory(libs/server-app)
 add_subdirectory(libs/control-app)
 
 # Applications.
-add_subdirectory(tvnviewer)
-add_subdirectory(tvnserver)
-add_subdirectory(screen-hooks)
-add_subdirectory(hookldr)
-add_subdirectory(setup-helper)
+add_subdirectory(apps/viewer)
+add_subdirectory(apps/server)
+add_subdirectory(apps/screen-hooks)
+add_subdirectory(apps/hookldr)
+add_subdirectory(apps/setup-helper)
 add_subdirectory(viewer-keyboard-test)
 add_subdirectory(viewer-input-queue-test)
 add_subdirectory(viewer-favorites-test)
@@ -116,5 +117,5 @@ add_subdirectory(viewer-keysym-test)
 # hold the identity constants and the default ports straight into the test
 # executable (see its CMakeLists.txt).
 add_subdirectory(server-identity-test)
-add_subdirectory(farsight-updater)
+add_subdirectory(apps/updater)
 add_subdirectory(updater-test)

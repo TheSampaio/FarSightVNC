@@ -27,7 +27,7 @@
 #include "util/winhdr.h"
 #include "util/StringTable.h"
 
-#include "tvnserver/resource.h"
+#include "server/resource.h"
 
 TvnServerHelp::TvnServerHelp()
 {

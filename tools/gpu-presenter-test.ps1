@@ -21,10 +21,10 @@ $exe = Join-Path $buildDir 'gpu-presenter-test.exe'
 $response = Join-Path $buildDir 'compile.rsp'
 $driver = Join-Path $buildDir 'compile.cmd'
 $argsLines = @('/nologo', '/EHsc', '/O2', '/MT', '/W3', '/DWIN32', '/DNDEBUG',
-  '/DUNICODE', '/D_UNICODE', '/D_WIN32_WINNT=0x0601', "/I`"$repo\libs`"", "/I`"$repo`"",
+  '/DUNICODE', '/D_UNICODE', '/D_WIN32_WINNT=0x0601', "/I`"$repo\libs`"", "/I`"$repo\apps`"", "/I`"$repo`"",
   "/Fo`"$buildDir\\`"", "/Fe`"$exe`"",
   "`"$(Join-Path $PSScriptRoot 'gpu-presenter-test.cpp')`"",
-  "`"$(Join-Path $repo 'tvnviewer\GpuPresenter.cpp')`"", '/link',
+  "`"$(Join-Path $repo 'apps\viewer\GpuPresenter.cpp')`"", '/link',
   '/SUBSYSTEM:CONSOLE', "/LIBPATH:`"$libDir`"")
 $argsLines += $libraries | ForEach-Object { "$_.lib" }
 $argsLines += @('user32.lib', 'gdi32.lib', 'advapi32.lib', 'ole32.lib', 'shell32.lib', 'ws2_32.lib', 'winmm.lib', 'version.lib')

@@ -40,7 +40,7 @@
 #include "control-app/ControlApplication.h"
 #include "control-app/ControlCommandLine.h"
 
-#include "tvnserver/resource.h"
+#include "server/resource.h"
 #include "server-app/CrashHook.h"
 #include "server-app/NamingDefs.h"
 

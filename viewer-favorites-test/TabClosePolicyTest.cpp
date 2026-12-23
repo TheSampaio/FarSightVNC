@@ -18,9 +18,9 @@
 //
 
 // Deterministic test of what the tabs do when a session goes away
-// (tvnviewer/shell/TabClosePolicy.h). No window is created.
+// (viewer/shell/TabClosePolicy.h). No window is created.
 
-#include "tvnviewer/shell/TabClosePolicy.h"
+#include "viewer/shell/TabClosePolicy.h"
 
 using fsv::shell::afterSessionClosed;
 using fsv::shell::AfterSessionClosed;

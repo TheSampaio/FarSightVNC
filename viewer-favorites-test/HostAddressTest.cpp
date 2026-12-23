@@ -18,9 +18,9 @@
 //
 
 // Deterministic test of the host addresses of the Home page
-// (tvnviewer/shell/HostAddress.h). No window or registry is used.
+// (viewer/shell/HostAddress.h). No window or registry is used.
 
-#include "tvnviewer/shell/HostAddress.h"
+#include "viewer/shell/HostAddress.h"
 
 using fsv::shell::homeFieldHost;
 

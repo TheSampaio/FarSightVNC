@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Modified for FarSightVNC on 2026-11-02: native GPU presentation and GDI fallback regression test.
 // Uses its own window only; no network, registry writes or input injection.
-#include "tvnviewer/GpuPresenter.h"
+#include "viewer/GpuPresenter.h"
 #include <d3d11.h>
 #include <stdio.h>
 #include <vector>

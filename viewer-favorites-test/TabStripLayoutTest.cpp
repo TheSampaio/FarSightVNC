@@ -18,12 +18,12 @@
 //
 
 // Deterministic test for the geometry of the tab strip of the title bar
-// (tvnviewer/shell/TabStripLayout.h): the width shared by the tabs, the "+"
+// (viewer/shell/TabStripLayout.h): the width shared by the tabs, the "+"
 // slot after them, the tabs that fit when the strip is short (always
 // including the active one) and the hit tests of a tab and of its close
 // button. No window is created.
 
-#include "tvnviewer/shell/TabStripLayout.h"
+#include "viewer/shell/TabStripLayout.h"
 
 namespace {
 

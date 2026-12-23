@@ -22,7 +22,7 @@
 //-------------------------------------------------------------------------
 //
 
-#include "tvnserver/resource.h"
+#include "server/resource.h"
 #include "AdministrationConfigDialog.h"
 #include "CommonInputValidation.h"
 #include "UIDataAccess.h"

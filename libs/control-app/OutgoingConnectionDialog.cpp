@@ -29,7 +29,7 @@
 
 #include "OutgoingConnectionDialog.h"
 
-#include "tvnserver/resource.h"
+#include "server/resource.h"
 
 OutgoingConnectionDialog::OutgoingConnectionDialog()
 : BaseDialog(IDD_OUTGOING_CONN),

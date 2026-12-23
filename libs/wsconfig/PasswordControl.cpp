@@ -30,7 +30,7 @@
 
 #include "ChangePasswordDialog.h"
 
-#include "tvnserver/resource.h"
+#include "server/resource.h"
 
 PasswordControl::PasswordControl(Control *changeButton, Control *unsetButton)
 : m_enabled(true), 

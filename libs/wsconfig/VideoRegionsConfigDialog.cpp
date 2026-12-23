@@ -22,7 +22,7 @@
 //-------------------------------------------------------------------------
 //
 
-#include "tvnserver/resource.h"
+#include "server/resource.h"
 #include "VideoRegionsConfigDialog.h"
 #include "ConfigDialog.h"
 #include "UIDataAccess.h"

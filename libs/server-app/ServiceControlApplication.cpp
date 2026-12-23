@@ -29,7 +29,7 @@
 #include "util/StringTable.h"
 #include "server-app/NamingDefs.h"
 
-#include "tvnserver/resource.h"
+#include "server/resource.h"
 
 #include "WsConfigRunner.h"
 #include "TvnServerHelp.h"

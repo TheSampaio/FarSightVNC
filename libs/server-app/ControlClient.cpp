@@ -41,7 +41,7 @@
 
 #include "win-system/WTS.h"
 
-#include "tvnserver/resource.h"
+#include "server/resource.h"
 
 #include "util/AnsiStringStorage.h"
 #include "util/MemUsage.h"

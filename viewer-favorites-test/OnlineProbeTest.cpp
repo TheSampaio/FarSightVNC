@@ -18,9 +18,9 @@
 //
 
 // Deterministic test of the schedule of the online probes of the Home page
-// (tvnviewer/shell/OnlineProbeSchedule.h). No socket is opened.
+// (viewer/shell/OnlineProbeSchedule.h). No socket is opened.
 
-#include "tvnviewer/shell/OnlineProbeSchedule.h"
+#include "viewer/shell/OnlineProbeSchedule.h"
 
 using fsv::shell::ProbeRounds;
 using fsv::shell::ProbeTrigger;

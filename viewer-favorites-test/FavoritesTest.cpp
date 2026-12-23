@@ -36,8 +36,8 @@
 // touched: load() and save() are not called.
 
 #include "client-config/ConnectionFavorites.h"
-#include "tvnviewer/FullScreenToolbarLogic.h"
-#include "tvnviewer/ReconnectPolicy.h"
+#include "viewer/FullScreenToolbarLogic.h"
+#include "viewer/ReconnectPolicy.h"
 
 #include <stdio.h>
 #include <vector>

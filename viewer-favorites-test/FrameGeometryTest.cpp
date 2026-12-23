@@ -18,10 +18,10 @@
 //
 
 // Deterministic test of the rectangle of the framed window
-// (tvnviewer/shell/FrameGeometry.h): the work area, inset on the edges that
+// (viewer/shell/FrameGeometry.h): the work area, inset on the edges that
 // hold an auto-hide taskbar. No window is created.
 
-#include "tvnviewer/shell/FrameGeometry.h"
+#include "viewer/shell/FrameGeometry.h"
 
 using fsv::shell::framedRect;
 

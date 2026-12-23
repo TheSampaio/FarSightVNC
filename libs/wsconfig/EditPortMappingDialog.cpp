@@ -22,7 +22,7 @@
 //-------------------------------------------------------------------------
 //
 
-#include "tvnserver/resource.h"
+#include "server/resource.h"
 #include "EditPortMappingDialog.h"
 
 #include "util/StringParser.h"

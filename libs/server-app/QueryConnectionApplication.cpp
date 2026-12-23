@@ -33,7 +33,7 @@
 #include "win-system/Process.h"
 #include "win-system/WinCommandLineArgs.h"
 #include "util/ResourceLoader.h"
-#include "tvnserver/resource.h"
+#include "server/resource.h"
 #include "server-app/NamingDefs.h"
 
 QueryConnectionApplication::QueryConnectionApplication(HINSTANCE hInstance,

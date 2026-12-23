@@ -33,7 +33,7 @@
 #include "server-app/NamingDefs.h"
 #include "win-system/WinCommandLineArgs.h"
 
-#include "tvnserver/resource.h"
+#include "server/resource.h"
 
 #include "win-system/RegistryKey.h"
 

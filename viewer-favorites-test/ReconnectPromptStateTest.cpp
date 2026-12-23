@@ -18,10 +18,10 @@
 //
 
 // Deterministic test of the decision of the reconnect prompt
-// (tvnviewer/ReconnectPromptState.h): countdown, Stop retrying, Reconnect
+// (viewer/ReconnectPromptState.h): countdown, Stop retrying, Reconnect
 // now, Close and the tick counter wrap. No window is created.
 
-#include "tvnviewer/ReconnectPromptState.h"
+#include "viewer/ReconnectPromptState.h"
 
 // Called by main() of FavoritesTest.cpp with its check().
 void testReconnectPromptState(void (*check)(bool, const char *))

@@ -19,11 +19,11 @@
 
 
 // Deterministic test for the geometry of the scrolling host list of the Home
-// page (tvnviewer/shell/HomeLayout.h): scroll clamping, the viewport height
+// page (viewer/shell/HomeLayout.h): scroll clamping, the viewport height
 // in short windows, list coordinates at a scroll offset, keeping a row
 // visible and the scrollbar thumb. No window is created.
 
-#include "tvnviewer/shell/HomeLayout.h"
+#include "viewer/shell/HomeLayout.h"
 
 using fsv::shell::HomeListGeometry;
 

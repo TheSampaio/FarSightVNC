@@ -23,7 +23,7 @@
 
   COSMETIC (reported, does not fail)
     User-visible text and version metadata, which today still come from
-    tvnserver/tvnserver.rc and from the "Based on TightVNC" attribution. These
+    apps/server/tvnserver.rc and from the "Based on TightVNC" attribution. These
     are a later task (the .rc files are UTF-16 LE and are deliberately left
     alone); they cost the owner nothing but a wrong label.
 

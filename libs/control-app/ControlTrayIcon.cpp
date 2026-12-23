@@ -37,7 +37,7 @@
 #include "util/StringTable.h"
 #include "util/MacroCommand.h"
 
-#include "tvnserver/resource.h"
+#include "server/resource.h"
 
 #include <crtdbg.h>
 

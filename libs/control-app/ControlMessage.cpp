@@ -33,7 +33,7 @@
 #include "server-app/NamingDefs.h"
 #include "file/WinFile.h"
 
-#include "tvnserver/resource.h"
+#include "server/resource.h"
 
 #include <crtdbg.h>
 

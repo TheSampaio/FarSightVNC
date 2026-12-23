@@ -27,7 +27,7 @@
 #include "FileInfoListView.h"
 #include "gui/DpiUtils.h"
 #include "util/DateTime.h"
-#include "tvnviewer/resource.h"
+#include "viewer/resource.h"
 #include "util/ResourceLoader.h"
 #include <crtdbg.h>
 #include <stdio.h>
