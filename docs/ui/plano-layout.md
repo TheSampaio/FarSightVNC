@@ -21,13 +21,13 @@ Base técnica: continua Win32/C++20. A chrome é desenhada com Direct2D/DirectWr
 - Toolbar: comctl com `IDB_TOOLBAR`.
 - Gancho de teclado: registrado em `WM_ACTIVATE`. `onHookProc` exige `GetForegroundWindow()==getHWnd()`.
 - Tela cheia: muda o estilo da própria janela de topo. `FullScreenToolbar` é um popup comctl.
-- DPI: PerMonitorV2; `onDpiChanged` está em `ViewerWindow`. `util/winhdr.h` força `WINVER 0x0501`, então as APIs novas vêm do padrão do `ReconnectDialog` ou de `GetProcAddress`.
+- DPI: PerMonitorV2; `onDpiChanged` está em `ViewerWindow`. `libs/util/winhdr.h` força `WINVER 0x0501`, então as APIs novas vêm do padrão do `ReconnectDialog` ou de `GetProcAddress`.
 - GPU: a swap chain fica no HWND do `DesktopWindow`; d3d11/d2d1 são carregados em tempo de execução.
 - Os testes dependem das classes de janela: `keyboard-e2e-test` e `phase2-test` procuram a janela de topo `TvnWindowClass` e o primeiro descendente `TvnWindowClass`; `phase2-test` manda `WM_SYSCOMMAND 0xA830` e `WM_COMMAND 215` para a janela de topo; `smoke-test` lê `MainWindowTitle`.
 
 ## Arquitetura alvo
 
-Arquivos novos em `tvnviewer/shell/` e `gui/d2d/`, todos com cabeçalho GPLv2+.
+Arquivos novos em `apps/viewer/shell/` e `libs/gui/d2d/`, todos com cabeçalho GPLv2+.
 
 - **`ShellWindow`** (classe **`TvnWindowClass`**, para preservar os testes): a moldura.
   - Barra de título própria: DWM, `WM_NCCALCSIZE`, `WM_NCHITTEST` com `HTMAXBUTTON` para o Snap Layouts.
@@ -45,8 +45,8 @@ Arquivos novos em `tvnviewer/shell/` e `gui/d2d/`, todos com cabeçalho GPLv2+.
   - Área de transferência e transferência de arquivos.
   - Menu "⋯" com o `ViewerMenu` atual.
   - À direita, a área de conexão com placeholders de latência e cadeado.
-- **`ChromeRenderer`** (`gui/d2d/`): fábricas D2D/DWrite, fontes e `drawGlyph()`. Nesta fase usa texto como placeholder; na fase 2 passa a SVG via `ID2D1DeviceContext5`, que é opcional no Win10 1703+.
-- **`ThemeTokens`** (`gui/d2d/ThemeTokens.h`): cores, raios, alturas e espaçamentos. Por enquanto só os valores claros; a fase 3 acrescenta os escuros.
+- **`ChromeRenderer`** (`libs/gui/d2d/`): fábricas D2D/DWrite, fontes e `drawGlyph()`. Nesta fase usa texto como placeholder; na fase 2 passa a SVG via `ID2D1DeviceContext5`, que é opcional no Win10 1703+.
+- **`ThemeTokens`** (`libs/gui/d2d/ThemeTokens.h`): cores, raios, alturas e espaçamentos. Por enquanto só os valores claros; a fase 3 acrescenta os escuros.
 - **`HomePage`**: tela inicial no lugar do `LoginDialog`.
   - Campo de endereço nativo (por IME e acessibilidade) e botão Conectar.
   - Recentes e favoritos (`ConnectionFavorites::buildHostList`).
@@ -77,7 +77,7 @@ Toda fatia verifica:
 - A partir da fatia 3, também com `-renderer=gpu`.
 
 1. **refactor**: interface `SessionHost` + `LegacyFrameHost` com o comportamento atual (sem mudança visível).
-2. **feat**: `ThemeTokens` + `ChromeRenderer` (d2d1/dwrite/dwmapi no vcxproj e no CMake), ainda sem uso.
+2. **feat**: `ThemeTokens` + `ChromeRenderer` (d2d1/dwrite/dwmapi no CMake), ainda sem uso.
 3. **feat**: `ShellWindow` com moldura nativa, hospedando o `ViewerWindow` filho. Inclui gancho, foco, aceleradores, `WM_COMMAND`/`SYSCOMMAND` e a regra de encerramento. É a fatia crítica.
 4. **feat**: tela cheia e DPI na shell; reconexão na mesma shell.
 5. **feat**: barra de título própria e aba única. *Revisão visual do dono.*

@@ -1,7 +1,7 @@
 # FarSightVNC auto-updater — design
 
 Status: approved for implementation; first released in v1.0.0a. Owner of this document: the updater work stream.
-Public interfaces: `updater-lib/*.h` (the contract; change them only through the manager).
+Public interfaces: `libs/updater/*.h` (the contract; change them only through the manager).
 
 ## Goals and non-goals
 
@@ -42,7 +42,7 @@ Why a separate updater exe: the files must be replaced after the viewer exits, t
 
 - A SHA-256 published next to the zip on the same release is not proof of authenticity: anyone who can change the release can change both.
 - There is no Authenticode certificate, so neither publisher signatures nor WinVerifyTrust are available.
-- **Chosen:** a signed manifest using ECDSA P-256 over SHA-256, verified with Windows CNG. The public key is compiled in (`updater-lib/TrustedKeys.cpp`). The private key stays offline with the owner (`%USERPROFILE%\.farsightvnc-signing\`), never in the repository.
+- **Chosen:** a signed manifest using ECDSA P-256 over SHA-256, verified with Windows CNG. The public key is compiled in (`libs/updater/TrustedKeys.cpp`). The private key stays offline with the owner (`%USERPROFILE%\.farsightvnc-signing\`), never in the repository.
 - This is minisign-like. It needs no new dependency and no new infrastructure, only the PowerShell signing script.
 - The manifest pins the package and every installed file by size and SHA-256.
 - The manifest is verified before it is parsed.
@@ -61,8 +61,8 @@ Why a separate updater exe: the files must be replaced after the viewer exits, t
   LICENSE.txt
   README.txt
   ```
-  FarSightVNC is 64-bit only (Windows 10/11 x64): there is no 32-bit distribution. The project and directory names in the repository (`tvnviewer/`, `farsight-updater/`) and the MSBuild output folders `build\bin\x64\<Config>\` are unchanged; only the output file names and the distribution layout use the names above.
-- `farsightvnc-update.manifest`: the grammar is in `updater-lib/Manifest.h`.
+  FarSightVNC is 64-bit only (Windows 10/11 x64): there is no 32-bit distribution. The CMake target names (`tvnviewer`, `farsight-updater`; the folders are now `apps/viewer/` and `apps/updater/`) and the output folders `build\bin\x64\<Config>\` are unchanged; only the output file names and the distribution layout use the names above.
+- `farsightvnc-update.manifest`: the grammar is in `libs/updater/Manifest.h`.
 - `farsightvnc-update.manifest.sig`: a raw 64-byte P1363 signature over the exact manifest bytes.
 
 ## Version and channel rules (`Releases.h`)
@@ -120,7 +120,7 @@ Why a separate updater exe: the files must be replaced after the viewer exits, t
    - copy `fsvncupdater.exe` from the viewer folder to `<state>\bin\` (if it is missing there, use the verified staged copy `pending\files\fsvncupdater.exe`);
    - launch it detached:
      `fsvncupdater.exe --protocol 1 --install --state "<stateDir>" --viewer "<full path of fsvncviewer.exe>" --arch x64 --parent-pid <pid> [--relaunch]`
-   - The grammar is parsed by `updater-lib/UpdaterCommandLine.h` (covered by updater-test). `--relaunch` together with `--elevated` is refused.
+   - The grammar is parsed by `libs/updater/UpdaterCommandLine.h` (covered by updater-test). `--relaunch` together with `--elevated` is refused.
 5. **fsvncupdater** (unelevated):
    1. take the per-root mutex `Local\FarSightVNC-Updater-<hash>` (a second instance exits);
    2. run `loadStagedUpdate`, which re-verifies the signature and file hashes;

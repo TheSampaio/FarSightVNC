@@ -34,16 +34,16 @@ Referência: especificação comunitária rfbproto (https://github.com/rfbproto/
 ## 2. Onde se encaixaria neste código
 
 ### Negociação de tipo de segurança [código]
-- `viewer-core/RemoteViewerCore.cpp`: `negotiateSecurityType()` lê a lista (`readSecurityTypeList`), escolhe com `selectSecurityType()` e escreve o escolhido. `selectSecurityType` prefere Tight (16) se habilitado, senão o primeiro tipo em que exista tratador em `m_authHandlers` ou seja `NONE`. Tipo 19 hoje cairia em "No security types supported".
-- `rfb/AuthDefs.h`: `SecurityDefs` define `INVALID/NONE/VNC/TIGHT`; é onde entraria `VENCRYPT = 19` (e os subtipos 256–262).
-- `viewer-core/AuthHandler.h`, `VncAuthenticationHandler.*`, `VncAuthentication.*`: interface `AuthHandler::authenticate(DataInputStream*, DataOutputStream*)` e a rotina DES (`vncAuthenticate`) que os subtipos `*Vnc` reutilizariam.
+- `libs/viewer-core/RemoteViewerCore.cpp`: `negotiateSecurityType()` lê a lista (`readSecurityTypeList`), escolhe com `selectSecurityType()` e escreve o escolhido. `selectSecurityType` prefere Tight (16) se habilitado, senão o primeiro tipo em que exista tratador em `m_authHandlers` ou seja `NONE`. Tipo 19 hoje cairia em "No security types supported".
+- `libs/rfb/AuthDefs.h`: `SecurityDefs` define `INVALID/NONE/VNC/TIGHT`; é onde entraria `VENCRYPT = 19` (e os subtipos 256–262).
+- `libs/viewer-core/AuthHandler.h`, `VncAuthenticationHandler.*`, `VncAuthentication.*`: interface `AuthHandler::authenticate(DataInputStream*, DataOutputStream*)` e a rotina DES (`vncAuthenticate`) que os subtipos `*Vnc` reutilizariam.
 - Após a autenticação, `RemoteViewerCore` lê `SecurityResult` (u32) e trata falha como `AuthException`.
 
 ### Abstração de transporte [código]
-- `viewer-core/TcpConnection.cpp`: cria `SocketIPv4` → `SocketStream` → `BufferedInputStream` → `RfbInputGate`/`RfbOutputGate`. `RemoteViewerCore` usa `m_input`/`m_output` (gates) para todo o protocolo, e `TcpConnection` aceita gates já prontos (ramo `m_input != 0 && m_output != 0`).
+- `libs/viewer-core/TcpConnection.cpp`: cria `SocketIPv4` → `SocketStream` → `BufferedInputStream` → `RfbInputGate`/`RfbOutputGate`. `RemoteViewerCore` usa `m_input`/`m_output` (gates) para todo o protocolo, e `TcpConnection` aceita gates já prontos (ramo `m_input != 0 && m_output != 0`).
 - Consequência: o ponto de integração limpo é um **par de streams TLS** (`TlsInputStream`/`TlsOutputStream`, ou um `TlsStream` implementando as interfaces de `io-lib`: `InputStream`/`OutputStream`) que envolva `SocketStream`, substituindo o `BufferedInputStream`/`RfbOutputGate` assentados sobre o socket depois do handshake. Hoje `m_input`/`m_output` são membros de `RemoteViewerCore` ligados no `start`; seria preciso permitir **reatribuí-los no meio da negociação** (o `m_updateRequestSender.setOutput(m_output)` na linha ~563 guarda o ponteiro e precisaria ser religado) **[inferido]**.
 - Observação importante: `BufferedInputStream` pode já ter lido bytes do socket antes do handshake TLS. O TLS deve consumir esse buffer residual primeiro, ou o handshake deve rodar sobre o socket cru antes de criar o buffer **[inferido]**.
-- Interface de usuário: pedir usuário/senha (TLSPlain/X509Plain) exige um diálogo novo em `tvnviewer/` (hoje só senha, pela `LoginDialog`) e confirmação de certificado (TOFU).
+- Interface de usuário: pedir usuário/senha (TLSPlain/X509Plain) exige um diálogo novo em `apps/viewer/` (hoje só senha, pela `LoginDialog`) e confirmação de certificado (TOFU).
 
 ## 3. Opções de biblioteca TLS (GPLv2-ou-posterior)
 
@@ -111,7 +111,7 @@ Estimativas são palpites, sem protótipo.
 
 ## O que está verificado e o que não está
 
-- **Verificado no código:** fluxo de negociação (`RemoteViewerCore::negotiateSecurityType/selectSecurityType`), tipos definidos em `rfb/AuthDefs.h`, cadeia de streams em `TcpConnection`, interface `AuthHandler`.
+- **Verificado no código:** fluxo de negociação (`RemoteViewerCore::negotiateSecurityType/selectSecurityType`), tipos definidos em `libs/rfb/AuthDefs.h`, cadeia de streams em `TcpConnection`, interface `AuthHandler`.
 - **Inferido/não verificado:** detalhes do protocolo VeNCrypt (códigos e sequência, de memória da especificação rfbproto), ausência de ADH no SChannel, licenças (conhecimento geral), esforço, viabilidade de religar gates sem efeitos colaterais, comportamento do `BufferedInputStream` residual. Nenhuma fonte online foi consultada nesta sessão; confirmar antes de decidir.
 
 ## Fontes

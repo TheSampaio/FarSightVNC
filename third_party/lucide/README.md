@@ -1,8 +1,8 @@
 # Lucide icons (vendored)
 
 Icons of [Lucide](https://lucide.dev), embedded in the viewer as `RCDATA`
-resources (`tvnviewer/tvnviewer.rc`) and drawn with Direct2D
-(`gui/d2d/SvgIcons.cpp`).
+resources (`apps/viewer/tvnviewer.rc`) and drawn with Direct2D
+(`libs/gui/d2d/SvgIcons.cpp`).
 
 - Package: `lucide-static`, version **0.468.0** (pinned).
 - Source: `https://unpkg.com/lucide-static@0.468.0/icons/<name>.svg` and
