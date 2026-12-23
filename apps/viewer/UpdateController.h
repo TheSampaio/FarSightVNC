@@ -75,6 +75,8 @@ public:
     std::wstring currentVersion;
   };
   Preferences preferences();
+  // The GitHub page that lists the releases.
+  static std::wstring releasesPageUrl();
   void setAutoCheck(bool enabled);
   void setIncludePrereleases(bool enabled);
 

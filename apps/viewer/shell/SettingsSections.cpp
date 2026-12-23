@@ -47,6 +47,8 @@
 #include "../RenderSettings.h"
 #include "../resource.h"
 
+#include <shellapi.h>
+
 #include <bitset>
 #include <ctime>
 #include <string>
@@ -131,7 +133,8 @@ enum ControlId
   CTL_FT_ALLOW,
   CTL_FT_NEVER,
   CTL_ONLINE_STATUS,
-  CTL_LANGUAGE
+  CTL_LANGUAGE,
+  CTL_RELEASES
 };
 
 std::wstring toWide(const TCHAR *text)
@@ -770,21 +773,28 @@ public:
     m_form = form;
     UpdateController::Preferences preferences = m_actions->updatePreferences();
     form->setHeading(SettingsSections::title(SETTINGS_UPDATES), tr(T::SetUpdatesSubtitle));
-    form->value(tr(T::SetInstalledVersion), preferences.available && !preferences.currentVersion.empty()
-                                        ? preferences.currentVersion.c_str()
-                                        : SettingsSections::productVersion().c_str());
+    // This version: its number, channel and the last check, then the
+    // buttons.
+    form->header(tr(T::SetThisVersion));
+    std::wstring version = preferences.available && !preferences.currentVersion.empty()
+                             ? preferences.currentVersion
+                             : SettingsSections::productVersion();
+    form->value(tr(T::SetInstalledVersion), version.c_str());
+    form->value(tr(T::SetChannel), channelOf(version));
     form->value(tr(T::SetLastCheck), lastCheckText(preferences.lastCheckUnix).c_str());
-    form->header(tr(T::SetChecks));
-    HWND autoCheck = form->checkBox(CTL_AUTO_CHECK, tr(T::SetAutoCheck));
-    HWND prereleases = form->checkBox(CTL_PRERELEASES, tr(T::SetPrereleases));
-    check(autoCheck, preferences.autoCheck);
-    check(prereleases, preferences.includePrereleases);
     HWND checkNow = form->button(CTL_CHECK_NOW, tr(T::SetCheckNow));
+    form->button(CTL_RELEASES, tr(T::SetOpenReleases), true);
     if (preferences.disabledByPolicy) {
       form->note(tr(T::SetUpdatesPolicy));
     } else if (!preferences.available) {
       form->note(tr(T::SetUpdatesUnavailable));
     }
+    form->header(tr(T::SetChecks));
+    HWND autoCheck = form->checkBox(CTL_AUTO_CHECK, tr(T::SetAutoCheck));
+    HWND prereleases = form->checkBox(CTL_PRERELEASES, tr(T::SetPrereleases));
+    check(autoCheck, preferences.autoCheck);
+    check(prereleases, preferences.includePrereleases);
+    form->note(tr(T::SetUpdatesHow));
     bool enabled = preferences.available && !preferences.disabledByPolicy;
     EnableWindow(autoCheck, enabled);
     EnableWindow(prereleases, enabled);
@@ -806,10 +816,29 @@ public:
     case CTL_CHECK_NOW:
       m_actions->checkForUpdates();
       break;
+    case CTL_RELEASES:
+      ShellExecuteW(m_form->getHWnd(), L"open", UpdateController::releasesPageUrl().c_str(), 0, 0,
+                    SW_SHOWNORMAL);
+      break;
     }
   }
 
 private:
+  // The channel of a version: "1.10.0a" is alpha, "1.10.0b" beta, else
+  // stable.
+  static const wchar_t *channelOf(const std::wstring &version)
+  {
+    wchar_t last = version.empty() ? 0 : version[version.size() - 1];
+    if (last == L'a') {
+      return tr(T::UpdChannelAlpha);
+    }
+    if (last == L'b') {
+      return tr(T::UpdChannelBeta);
+    }
+    return tr(T::UpdChannelStable);
+  }
+
+  // The time of the last check in the user's locale (short date and time).
   static std::wstring lastCheckText(std::uint64_t unixTime)
   {
     if (unixTime == 0) {
@@ -819,6 +848,19 @@ private:
     struct tm local;
     if (localtime_s(&local, &time) != 0) {
       return tr(T::SetNever);
+    }
+    SYSTEMTIME st;
+    ZeroMemory(&st, sizeof(st));
+    st.wYear = static_cast<WORD>(local.tm_year + 1900);
+    st.wMonth = static_cast<WORD>(local.tm_mon + 1);
+    st.wDay = static_cast<WORD>(local.tm_mday);
+    st.wHour = static_cast<WORD>(local.tm_hour);
+    st.wMinute = static_cast<WORD>(local.tm_min);
+    wchar_t date[64];
+    wchar_t clock[64];
+    if (GetDateFormatW(LOCALE_USER_DEFAULT, DATE_SHORTDATE, &st, 0, date, 64) > 0 &&
+        GetTimeFormatW(LOCALE_USER_DEFAULT, TIME_NOSECONDS, &st, 0, clock, 64) > 0) {
+      return std::wstring(date) + L" " + clock;
     }
     wchar_t text[64];
     wcsftime(text, 64, L"%Y-%m-%d %H:%M", &local);

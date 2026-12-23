@@ -170,6 +170,10 @@ enum class T : unsigned
   SetInstalledVersion,
   SetLastCheck,
   SetChecks,
+  SetThisVersion,
+  SetChannel,
+  SetOpenReleases,
+  SetUpdatesHow,
   SetAutoCheck,
   SetPrereleases,
   SetCheckNow,
@@ -579,6 +583,16 @@ inline constexpr TextEntry kTexts[] = {
   { T::SetInstalledVersion, L"Installed version", L"Versão instalada" },
   { T::SetLastCheck, L"Last check", L"Última verificação" },
   { T::SetChecks, L"Checks", L"Verificações" },
+  { T::SetThisVersion, L"This version", L"Esta versão" },
+  { T::SetChannel, L"Channel", L"Canal" },
+  { T::SetOpenReleases, L"Open the releases page", L"Abrir a página de versões" },
+  { T::SetUpdatesHow,
+    L"A new version shows up in a window with its release notes. The update is downloaded "
+    L"from GitHub, its signature is checked, and it is installed when you restart FarSightVNC "
+    L"or close its windows. Automatic checks run at most once a day.",
+    L"Uma nova versão aparece numa janela com as notas da versão. A atualização é baixada do "
+    L"GitHub, a assinatura é conferida, e ela é instalada quando você reinicia o FarSightVNC ou "
+    L"fecha as janelas dele. As verificações automáticas acontecem no máximo uma vez por dia." },
   { T::SetAutoCheck, L"Check for updates automatically", L"Procurar atualizações automaticamente" },
   { T::SetPrereleases,
     L"Include pre-release versions (alpha and beta)",

@@ -640,6 +640,11 @@ bool UpdateController::interruptedUpdateFound()
   return m_impl->available && hasPendingJournal(m_impl->target.root);
 }
 
+std::wstring UpdateController::releasesPageUrl()
+{
+  return utf8ToWide(kReleasesPageUrl);
+}
+
 UpdateController::Preferences UpdateController::preferences()
 {
   Impl &d = *m_impl;
