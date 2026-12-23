@@ -67,8 +67,10 @@ class HostMetadata;
 //
 // Mouse: a double click on a card or a row connects, as does its play
 // button; the menu button and the right button open the menu of the host,
-// where "Rename computer..." edits the label in place (Enter or leaving the
-// field saves it, Esc cancels).
+// where "Set nickname..." (or "Edit nickname...") edits the label in place
+// (Enter or leaving the field saves it, Esc cancels) and "Remove nickname"
+// clears it. The search box matches the nickname, the machine name, the host
+// and the address; on Home it searches the favorites and the whole history.
 //
 // Keyboard: Tab and Shift+Tab move between the field, the buttons, the
 // options (when expanded), the search box, the filter, the card grid and
@@ -274,6 +276,9 @@ private:
   // endLabelEdit() saves the text (save) or drops it.
   void beginLabelEdit(int item);
   void endLabelEdit(bool save);
+  // Saves the nickname of the host key (empty: removes it) and updates the
+  // lists.
+  void saveLabel(const std::wstring &key, const std::wstring &label);
   // The search text of the view changed (EN_CHANGE of the search box).
   void onSearchChanged();
   std::wstring &searchText();

@@ -73,8 +73,9 @@ const wchar_t kListeningFormat[] = L"Listening on :%d";
 const wchar_t kVersionFormat[] = L"FarSightVNC v%s";
 const wchar_t kFavoritesTitle[] = L"Favorites";
 const wchar_t kRecentTitle[] = L"Recent Connections";
-const wchar_t kSearchFavorites[] = L"Search favorites...";
-const wchar_t kSearchRecent[] = L"Search recent...";
+// The search matches the nickname, the machine name, the host and the
+// address (HomeLists.h); on Home it searches the favorites and the history.
+const wchar_t kSearchHint[] = L"Search by nickname, name or address";
 const wchar_t kSeeAll[] = L"See All";
 const wchar_t kColumnName[] = L"Name";
 const wchar_t kColumnAddress[] = L"Address";
@@ -95,7 +96,9 @@ const wchar_t kMenuViewOnly[] = L"Connect in view-only mode";
 const wchar_t kMenuAddFavorite[] = L"Add to favorites";
 const wchar_t kMenuRemoveFavorite[] = L"Remove from favorites";
 const wchar_t kMenuRemoveRecent[] = L"Remove from history";
-const wchar_t kMenuEditLabel[] = L"Rename computer\x2026";
+const wchar_t kMenuSetLabel[] = L"Set nickname\x2026";
+const wchar_t kMenuEditLabel[] = L"Edit nickname\x2026";
+const wchar_t kMenuClearLabel[] = L"Remove nickname";
 const wchar_t kFilterAll[] = L"All";
 const wchar_t kFilterOnline[] = L"Online";
 const wchar_t kFilterOffline[] = L"Offline";
@@ -248,6 +251,7 @@ enum MenuCommand
   MENU_VIEW_ONLY,
   MENU_FAVORITE,
   MENU_EDIT_LABEL,
+  MENU_CLEAR_LABEL,
   MENU_REMOVE_RECENT,
   MENU_FILTER_ALL,
   MENU_FILTER_ONLINE,
@@ -530,7 +534,7 @@ void HomePage::createEdits()
     SetWindowLongPtr(m_search, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(this));
     m_searchBaseProc = reinterpret_cast<WNDPROC>(
       SetWindowLongPtr(m_search, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(searchProc)));
-    SendMessage(m_search, EM_SETCUEBANNER, TRUE, reinterpret_cast<LPARAM>(kSearchFavorites));
+    SendMessage(m_search, EM_SETCUEBANNER, TRUE, reinterpret_cast<LPARAM>(kSearchHint));
     SendMessage(m_search, EM_LIMITTEXT, 128, 0);
     Theme::applyControlTheme(m_search);
   }
@@ -1172,7 +1176,8 @@ void HomePage::rebuildLists()
     for (size_t i = 0; i < m_recentHosts.size(); i++) {
       entries.push_back(listEntry(m_recentHosts[i]));
     }
-    m_rows = m_view == VIEW_HOME ? homeRecentRows(entries, m_sort)
+    // The search box of Home searches both lists.
+    m_rows = m_view == VIEW_HOME ? homeRecentRows(entries, m_favoriteSearch, m_sort)
                                  : recentPageRows(entries, m_recentSearch, recentFilter, m_sort);
   }
   if (m_cardFocus >= m_cards.size()) {
@@ -1441,8 +1446,6 @@ void HomePage::placeEdits()
     if (windowText(m_search) != wanted) {
       SetWindowTextW(m_search, wanted.c_str());
     }
-    SendMessage(m_search, EM_SETCUEBANNER, TRUE,
-                reinterpret_cast<LPARAM>(m_view == VIEW_RECENT ? kSearchRecent : kSearchFavorites));
     m_settingSearch = false;
   }
 }
@@ -2177,7 +2180,12 @@ void HomePage::showHostMenu(int item, const POINT *screenPoint)
   AppendMenuW(menu, MF_SEPARATOR, 0, 0);
   AppendMenuW(menu, MF_STRING, MENU_FAVORITE, row.favorite ? kMenuRemoveFavorite : kMenuAddFavorite);
   if (!row.key.empty()) {
-    AppendMenuW(menu, MF_STRING, MENU_EDIT_LABEL, kMenuEditLabel);
+    // The nickname: shown as the name of the computer and found by the search.
+    AppendMenuW(menu, MF_SEPARATOR, 0, 0);
+    AppendMenuW(menu, MF_STRING, MENU_EDIT_LABEL, row.label.empty() ? kMenuSetLabel : kMenuEditLabel);
+    if (!row.label.empty()) {
+      AppendMenuW(menu, MF_STRING, MENU_CLEAR_LABEL, kMenuClearLabel);
+    }
   }
   if (row.inHistory) {
     AppendMenuW(menu, MF_STRING, MENU_REMOVE_RECENT, kMenuRemoveRecent);
@@ -2203,6 +2211,9 @@ void HomePage::showHostMenu(int item, const POINT *screenPoint)
     return;
   case MENU_EDIT_LABEL:
     beginLabelEdit(item);
+    return;
+  case MENU_CLEAR_LABEL:
+    saveLabel(row.key, std::wstring());
     return;
   case MENU_REMOVE_RECENT:
   {
@@ -2405,25 +2416,31 @@ void HomePage::endLabelEdit(bool save)
   size_t first = text.find_first_not_of(L" \t");
   size_t last = text.find_last_not_of(L" \t");
   text = first == std::wstring::npos ? std::wstring() : text.substr(first, last - first + 1);
+  std::wstring key = m_labelKey;
+  m_labelKey.clear();
   if (save) {
-    StringStorage key = toStorage(m_labelKey);
-    StringStorage label = toStorage(text);
-    HostMetadata().setLabel(key.getString(), label.getString());
-    std::vector<HostRow> *lists[2] = { &m_favoriteHosts, &m_recentHosts };
-    for (int l = 0; l < 2; l++) {
-      for (size_t i = 0; i < lists[l]->size(); i++) {
-        if ((*lists[l])[i].key == m_labelKey) {
-          (*lists[l])[i].label = text;
-          updateRowTexts((*lists[l])[i]);
-        }
+    saveLabel(key, text);
+  }
+  invalidate();
+}
+
+void HomePage::saveLabel(const std::wstring &key, const std::wstring &label)
+{
+  StringStorage keyName = toStorage(key);
+  StringStorage labelText = toStorage(label);
+  HostMetadata().setLabel(keyName.getString(), labelText.getString());
+  std::vector<HostRow> *lists[2] = { &m_favoriteHosts, &m_recentHosts };
+  for (int l = 0; l < 2; l++) {
+    for (size_t i = 0; i < lists[l]->size(); i++) {
+      if ((*lists[l])[i].key == key) {
+        (*lists[l])[i].label = label;
+        updateRowTexts((*lists[l])[i]);
       }
     }
-    // The name may now sort or match differently.
-    rebuildLists();
-    layout();
   }
-  m_labelKey.clear();
-  invalidate();
+  // The name may now sort or match differently.
+  rebuildLists();
+  layout();
 }
 
 void HomePage::updateRowTexts(HostRow &row)
@@ -2788,7 +2805,9 @@ void HomePage::paintHome()
     paintCards();
   }
   if (!isEmpty(m_recentHeader)) {
-    size_t count = m_view == VIEW_HOME ? m_recentHosts.size() : m_rows.size();
+    // Home counts the whole history, unless a search narrows the table.
+    bool searching = !fsv::shell::searchQuery(m_favoriteSearch).empty();
+    size_t count = m_view == VIEW_HOME && !searching ? m_recentHosts.size() : m_rows.size();
     paintSectionHeader(IDR_LUCIDE_CLOCK, kGlyphHistory, false, kRecentTitle, count, m_recentHeader,
                        m_view == VIEW_RECENT);
     if (m_view == VIEW_HOME) {

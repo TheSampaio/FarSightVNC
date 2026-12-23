@@ -152,6 +152,19 @@ void testHomeRows(void (*check)(bool, const char *))
   std::vector<HostListEntry> few(list.begin(), list.begin() + 3);
   check(same(homeRecentRows(few, defaultSort()), { 0, 1, 2 }), "fewer hosts than the limit");
   check(homeRecentRows(std::vector<HostListEntry>(), defaultSort()).empty(), "empty history");
+  // The search box of Home searches the Recent table too, by nickname,
+  // including the hosts past the five most recent.
+  check(same(homeRecentRows(list, L"", defaultSort()), { 0, 1, 2, 4, 3 }),
+        "no search: the five newest");
+  check(same(homeRecentRows(list, L"  ", defaultSort()), { 0, 1, 2, 4, 3 }),
+        "a blank search is no search");
+  check(same(homeRecentRows(list, L"sul", defaultSort()), { 6 }),
+        "the nickname of an older host is found from Home");
+  check(same(homeRecentRows(list, L"KELLVYN", defaultSort()), { 0 }), "nickname in any case");
+  check(same(homeRecentRows(list, L"nds-004", defaultSort()), { 0 }),
+        "the machine name behind a nickname");
+  check(same(homeRecentRows(list, L"192.168.0", defaultSort()), { 0, 1 }), "an address");
+  check(homeRecentRows(list, L"nothing", defaultSort()).empty(), "no match, no rows");
   check(same(recentPageRows(list, L"", StatusFilter::All, defaultSort()), { 0, 1, 2, 4, 5, 6, 3 }),
         "Recent page lists every host");
   check(same(recentPageRows(list, L"a", StatusFilter::Online, clickSort(defaultSort(), SortColumn::Name)),

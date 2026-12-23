@@ -238,6 +238,19 @@ inline std::vector<size_t> homeRecentRows(const std::vector<HostListEntry> &entr
   return sortRows(entries, rows, order);
 }
 
+// The Recent table of Home while the search box of Home has text: every host
+// of the history that matches it (by nickname, machine name, host or
+// address), not only the five most recent, in the order chosen. Without
+// text, the five most recent as above.
+inline std::vector<size_t> homeRecentRows(const std::vector<HostListEntry> &entries,
+                                          const std::wstring &search, SortOrder order)
+{
+  if (searchQuery(search).empty()) {
+    return homeRecentRows(entries, order);
+  }
+  return sortRows(entries, filterRows(entries, search, StatusFilter::All), order);
+}
+
 // The Recent page: every host that matches, in the order chosen.
 inline std::vector<size_t> recentPageRows(const std::vector<HostListEntry> &entries,
                                           const std::wstring &search, StatusFilter filter,
