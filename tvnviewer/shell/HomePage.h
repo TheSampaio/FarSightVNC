@@ -103,6 +103,8 @@ private:
     ITEM_SEGMENT_RECENT,
     ITEM_LISTEN,
     ITEM_SETTINGS,
+    // The "Version x.y.z" row: opens Settings on its Updates section.
+    ITEM_VERSION,
     ITEM_FIRST_HOST
   };
 

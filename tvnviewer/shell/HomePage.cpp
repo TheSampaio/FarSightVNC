@@ -1132,6 +1132,8 @@ D2D1_RECT_F HomePage::itemRect(int item) const
     return m_listen;
   case ITEM_SETTINGS:
     return m_settings;
+  case ITEM_VERSION:
+    return m_version;
   default:
     if (item >= ITEM_FIRST_HOST && static_cast<size_t>(item - ITEM_FIRST_HOST) < m_hosts.size()) {
       return hostRect(item - ITEM_FIRST_HOST);
@@ -1188,6 +1190,7 @@ bool HomePage::isFocusable(int item) const
     return true;
   case ITEM_LISTEN:
   case ITEM_SETTINGS:
+  case ITEM_VERSION:
     // Only with the brand panel shown.
     return m_sidebar.right > 0.0f;
   case ITEM_CONNECT:
@@ -1207,7 +1210,7 @@ int HomePage::hitTest(LPARAM lParam, int *part) const
     *part = PART_BODY;
   }
   const int fixed[] = { ITEM_ADDRESS, ITEM_OPTIONS, ITEM_SEGMENT_FAVORITES, ITEM_SEGMENT_RECENT,
-                        ITEM_LISTEN, ITEM_SETTINGS };
+                        ITEM_LISTEN, ITEM_SETTINGS, ITEM_VERSION };
   for (size_t i = 0; i < sizeof(fixed) / sizeof(fixed[0]); i++) {
     if (contains(itemRect(fixed[i]), x, y)) {
       return fixed[i];
@@ -1294,6 +1297,7 @@ void HomePage::moveFocus(bool forward)
   if (isFocusable(ITEM_LISTEN)) {
     stops.push_back(ITEM_LISTEN);
     stops.push_back(ITEM_SETTINGS);
+    stops.push_back(ITEM_VERSION);
   }
   bool onEdit = GetFocus() == m_edit;
   int current = onEdit ? static_cast<int>(ITEM_ADDRESS)
@@ -1386,6 +1390,10 @@ void HomePage::activate(int item)
     break;
   case ITEM_SETTINGS:
     PostMessage(m_shell, WM_COMMAND, IDS_TB_CONFIGURATION, 0);
+    break;
+  case ITEM_VERSION:
+    // The shell takes lParam - 1 as the section to open.
+    PostMessage(m_shell, WM_COMMAND, IDS_TB_CONFIGURATION, SETTINGS_UPDATES + 1);
     break;
   default:
     if (item >= ITEM_FIRST_HOST && static_cast<size_t>(item - ITEM_FIRST_HOST) < m_hosts.size()) {
@@ -2031,6 +2039,11 @@ void HomePage::paintSidebar()
   if (m_focus == ITEM_SETTINGS && focused) {
     m_chrome.drawRoundRect(m_settings, kNavRadius, theme.brandText, 2.0f);
   }
+  if (m_pressed == ITEM_VERSION) {
+    m_chrome.fillRoundRect(m_version, kNavRadius, theme.brandHover, theme.brandPressedOpacity);
+  } else if (m_hover == ITEM_VERSION) {
+    m_chrome.fillRoundRect(m_version, kNavRadius, theme.brandHover, theme.brandHoverOpacity);
+  }
   float versionY = (m_version.top + m_version.bottom) / 2.0f;
   float infoSize = kSidebarGlyph - 2.0f;
   float infoLeft = settingsLeft + (kSidebarGlyph - infoSize) / 2.0f;
@@ -2042,6 +2055,9 @@ void HomePage::paintSidebar()
                     D2D1::RectF(settingsLeft + kSidebarGlyph + 12.0f, m_version.top,
                                 m_version.right, m_version.bottom),
                     theme.brandMutedText, theme.fontSizeSmall + 1.0f);
+  if (m_focus == ITEM_VERSION && focused) {
+    m_chrome.drawRoundRect(m_version, kNavRadius, theme.brandText, 2.0f);
+  }
 }
 
 void HomePage::paintHeader()

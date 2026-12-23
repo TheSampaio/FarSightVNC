@@ -1477,7 +1477,10 @@ void ShellWindow::frameSessionEnded(const ShellTab *tab, bool reconnecting)
 bool ShellWindow::onCommand(WPARAM wParam, LPARAM lParam)
 {
   if (LOWORD(wParam) == IDS_TB_CONFIGURATION) {
-    openSettings(s_lastSection);
+    // lParam 0: the section shown last; else 1 + the section to open (the
+    // version of the Home page opens Updates).
+    bool section = lParam > 0 && lParam <= static_cast<LPARAM>(SETTINGS_SECTION_COUNT);
+    openSettings(section ? static_cast<SettingsSectionId>(lParam - 1) : s_lastSection);
     return true;
   }
   ShellTab *tab = m_tabs.active();
