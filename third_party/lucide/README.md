@@ -51,3 +51,5 @@ bitmaps, `libs/gui/d2d/MenuIcons.cpp`).
 | `icons/keyboard.svg` | `keyboard` (key combinations of the session "Special keys" menu) |
 | `icons/sun.svg` | `sun` (theme button of the title bar in the dark theme: switches to light) |
 | `icons/moon.svg` | `moon` (theme button of the title bar in the light theme: switches to dark) |
+| `icons/pin.svg` | `pin` ("Pin tab" of the menu of a tab, the content of a pinned tab that is not connected) |
+| `icons/pin-off.svg` | `pin-off` ("Unpin tab" of the menu of a tab) |

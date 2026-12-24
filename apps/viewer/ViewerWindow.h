@@ -164,6 +164,10 @@ public:
   // options drawer): Ctrl+T, Ctrl+W and Ctrl+Tab are the tab shortcuts of the
   // shell.
   bool panelHasKeyboard() const;
+  // Modified for FarSightVNC on 2026-12-24: the address the session
+  // connected to, as the user gave it; empty for an incoming connection
+  // (a pinned tab keeps it for the next start).
+  StringStorage getConnectionHost() const;
 
   static const int WM_USER_ERROR = WM_USER + 1;
   static const int WM_USER_STOP = WM_USER + 2;

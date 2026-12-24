@@ -26,6 +26,7 @@
 // Modified for FarSightVNC on 2026-12-24: one Home tab, always first; sessions open after the last session (TabPlacement.h).
 // Modified for FarSightVNC on 2026-12-24: theme button of the title bar (toggleTheme()).
 // Modified for FarSightVNC on 2026-12-24: the theme button can be hidden (right click on it, the system menu, Settings).
+// Modified for FarSightVNC on 2026-12-24: pinned tabs (tab menu, compact tabs after Home, kept for the next start as placeholders).
 //
 
 #include "ShellWindow.h"
@@ -33,6 +34,7 @@
 #include "gui/d2d/Theme.h"
 #include "HomeTab.h"
 #include "ReconnectTab.h"
+#include "PinnedPlaceholderTab.h"
 #include "FrameGeometry.h"
 #include "TabClosePolicy.h"
 #include "ShellShortcuts.h"
@@ -47,6 +49,7 @@
 #include "UiText.h"
 #include "client-config/ViewerConfig.h"
 #include "client-config/ViewerSettingsManager.h"
+#include "gui/d2d/MenuIcons.h"
 
 #include <CommCtrl.h>
 
@@ -85,6 +88,9 @@ const UINT_PTR kThemeToolId = 3;
 // "Show theme button" of the system menu and of the menu of the theme
 // button (a multiple of 16, as system menu commands must be).
 const UINT kShowThemeButtonCommand = 0xA8C0;
+// Commands of the menu of a tab.
+const UINT kTabMenuPin = 1;
+const UINT kTabMenuClose = 2;
 
 // Tooltip of the theme button: what a click does.
 const wchar_t *themeTooltip()
@@ -517,12 +523,16 @@ bool ShellWindow::onFrameMessage(UINT message, WPARAM wParam, LPARAM lParam, LRE
     // which has the same item (refreshSystemMenu()).
     size_t tab;
     TitleBarPart part = partAtClientPoint(lParam, &tab);
-    if (part != TITLE_BAR_THEME) {
+    if (part != TITLE_BAR_THEME && part != TITLE_BAR_TAB && part != TITLE_BAR_TAB_CLOSE) {
       return false;
     }
     POINT point = { static_cast<short>(LOWORD(lParam)), static_cast<short>(HIWORD(lParam)) };
     ClientToScreen(m_hWnd, &point);
-    showThemeButtonMenu(point);
+    if (part == TITLE_BAR_THEME) {
+      showThemeButtonMenu(point);
+    } else {
+      showTabMenu(tab, point);
+    }
     *result = 0;
     return true;
   }
@@ -547,7 +557,9 @@ bool ShellWindow::onFrameMessage(UINT message, WPARAM wParam, LPARAM lParam, LRE
     if (id == 0 || (part != TITLE_BAR_TAB && part != TITLE_BAR_TAB_CLOSE)) {
       return false;
     }
-    if (m_tabs.at(tab) != 0 && m_tabs.at(tab)->id() == id) {
+    // Like a browser, the middle button does not close a pinned tab: its
+    // menu (Close tab) and Ctrl+W do.
+    if (m_tabs.at(tab) != 0 && m_tabs.at(tab)->id() == id && !m_tabs.at(tab)->isPinned()) {
       m_titleBar.setHover(TITLE_BAR_NONE);
       closeTab(tab);
     }
@@ -716,7 +728,13 @@ void ShellWindow::executeTitleBarPart(TitleBarPart part, size_t tab)
     newTab();
     break;
   case TITLE_BAR_TAB:
-    activateTab(tab);
+    if (tab == m_tabs.activeIndex()) {
+      // The tab is already open: a pinned tab that is not connected
+      // connects now.
+      connectPlaceholder(tab);
+    } else {
+      activateTab(tab);
+    }
     break;
   case TITLE_BAR_TAB_CLOSE:
     closeTab(tab);
@@ -727,6 +745,116 @@ void ShellWindow::executeTitleBarPart(TitleBarPart part, size_t tab)
   default:
     break;
   }
+}
+
+void ShellWindow::showTabMenu(size_t index, POINT screenPoint)
+{
+  ShellTab *tab = m_tabs.at(index);
+  if (tab == 0) {
+    return;
+  }
+  unsigned id = tab->id();
+  // Home is always the first tab and Settings is a page: only a session (or
+  // the place of one) can be pinned.
+  bool canPin = !tab->isHome() && tab != m_settings;
+  bool pinned = tab->isPinned();
+  HMENU menu = CreatePopupMenu();
+  if (menu == 0) {
+    return;
+  }
+  if (canPin) {
+    AppendMenuW(menu, MF_STRING, kTabMenuPin, tr(pinned ? T::TabMenuUnpin : T::TabMenuPin));
+    AppendMenuW(menu, MF_SEPARATOR, 0, 0);
+  }
+  AppendMenuW(menu, MF_STRING, kTabMenuClose, tr(T::TabMenuClose));
+  MenuIcons icons(m_chrome.getDpi());
+  icons.set(menu, kTabMenuPin, pinned ? IDR_LUCIDE_PIN_OFF : IDR_LUCIDE_PIN);
+  icons.set(menu, kTabMenuClose, IDR_LUCIDE_X);
+  m_titleBar.setHover(TITLE_BAR_NONE);
+  invalidateTitleBar();
+  UINT command = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY,
+                                screenPoint.x, screenPoint.y, 0, m_hWnd, 0);
+  DestroyMenu(menu);
+  // The tab may have gone while the menu was open (its session ended).
+  size_t now = indexOfId(id);
+  if (m_destroyed || now == TabModel::npos) {
+    return;
+  }
+  if (command == kTabMenuPin) {
+    togglePin(now);
+  } else if (command == kTabMenuClose) {
+    closeTab(now);
+  }
+}
+
+void ShellWindow::togglePin(size_t index)
+{
+  ShellTab *tab = m_tabs.at(index);
+  if (tab == 0 || tab->isHome() || tab == m_settings) {
+    return;
+  }
+  std::vector<fsv::shell::TabKind> kinds;
+  for (size_t i = 0; i < m_tabs.size(); i++) {
+    kinds.push_back(tabKind(m_tabs.at(i)));
+  }
+  size_t to = fsv::shell::pinTargetIndex(kinds, index);
+  tab->setPinned(!tab->isPinned());
+  m_tabs.move(index, to);
+  refreshTabBar();
+  m_home->pinnedTabsChanged();
+}
+
+void ShellWindow::connectPlaceholder(size_t index)
+{
+  ShellTab *tab = m_tabs.at(index);
+  if (tab == 0 || !tab->isPlaceholder()) {
+    return;
+  }
+  PinnedPlaceholderTab *placeholder = static_cast<PinnedPlaceholderTab *>(tab);
+  if (!placeholder->takeConnectRequest()) {
+    return;
+  }
+  // The session takes the place (and the pin) of this tab.
+  StringStorage host(placeholder->connectionHost().c_str());
+  m_home->connectPinned(m_hWnd, &host, placeholder->id());
+  InvalidateRect(m_hWnd, 0, FALSE);
+}
+
+void ShellWindow::restorePinnedTabs(const std::vector<fsv::shell::PinnedTab> &tabs)
+{
+  ShellTab *active = m_tabs.active();
+  for (const fsv::shell::PinnedTab &entry : tabs) {
+    std::unique_ptr<ShellTab> tab(new PinnedPlaceholderTab(entry.host));
+    tab->setTitles(StringStorage(WindowNames::TVN_WINDOW_TITLE_NAME),
+                   entry.title.empty() ? entry.host : entry.title);
+    tab->setId(m_nextTabId++);
+    std::vector<fsv::shell::TabKind> kinds;
+    for (size_t i = 0; i < m_tabs.size(); i++) {
+      kinds.push_back(tabKind(m_tabs.at(i)));
+    }
+    size_t at = fsv::shell::newTabIndex(kinds, fsv::shell::TabKind::PinnedSession,
+                                        m_tabs.activeIndex());
+    // Restored tabs wait: the tab that was open stays open.
+    m_tabs.insert(at, std::move(tab));
+    if (active != 0) {
+      m_tabs.activate(m_tabs.indexOf(active));
+    }
+  }
+  refreshTabBar();
+}
+
+std::vector<fsv::shell::PinnedTab> ShellWindow::pinnedTabs() const
+{
+  std::vector<fsv::shell::PinnedTab> result;
+  for (size_t i = 0; i < m_tabs.size(); i++) {
+    const ShellTab *tab = m_tabs.at(i);
+    std::wstring host = tab->isPinned() && !tab->isClosing() ? tab->connectionHost()
+                                                              : std::wstring();
+    if (!host.empty()) {
+      result.push_back(fsv::shell::PinnedTab{ host, tab->tabTitle() });
+    }
+  }
+  return result;
 }
 
 void ShellWindow::showThemeButtonMenu(POINT screenPoint)
@@ -893,6 +1021,9 @@ void ShellWindow::paint()
       // area; between two sessions of a reconnection it is empty.
       if (!hasView) {
         m_chrome.clear(currentTheme().background);
+        if (tab != 0 && tab->isPlaceholder()) {
+          paintPlaceholder(tab);
+        }
       }
       m_titleBar.paint(&m_chrome, m_frameActive, m_chromeFullscreen || IsZoomed(m_hWnd));
       m_chrome.endDraw();
@@ -907,6 +1038,26 @@ void ShellWindow::paint()
     }
   }
   EndPaint(m_hWnd, &ps);
+}
+
+void ShellWindow::paintPlaceholder(const ShellTab *tab)
+{
+  const ThemeTokens &theme = currentTheme();
+  RECT client;
+  GetClientRect(m_hWnd, &client);
+  float width = m_chrome.pixelsToDips(client.right - client.left);
+  float height = m_chrome.pixelsToDips(client.bottom - client.top);
+  float top = m_titleBar.height();
+  float cy = top + (height - top) / 2.0f;
+  float half = 16.0f;
+  D2D1_RECT_F icon = D2D1::RectF(width / 2.0f - half, cy - 56.0f, width / 2.0f + half, cy - 24.0f);
+  m_chrome.drawSvgIcon(IDR_LUCIDE_PIN, icon, theme.mutedText);
+  m_chrome.drawText(tab->tabTitle().c_str(), D2D1::RectF(0.0f, cy - 14.0f, width, cy + 10.0f),
+                    theme.text, theme.fontSizeTitle, DWRITE_FONT_WEIGHT_SEMI_BOLD,
+                    DWRITE_TEXT_ALIGNMENT_CENTER);
+  m_chrome.drawText(tr(T::ShellPinnedNotice), D2D1::RectF(0.0f, cy + 14.0f, width, cy + 36.0f),
+                    theme.mutedText, theme.fontSizeBody, DWRITE_FONT_WEIGHT_NORMAL,
+                    DWRITE_TEXT_ALIGNMENT_CENTER);
 }
 
 void ShellWindow::updateDwmFrame()
@@ -986,6 +1137,9 @@ void ShellWindow::insertTab(std::unique_ptr<ShellTab> tab, unsigned replaceId)
   if (!m_tabs.at(index)->isHome()) {
     tab->setTitles(m_tabs.at(index)->windowTitle(), m_tabs.at(index)->tabTitle());
   }
+  // A pinned session that reconnects, or connects in its placeholder, stays
+  // pinned.
+  tab->setPinned(m_tabs.at(index)->isPinned());
   // The Home page goes away with the tab that held it.
   m_tabs.replace(index, std::move(tab)).reset();
   if (active) {
@@ -1042,7 +1196,9 @@ void ShellWindow::removeTab(size_t index)
   // new one when it was the last session).
   size_t homeTab = homeIndex();
   fsv::shell::AfterSessionClosed next = fsv::shell::AfterSessionClosed::ActivateNeighbour;
-  if (!tab->isHome() && tab != m_settings) {
+  // A pinned tab that is not connected is no session: its neighbour takes
+  // over, as for a page.
+  if (!tab->isHome() && tab != m_settings && !tab->isPlaceholder()) {
     next = fsv::shell::afterSessionClosed(m_closingFrame, active, sessionCount(),
                                           homeTab != TabModel::npos);
   }
@@ -1148,15 +1304,20 @@ fsv::shell::TabKind ShellWindow::tabKind(const ShellTab *tab) const
     return fsv::shell::TabKind::Home;
   }
   // Like sessionCount(): every tab but Home and Settings holds a session
-  // (a session tab, or a session waiting for its reconnection).
-  return tab == m_settings ? fsv::shell::TabKind::Page : fsv::shell::TabKind::Session;
+  // (a session tab, or a session waiting for its reconnection), or the place
+  // of a pinned one.
+  if (tab == m_settings) {
+    return fsv::shell::TabKind::Page;
+  }
+  return tab->isPinned() ? fsv::shell::TabKind::PinnedSession : fsv::shell::TabKind::Session;
 }
 
 size_t ShellWindow::sessionCount() const
 {
   size_t count = 0;
   for (size_t i = 0; i < m_tabs.size(); i++) {
-    if (!m_tabs.at(i)->isHome() && m_tabs.at(i) != m_settings) {
+    // A pinned tab that is not connected has no session.
+    if (!m_tabs.at(i)->isHome() && m_tabs.at(i) != m_settings && !m_tabs.at(i)->isPlaceholder()) {
       count++;
     }
   }
@@ -1196,6 +1357,8 @@ void ShellWindow::activateTab(size_t index)
   }
   m_tabs.activate(index);
   presentActive(old, false);
+  // A pinned tab that is not connected connects when the user opens it.
+  connectPlaceholder(m_tabs.activeIndex());
 }
 
 void ShellWindow::activateNextTab()
@@ -1222,6 +1385,12 @@ void ShellWindow::closeTab(size_t index)
     return;
   }
   tab->setClosing(true);
+  if (tab->isPinned() && !m_closingFrame) {
+    // Closed on purpose (its menu, Ctrl+W, like a browser): it is not
+    // reopened at the next start (pinnedTabs() skips a closing tab).
+    // Closing the window keeps the pinned tabs.
+    m_home->pinnedTabsChanged();
+  }
   if (tab->requestClose()) {
     size_t now = m_tabs.indexOf(tab);
     if (now != TabModel::npos) {
@@ -1298,6 +1467,7 @@ void ShellWindow::refreshTabBar()
 {
   std::vector<std::wstring> titles;
   std::vector<int> icons;
+  std::vector<bool> pinned;
   for (size_t i = 0; i < m_tabs.size(); i++) {
     const ShellTab *tab = m_tabs.at(i);
     std::wstring title = tab->tabTitle();
@@ -1306,9 +1476,11 @@ void ShellWindow::refreshTabBar()
     }
     titles.push_back(title);
     icons.push_back(tab->isHome() ? TAB_ICON_APP
-                    : tab == m_settings ? TAB_ICON_SETTINGS : TAB_ICON_SESSION);
+                    : tab == m_settings ? TAB_ICON_SETTINGS
+                    : tab->isPlaceholder() ? TAB_ICON_IDLE : TAB_ICON_SESSION);
+    pinned.push_back(tab->isPinned());
   }
-  m_titleBar.setTabs(titles, icons, m_tabs.empty() ? 0 : m_tabs.activeIndex());
+  m_titleBar.setTabs(titles, icons, pinned, m_tabs.empty() ? 0 : m_tabs.activeIndex());
   updateTooltipRect();
   updateTabTooltip();
   invalidateTitleBar();
@@ -1395,11 +1567,15 @@ void ShellWindow::frameSetTitle(const ShellTab *tab, const StringStorage *window
   // The tab shows only the session name (the window title while there is
   // none); the window keeps the full title while the tab is the active one.
   const StringStorage *label = tabTitle->isEmpty() ? windowTitle : tabTitle;
+  std::wstring before = m_tabs.at(index)->tabTitle();
   m_tabs.at(index)->setTitles(*windowTitle, toWide(label->getString()));
   if (index == m_tabs.activeIndex()) {
     applyWindowTitle();
   }
   refreshTabBar();
+  if (m_tabs.at(index)->isPinned() && !m_closingFrame && before != m_tabs.at(index)->tabTitle()) {
+    m_home->pinnedTabsChanged();
+  }
 }
 
 void ShellWindow::frameEnterFullscreen(const ShellTab *tab, const RECT &monitorRect)
@@ -1601,6 +1777,30 @@ void ShellWindow::frameSessionEnded(const ShellTab *tab, bool reconnecting)
     return;
   }
   ShellTab *ended = m_tabs.at(index);
+  std::wstring pinnedHost = ended->isPinned() ? ended->connectionHost() : std::wstring();
+  if (!reconnecting && !ended->isClosing() && !m_closingFrame && !pinnedHost.empty()) {
+    // A pinned session ended by itself (the server closed it, the user
+    // closed its end panel): the tab stays pinned and connects again when
+    // the user opens it.
+    bool wasActive = index == m_tabs.activeIndex();
+    HWND endedView = ended->viewHwnd();
+    if (wasActive && m_isFullscreen) {
+      exitFullscreen();
+    }
+    std::unique_ptr<ShellTab> placeholder(new PinnedPlaceholderTab(pinnedHost));
+    placeholder->setId(ended->id());
+    placeholder->setTitles(ended->windowTitle(), ended->tabTitle());
+    if (wasActive) {
+      m_lastFocus = 0;
+    }
+    retireTab(m_tabs.replace(index, std::move(placeholder)));
+    if (endedView != 0) {
+      DestroyWindow(endedView);
+    }
+    refreshTabBar();
+    InvalidateRect(m_hWnd, 0, FALSE);
+    return;
+  }
   if (fsv::shell::endedSessionLeavesTab(reconnecting, ended->isClosing(), sessionCount(),
                                         homeIndex() != TabModel::npos)) {
     removeTab(index);
@@ -1618,6 +1818,7 @@ void ShellWindow::frameSessionEnded(const ShellTab *tab, bool reconnecting)
     std::unique_ptr<ShellTab> pending(new ReconnectTab);
     pending->setId(ended->id());
     pending->setTitles(ended->windowTitle(), ended->tabTitle());
+    pending->setPinned(ended->isPinned());
     retireTab(m_tabs.replace(index, std::move(pending)));
     if (view != 0) {
       DestroyWindow(view);
@@ -1835,5 +2036,8 @@ void ShellWindow::focusActiveTab()
   ShellTab *tab = m_tabs.active();
   if (tab != 0 && tab->focusHwnd() != 0) {
     SetFocus(tab->focusHwnd());
+  } else if (tab != 0 && tab->isPlaceholder()) {
+    // No view: the frame keeps the keyboard (the tab shortcuts work).
+    SetFocus(m_hWnd);
   }
 }

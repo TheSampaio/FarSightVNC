@@ -205,6 +205,10 @@ enum class T : unsigned
   ShellThemeToDark,
   ShellThemeToLight,
   ShellShowThemeButton,
+  ShellPinnedNotice,
+  TabMenuPin,
+  TabMenuUnpin,
+  TabMenuClose,
 
   // Connection options (ConnectionOptionRows.cpp)
   OptEncoding,
@@ -647,6 +651,11 @@ inline constexpr TextEntry kTexts[] = {
   { T::ShellThemeToDark, L"Switch to the dark theme", L"Mudar para o tema escuro" },
   { T::ShellThemeToLight, L"Switch to the light theme", L"Mudar para o tema claro" },
   { T::ShellShowThemeButton, L"Show theme button", L"Mostrar o botão de tema" },
+  { T::ShellPinnedNotice, L"Pinned tab. Click the tab to connect.",
+    L"Aba fixada. Clique na aba para conectar." },
+  { T::TabMenuPin, L"Pin tab", L"Fixar aba" },
+  { T::TabMenuUnpin, L"Unpin tab", L"Desafixar aba" },
+  { T::TabMenuClose, L"Close tab", L"Fechar aba" },
   { T::OptEncoding, L"Encoding", L"Codificação" },
   { T::OptPreferredEncoding, L"Preferred encoding", L"Codificação preferida" },
   { T::OptEightBit, L"256 colors (less traffic)", L"256 cores (menos tráfego)" },

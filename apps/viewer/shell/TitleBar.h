@@ -20,6 +20,7 @@
 // Modified for FarSightVNC on 2026-11-22: any number of tabs, each with a close button; hit tests return the tab index.
 // Modified for FarSightVNC on 2026-12-23: an icon in every tab (the logo on Home), every tab shows its close button, no logo at the left.
 // Modified for FarSightVNC on 2026-12-24: theme button (sun/moon) before the minimize button.
+// Modified for FarSightVNC on 2026-12-24: pinned tabs are compact (icon only, no close button).
 //
 
 #ifndef _TITLE_BAR_H_
@@ -50,7 +51,8 @@ enum TitleBarTabIcon
 {
   TAB_ICON_APP,       // The application logo: the Home tab.
   TAB_ICON_SESSION,   // A Lucide monitor: a session.
-  TAB_ICON_SETTINGS   // A Lucide gear: the Settings tab.
+  TAB_ICON_SETTINGS,  // A Lucide gear: the Settings tab.
+  TAB_ICON_IDLE       // A muted monitor: a pinned tab that is not connected.
 };
 
 // Title bar drawn by the shell in the top of its client area (custom
@@ -91,10 +93,11 @@ public:
   size_t tabCount() const { return m_titles.size(); }
   const std::wstring &tabTitle(size_t index) const { return m_titles[index]; }
 
-  // The tabs (their titles and icons, one TitleBarTabIcon each) and the
-  // active one; lays the strip out again.
+  // The tabs (their titles and icons, one TitleBarTabIcon each), which ones
+  // are pinned (compact: the icon only, no close button; the title is the
+  // tooltip) and the active one; lays the strip out again.
   void setTabs(const std::vector<std::wstring> &titles, const std::vector<int> &icons,
-               size_t active);
+               const std::vector<bool> &pinned, size_t active);
   // Hover and pressed parts (tab: the tab of a TITLE_BAR_TAB or
   // TITLE_BAR_TAB_CLOSE part); the setters return true when the state
   // changed (the bar must be repainted).
@@ -136,6 +139,7 @@ private:
   D2D1_RECT_F m_empty;
   std::vector<std::wstring> m_titles;
   std::vector<int> m_icons;
+  std::vector<bool> m_pinned;
   size_t m_activeTab;
   TitleBarPart m_hover;
   size_t m_hoverTab;

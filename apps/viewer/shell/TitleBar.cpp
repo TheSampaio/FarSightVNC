@@ -21,6 +21,7 @@
 // Modified for FarSightVNC on 2026-11-23: any number of tabs, each with a close button; hit tests return the tab index.
 // Modified for FarSightVNC on 2026-12-23: the logo moves into the Home tab; session and Settings tabs have a Lucide icon; every tab shows its close button.
 // Modified for FarSightVNC on 2026-12-24: theme button (Lucide sun/moon) before the minimize button.
+// Modified for FarSightVNC on 2026-12-24: pinned tabs are compact (icon only, no close button).
 //
 
 #include "TitleBar.h"
@@ -138,15 +139,17 @@ void TitleBar::setThemeButton(bool visible, bool dark)
 void TitleBar::layoutTabs()
 {
   m_tabs.layout(m_stripLeft, m_stripRight, kTabVerticalMargin, height() - kTabVerticalMargin,
-                m_titles.size(), m_titles.empty() ? TabStripLayout::npos : m_activeTab);
+                m_titles.size(), m_titles.empty() ? TabStripLayout::npos : m_activeTab, &m_pinned);
 }
 
 void TitleBar::setTabs(const std::vector<std::wstring> &titles, const std::vector<int> &icons,
-                      size_t active)
+                      const std::vector<bool> &pinned, size_t active)
 {
   m_titles = titles;
   m_icons = icons;
   m_icons.resize(m_titles.size(), TAB_ICON_SESSION);
+  m_pinned = pinned;
+  m_pinned.resize(m_titles.size(), false);
   m_activeTab = active;
   if (m_hoverTab != kNoTab && m_hoverTab >= m_titles.size()) {
     m_hoverTab = kNoTab;
@@ -161,7 +164,8 @@ void TitleBar::setTabs(const std::vector<std::wstring> &titles, const std::vecto
 
 float TitleBar::tabLabelWidth(size_t index) const
 {
-  if (index >= m_tabs.count() || !m_tabs.isVisible(index)) {
+  // A pinned tab shows no title: its tooltip always does.
+  if (index >= m_tabs.count() || !m_tabs.isVisible(index) || m_tabs.isCompact(index)) {
     return 0.0f;
   }
   D2D1_RECT_F label = tabLabelRect(index);
@@ -379,26 +383,32 @@ void TitleBar::paintTab(ChromeRenderer *renderer, size_t index, bool active, flo
   ThemeColor text = (selected && active) || hovered ? theme.text
                     : selected ? theme.mutedText : theme.tabInactiveText;
   // The icon: the logo on Home, a monitor on a session (brand blue while the
-  // window is active), a gear on Settings.
+  // window is active; muted on a pinned tab that is not connected), a gear
+  // on Settings. A pinned tab shows only its icon, centered.
+  bool compact = m_tabs.isCompact(index);
   float cy = (tab.top + tab.bottom) / 2.0f;
-  float iconLeft = tab.left + kTabPadding;
+  float iconLeft = compact ? (tab.left + tab.right - kTabIconSize) / 2.0f : tab.left + kTabPadding;
   D2D1_RECT_F iconBox = D2D1::RectF(iconLeft, cy - kTabIconSize / 2.0f, iconLeft + kTabIconSize,
                                     cy + kTabIconSize / 2.0f);
-  if (iconBox.right < m_tabs.closeButton(index).left) {
+  if (compact || iconBox.right < m_tabs.closeButton(index).left) {
     int kind = index < m_icons.size() ? m_icons[index] : TAB_ICON_SESSION;
     if (kind == TAB_ICON_APP) {
       if (!renderer->drawIconResource(IDI_APPICON, iconBox)) {
         renderer->fillRoundRect(iconBox, theme.cornerRadius - 2.0f, theme.accent);
       }
     } else {
-      bool session = kind == TAB_ICON_SESSION;
-      ThemeColor color = session && active ? theme.accent : text;
+      bool session = kind == TAB_ICON_SESSION || kind == TAB_ICON_IDLE;
+      ThemeColor color = kind == TAB_ICON_SESSION && active ? theme.accent
+                         : kind == TAB_ICON_IDLE ? theme.mutedText : text;
       if (!renderer->drawSvgIcon(session ? IDR_LUCIDE_MONITOR : IDR_LUCIDE_SETTINGS, iconBox,
                                  color)) {
         renderer->drawIconGlyph(session ? kGlyphMonitor : kGlyphSettings, iconBox, color,
                                 kTabIconSize - 2.0f);
       }
     }
+  }
+  if (compact) {
+    return;
   }
   D2D1_RECT_F label = tabLabelRect(index);
   if (label.right > label.left) {

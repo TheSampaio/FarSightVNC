@@ -27,6 +27,9 @@ namespace {
 const wchar_t kKeyPath[] = L"Software\\FarSightVNC\\Viewer";
 const wchar_t kShowThemeButton[] = L"ShowThemeButton";
 const wchar_t kShowConnectionOptions[] = L"ShowConnectionOptions";
+const wchar_t kPinnedTabs[] = L"PinnedTabs";
+// More than any list of kMaxPinnedTabs entries: a larger value is not read.
+const DWORD kMaxPinnedBytes = 64 * 1024;
 
 // The value, or true when it is absent or not a DWORD.
 bool readShown(const wchar_t *name)
@@ -87,6 +90,50 @@ bool showConnectionOptions()
 void setShowConnectionOptions(bool show)
 {
   writeShown(kShowConnectionOptions, show);
+}
+
+std::vector<fsv::shell::PinnedTab> loadPinnedTabs()
+{
+  std::vector<fsv::shell::PinnedTab> tabs;
+  HKEY key = 0;
+  if (RegOpenKeyExW(HKEY_CURRENT_USER, kKeyPath, 0, KEY_QUERY_VALUE, &key) != ERROR_SUCCESS) {
+    return tabs;
+  }
+  DWORD type = 0;
+  DWORD size = 0;
+  if (RegQueryValueExW(key, kPinnedTabs, 0, &type, 0, &size) == ERROR_SUCCESS &&
+      type == REG_MULTI_SZ && size > 0 && size <= kMaxPinnedBytes) {
+    std::vector<wchar_t> buffer(size / sizeof(wchar_t) + 1, L'\0');
+    DWORD read = size;
+    if (RegQueryValueExW(key, kPinnedTabs, 0, &type, reinterpret_cast<BYTE *>(&buffer[0]),
+                         &read) == ERROR_SUCCESS && type == REG_MULTI_SZ) {
+      tabs = fsv::shell::parsePinnedTabs(&buffer[0], read / sizeof(wchar_t));
+    }
+  }
+  RegCloseKey(key);
+  return tabs;
+}
+
+void savePinnedTabs(const std::vector<fsv::shell::PinnedTab> &tabs)
+{
+  std::vector<fsv::shell::PinnedTab> kept = fsv::shell::normalizePinnedTabs(tabs);
+  HKEY key = 0;
+  if (kept.empty()) {
+    // No pinned tab: no value (nothing is created for it).
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, kKeyPath, 0, KEY_SET_VALUE, &key) == ERROR_SUCCESS) {
+      RegDeleteValueW(key, kPinnedTabs);
+      RegCloseKey(key);
+    }
+    return;
+  }
+  if (RegCreateKeyExW(HKEY_CURRENT_USER, kKeyPath, 0, 0, 0, KEY_SET_VALUE, 0, &key, 0) !=
+      ERROR_SUCCESS) {
+    return;
+  }
+  std::wstring value = fsv::shell::formatPinnedTabs(kept);
+  RegSetValueExW(key, kPinnedTabs, 0, REG_MULTI_SZ, reinterpret_cast<const BYTE *>(value.c_str()),
+                 static_cast<DWORD>(value.size() * sizeof(wchar_t)));
+  RegCloseKey(key);
 }
 
 } // namespace ShellPreferences

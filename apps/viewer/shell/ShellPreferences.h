@@ -25,18 +25,29 @@
 
 #include "util/winhdr.h"
 
+#include "PinnedTabs.h"
+
+#include <vector>
+
 // Parts of the window the user can hide (right click on the title bar or on
 // the connect area of Home, or Settings > Appearance), stored as REG_DWORD
 // values (1 shown, 0 hidden; absent: shown) under
 // HKCU\Software\FarSightVNC\Viewer, never in the TightVNC key:
 //  - ShowThemeButton: the sun/moon button of the title bar;
 //  - ShowConnectionOptions: the "Connection options" row of Home.
+// The same key keeps the pinned tabs for the next start (REG_MULTI_SZ
+// PinnedTabs, PinnedTabs.h); no value when there is none.
 namespace ShellPreferences {
 
 bool showThemeButton();
 void setShowThemeButton(bool show);
 bool showConnectionOptions();
 void setShowConnectionOptions(bool show);
+
+// The pinned tabs kept for the next start, in their order (at most
+// fsv::shell::kMaxPinnedTabs).
+std::vector<fsv::shell::PinnedTab> loadPinnedTabs();
+void savePinnedTabs(const std::vector<fsv::shell::PinnedTab> &tabs);
 
 // Message posted to every window of the process when a value changed,
 // registered once (not a constant: compare with an if before a switch).

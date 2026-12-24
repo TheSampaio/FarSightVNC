@@ -33,6 +33,7 @@
 #include "TabModel.h"
 #include "TabPlacement.h"
 #include "TitleBar.h"
+#include "PinnedTabs.h"
 #include "gui/d2d/ChromeRenderer.h"
 #include "gui/BaseWindow.h"
 #include "log-writer/LogWriter.h"
@@ -122,6 +123,16 @@ public:
   // not in full screen.
   bool canTakeIncomingTab() const;
 
+  // Modified for FarSightVNC on 2026-12-24: pinned tabs. Pins or unpins the
+  // tab at index (TabPlacement.h, pinTargetIndex()).
+  void togglePin(size_t index);
+  // Adds the pinned tabs kept from the last run as placeholders after Home
+  // and the pinned tabs there are; none of them connects, the active tab
+  // stays.
+  void restorePinnedTabs(const std::vector<fsv::shell::PinnedTab> &tabs);
+  // The pinned tabs with an address, in their order, to be kept.
+  std::vector<fsv::shell::PinnedTab> pinnedTabs() const;
+
 private:
   // Window procedure installed over the one of the window class: the title
   // bar needs message results (hit test codes) that BaseWindow cannot
@@ -203,6 +214,13 @@ private:
   void updateThemeTooltip();
   // The menu of the theme button (right click): "Show theme button".
   void showThemeButtonMenu(POINT screenPoint);
+  // The menu of a tab (right click): Pin or Unpin (sessions only) and Close.
+  void showTabMenu(size_t index, POINT screenPoint);
+  // The tab at index is a placeholder: asks the application to connect it
+  // (once).
+  void connectPlaceholder(size_t index);
+  // The content area of a placeholder: its title and how to connect.
+  void paintPlaceholder(const ShellTab *tab);
   void focusActiveTab();
   // Frame rectangle for a client area of width x height on the work area of
   // the shell's monitor.

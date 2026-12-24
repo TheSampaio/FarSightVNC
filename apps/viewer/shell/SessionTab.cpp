@@ -18,6 +18,7 @@
 //
 // Modified for FarSightVNC on 2026-12-05: the tab shortcuts work while the password panel asks.
 // Modified for FarSightVNC on 2026-12-05: and while the options drawer has the keyboard.
+// Modified for FarSightVNC on 2026-12-24: connectionHost() (pinned tabs).
 //
 
 #include "SessionTab.h"
@@ -123,6 +124,15 @@ bool SessionTab::takesTabShortcuts() const
   // has the keyboard: the keys belong to the panel then, never to the remote
   // computer.
   return m_window != 0 && m_window->panelHasKeyboard();
+}
+
+std::wstring SessionTab::connectionHost() const
+{
+  if (m_window == 0) {
+    return std::wstring();
+  }
+  StringStorage host = m_window->getConnectionHost();
+  return std::wstring(host.getString());
 }
 
 unsigned SessionTab::tabId() const

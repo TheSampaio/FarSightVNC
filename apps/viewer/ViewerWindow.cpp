@@ -2289,6 +2289,11 @@ SessionToolbarState ViewerWindow::toolbarState() const
   return state;
 }
 
+StringStorage ViewerWindow::getConnectionHost() const
+{
+  return canBeFavorite() ? m_conData->getHost() : StringStorage();
+}
+
 bool ViewerWindow::canBeFavorite() const
 {
   return !m_conData->isIncoming() && !m_conData->getHost().isEmpty();

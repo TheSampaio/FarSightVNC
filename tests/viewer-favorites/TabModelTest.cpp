@@ -23,9 +23,13 @@
 // Modified for FarSightVNC on 2026-12-24: also the order of the tabs
 // (viewer/shell/TabPlacement.h): one Home tab, always first, and sessions in
 // the order in which they were opened.
+// Modified for FarSightVNC on 2026-12-24: pinned tabs (Home, the pinned
+// sessions, the other sessions) and the stored list of pinned tabs
+// (viewer/shell/PinnedTabs.h).
 
 #include "viewer/shell/TabModel.h"
 #include "viewer/shell/TabPlacement.h"
+#include "viewer/shell/PinnedTabs.h"
 
 #include <memory>
 #include <string>
@@ -303,4 +307,139 @@ void testTabOrder(void (*check)(bool, const char *))
   lone.replace(1, std::unique_ptr<ShellTabStub>(new ShellTabStub('H', TabKind::Home)));
   lone.move(1, 0);
   check(names(lone) == " H [S]" && homeCount(lone) == 1, "an ended session turns into the one Home tab, first");
+}
+
+namespace {
+
+// What ShellWindow::togglePin() does: the kind changes, then the tab moves.
+void togglePin(Shell *shell, char name)
+{
+  size_t from = indexOf(*shell, name);
+  std::vector<TabKind> kinds;
+  for (size_t i = 0; i < shell->size(); i++) {
+    kinds.push_back(shell->at(i)->kind);
+  }
+  size_t to = fsv::shell::pinTargetIndex(kinds, from);
+  ShellTabStub *tab = shell->at(from);
+  tab->kind = tab->kind == TabKind::PinnedSession ? TabKind::Session : TabKind::PinnedSession;
+  shell->move(from, to);
+}
+
+bool pinnedFirst(const Shell &shell)
+{
+  // Home, then the pinned sessions, then the rest.
+  bool unpinnedSeen = false;
+  for (size_t i = 0; i < shell.size(); i++) {
+    TabKind kind = shell.at(i)->kind;
+    if (kind == TabKind::Home && i != 0) {
+      return false;
+    }
+    if (kind == TabKind::PinnedSession && unpinnedSeen) {
+      return false;
+    }
+    if (kind == TabKind::Session) {
+      unpinnedSeen = true;
+    }
+  }
+  return true;
+}
+
+}
+
+// Called by main() of FavoritesTest.cpp with its check().
+void testTabPins(void (*check)(bool, const char *))
+{
+  std::vector<TabKind> empty;
+  check(fsv::shell::pinTargetIndex(empty, 0) == 0, "pinning nothing changes nothing");
+
+  Shell shell;
+  open(&shell, 'H', TabKind::Home);
+  connectFromHome(&shell, '1');
+  connectFromHome(&shell, '2');
+  connectFromHome(&shell, '3');
+  check(names(shell) == " H  1  2 [3]", "three sessions after Home");
+  // Pinning the last session moves it right after Home; it stays active.
+  togglePin(&shell, '3');
+  check(names(shell) == " H [3] 1  2 " && pinnedFirst(shell), "a pinned tab goes right after Home");
+  // A second pin joins the end of the pinned tabs.
+  togglePin(&shell, '2');
+  check(names(shell) == " H [3] 2  1 " && pinnedFirst(shell), "the next pinned tab goes after the pinned ones");
+  // Pinning a tab that is already in place does not move it.
+  togglePin(&shell, '1');
+  check(names(shell) == " H [3] 2  1 " && shell.at(3)->kind == TabKind::PinnedSession,
+        "pinning the first unpinned tab keeps its place");
+  togglePin(&shell, '1');
+  check(names(shell) == " H [3] 2  1 " && shell.at(3)->kind == TabKind::Session,
+        "unpinning the last pinned tab keeps its place");
+  // A new session goes after the last session, never among the pinned ones.
+  connectFromHome(&shell, '4');
+  check(names(shell) == " H  3  2  1 [4]" && pinnedFirst(shell), "a new session goes after the unpinned ones");
+  shell.activate(indexOf(shell, '3'));
+  open(&shell, '5', TabKind::Session);
+  check(names(shell) == " H  3  2  1  4 [5]", "a session opened from a pinned tab goes last");
+  // Unpinning the first pinned tab makes it the first unpinned one.
+  togglePin(&shell, '3');
+  check(names(shell) == " H  2  3  1  4 [5]" && pinnedFirst(shell),
+        "an unpinned tab becomes the first after the pinned ones");
+  // Settings never opens between Home and the pinned tabs.
+  shell.activate(0);
+  open(&shell, 'S', TabKind::Page);
+  check(names(shell) == " H  2 [S] 3  1  4  5 " && pinnedFirst(shell),
+        "Settings opened from Home goes after the pinned tabs");
+  // Pinned tabs restored at start up go after Home and the pinned ones.
+  open(&shell, 'P', TabKind::PinnedSession);
+  check(names(shell) == " H  2 [P] S  3  1  4  5 " && pinnedFirst(shell),
+        "a restored pinned tab goes after the pinned ones");
+  // A pinned session that reconnects keeps its place (TabModel::replace).
+  shell.replace(indexOf(shell, '2'), std::unique_ptr<ShellTabStub>(new ShellTabStub('7', TabKind::PinnedSession)));
+  check(names(shell) == " H  7 [P] S  3  1  4  5 ", "a reconnected pinned session keeps its place");
+  // Closing a pinned tab (its menu) leaves the order of the others.
+  shell.remove(indexOf(shell, '7'));
+  check(names(shell) == " H [P] S  3  1  4  5 " && pinnedFirst(shell), "a closed pinned tab leaves its place");
+  // Without Home (a command line window) pinned tabs come first.
+  Shell commandLine;
+  open(&commandLine, '1', TabKind::Session);
+  open(&commandLine, '2', TabKind::Session);
+  togglePin(&commandLine, '2');
+  check(names(commandLine) == "[2] 1 " && pinnedFirst(commandLine), "without Home the pinned tab is first");
+  newTab(&commandLine);
+  check(names(commandLine) == "[H] 2  1 " && pinnedFirst(commandLine), "Home still goes first, before the pinned tab");
+
+  // The stored list (REG_MULTI_SZ "host<TAB>title").
+  using fsv::shell::PinnedTab;
+  std::vector<PinnedTab> tabs;
+  tabs.push_back(PinnedTab{ L"127.0.0.1::5921", L"Kellvyn (DT1)" });
+  tabs.push_back(PinnedTab{ L"nds-004", L"NDS-004" });
+  std::wstring value = fsv::shell::formatPinnedTabs(tabs);
+  check(value == std::wstring(L"127.0.0.1::5921\tKellvyn (DT1)\0nds-004\tNDS-004\0\0", 47),
+        "the stored value is host, tab, title, NUL per tab, and a final NUL");
+  std::vector<PinnedTab> back = fsv::shell::parsePinnedTabs(value.c_str(), value.size());
+  check(back.size() == 2 && back[0].host == L"127.0.0.1::5921" && back[0].title == L"Kellvyn (DT1)" &&
+        back[1].host == L"nds-004" && back[1].title == L"NDS-004", "the stored value reads back");
+  check(fsv::shell::formatPinnedTabs(std::vector<PinnedTab>()) == std::wstring(L"\0", 1),
+        "no pinned tab: an empty list");
+  check(fsv::shell::parsePinnedTabs(L"", 0).empty(), "an empty value has no tab");
+  check(fsv::shell::parsePinnedTabs(0, 0).empty(), "no value has no tab");
+  const wchar_t noTitle[] = L"host-a\0";
+  std::vector<PinnedTab> bare = fsv::shell::parsePinnedTabs(noTitle, 7);
+  check(bare.size() == 1 && bare[0].host == L"host-a" && bare[0].title.empty(), "an entry without a title");
+  const wchar_t noFinal[] = L"host-a\tA";
+  check(fsv::shell::parsePinnedTabs(noFinal, 8).size() == 1, "a value without its final NUL still reads");
+  std::vector<PinnedTab> messy;
+  messy.push_back(PinnedTab{ L"  pc1  ", L" One\x0001two " });
+  messy.push_back(PinnedTab{ L"PC1", L"again" });
+  messy.push_back(PinnedTab{ L"", L"no host" });
+  messy.push_back(PinnedTab{ L"two words", L"bad host" });
+  messy.push_back(PinnedTab{ std::wstring(300, L'h'), L"too long" });
+  messy.push_back(PinnedTab{ L"pc2", std::wstring(200, L't') });
+  std::vector<PinnedTab> clean = fsv::shell::normalizePinnedTabs(messy);
+  check(clean.size() == 2 && clean[0].host == L"pc1" && clean[0].title == L"One two" &&
+        clean[1].host == L"pc2" && clean[1].title.size() == fsv::shell::kMaxPinnedTitle,
+        "hosts cleaned, repeated, empty, spaced and long hosts dropped, titles cleaned and cut");
+  std::vector<PinnedTab> many;
+  for (int i = 0; i < 40; i++) {
+    many.push_back(PinnedTab{ L"host" + std::to_wstring(i), L"" });
+  }
+  check(fsv::shell::normalizePinnedTabs(many).size() == fsv::shell::kMaxPinnedTabs,
+        "at most kMaxPinnedTabs are kept");
 }

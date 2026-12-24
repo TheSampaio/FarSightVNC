@@ -80,6 +80,7 @@ void testThemeContrast(void (*check)(bool, const char *));
 void testReconnectPromptState(void (*check)(bool, const char *));
 void testUiText(void (*check)(bool, const char *));
 void testLatencyDisplay(void (*check)(bool, const char *));
+void testTabPins(void (*check)(bool, const char *));
 
 namespace {
 
@@ -363,6 +364,7 @@ int main()
   testHomeCardGrid(check);
   testTabModel(check);
   testTabOrder(check);
+  testTabPins(check);
   testTabStripLayout(check);
   testFrameGeometry(check);
   testHostKey(check);
