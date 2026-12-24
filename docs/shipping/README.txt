@@ -1,4 +1,4 @@
-FarSightVNC Viewer v1.11.0
+FarSightVNC Viewer v1.12.0
 =========================
 
 VNC client for Windows based on TightVNC Viewer 2.8.90.
@@ -14,7 +14,7 @@ Security fixes in file transfer, and a switch for it (v1.4.0a).
 Browser-style tabs and the new look in every window, the password prompt
 included (v1.5.0a). Single window with the FarSightVNC identity, a new
 start page and panels inside the window (v1.6.0a). Everything from earlier
-versions is retained. See CHANGES IN v1.11.0 below.
+versions is retained. See CHANGES IN v1.12.0 below.
 
 
 *** BREAKING CHANGE in v1.0.0a (still applies) ***
@@ -85,6 +85,33 @@ can ignore it and keep the files where they are.
   fsvncviewer.exe and fsvncupdater.exe are replaced or added; no document
   (README.txt, ...) is ever written there, so a README.txt of your own stays
   as it is.
+
+
+CHANGES IN v1.12.0
+------------------
+- Pinned tabs, like a browser. Right-click a session tab and choose "Pin
+  tab". It becomes small (only the icon; the name shows when you point at
+  it), moves right after Home and loses its "x". The middle button does
+  not close a pinned tab; "Close tab" in the same menu and Ctrl+W do, as
+  in Chrome. "Unpin tab" makes it a normal tab again.
+- Pinned tabs come back the next time FarSightVNC starts, but they do not
+  connect by themselves: each one connects only when you click it.
+  Closing the window keeps the pinned tabs; closing a pinned tab forgets
+  it.
+- A theme button (sun/moon) in the title bar, before minimize, switches
+  between light and dark at once. In Automatic it goes to the opposite of
+  the theme on screen. Settings > Appearance follows.
+- Customize. Right-click the theme button (or the empty part of the title
+  bar) to hide the theme button; right-click the connect area of Home to
+  hide "Connection options". Both come back in Settings > Appearance >
+  Customize.
+- Icons in the context menus: the menu of a card or a row of Home (which
+  gained "Copy address") and the menus of the session toolbar.
+- The "ms" counter of the session toolbar now shows the round-trip time
+  of the connection, measured by Windows itself (Windows 10 1703 or
+  later), in green, yellow or red. Nothing more is sent to the server, so
+  it works the same with a TightVNC server. On the same computer or a fast
+  local network it reads "<1 ms".
 
 
 CHANGES IN v1.11.0

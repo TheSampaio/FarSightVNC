@@ -259,6 +259,14 @@ private:
   const HostRow *hostOf(int item) const;
   void toggleOptions();
   void setOptionsExpanded(bool expanded);
+  // Modified for FarSightVNC on 2026-12-24: the menu of the connect area
+  // ("Show Connection options"), at a screen point or under the focus.
+  void showConnectAreaMenu(const POINT *screenPoint);
+  // The point (client pixels) is in the connect area of the Home view: the
+  // heading, the address field, Connect and the options row.
+  bool isInConnectArea(int x, int y) const;
+  // ShellPreferences changed: the options row comes or goes.
+  void applyPreferences();
   // The options of the next connection, from the ones saved for the host in
   // the field until the user changes one.
   void loadOptions();
@@ -271,6 +279,9 @@ private:
   void showOptionsDialog();
   void showHostMenu(int item, const POINT *screenPoint);
   void showFilterMenu();
+  // Modified for FarSightVNC on 2026-12-24: puts text on the clipboard
+  // ("Copy address" of a card or row).
+  void copyText(const std::wstring &text);
   void toggleFavorite(const std::wstring &host);
   // In-place label editor of a card title or a row name (a native EDIT);
   // endLabelEdit() saves the text (save) or drops it.
@@ -346,6 +357,9 @@ private:
   // Inline options (created when first expanded), shown under their row.
   std::unique_ptr<ConnectionOptionsView> m_optionsView;
   bool m_optionsExpanded;
+  // Modified for FarSightVNC on 2026-12-24: the "Connection options" row is
+  // shown (ShellPreferences; right click on the connect area hides it).
+  bool m_showOptions;
 
   // Chrome, page coordinates (DIPs). The panel rectangles are empty when the
   // panel is hidden.

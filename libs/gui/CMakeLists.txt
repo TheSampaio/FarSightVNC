@@ -5,6 +5,7 @@ add_library(gui STATIC
   BaseWindow.cpp
   DibFrameBuffer.cpp
   d2d/ChromeRenderer.cpp
+  d2d/MenuIcons.cpp
   d2d/SvgIcons.cpp
   d2d/Theme.cpp
   drawing/Bitmap.cpp

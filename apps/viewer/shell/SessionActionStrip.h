@@ -99,6 +99,11 @@ struct SessionToolbarState
   // it (local input priority). Shown as a badge, like the released keyboard,
   // and never with a TightVNC server (it does not tell).
   bool localUserActive = false;
+  // Modified for FarSightVNC on 2026-12-24: the round-trip time of the
+  // connection in microseconds, read from the TCP stack (no message to the
+  // server), and whether there is one (LatencyDisplay.h).
+  bool latencyKnown = false;
+  unsigned long latencyUs = 0;
 
   bool operator==(const SessionToolbarState &other) const = default;
 };

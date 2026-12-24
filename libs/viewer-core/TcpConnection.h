@@ -48,6 +48,13 @@ public:
 
   RfbInputGate *getInput() const;
   RfbOutputGate *getOutput() const;
+
+  // Modified for FarSightVNC on 2026-12-24: round-trip time of the socket in
+  // microseconds, as the TCP stack measured it (SocketIPv4::
+  // getRoundTripTime()). Any thread; sends nothing. False before the
+  // connection is established, for gates without a socket, and when the
+  // system cannot tell.
+  bool getRoundTripTime(unsigned long *rttUs) const;
 private:
   StringStorage m_host;
   UINT16 m_port;

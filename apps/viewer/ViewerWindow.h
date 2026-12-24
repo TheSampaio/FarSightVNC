@@ -164,6 +164,10 @@ public:
   // options drawer): Ctrl+T, Ctrl+W and Ctrl+Tab are the tab shortcuts of the
   // shell.
   bool panelHasKeyboard() const;
+  // Modified for FarSightVNC on 2026-12-24: the address the session
+  // connected to, as the user gave it; empty for an incoming connection
+  // (a pinned tab keeps it for the next start).
+  StringStorage getConnectionHost() const;
 
   static const int WM_USER_ERROR = WM_USER + 1;
   static const int WM_USER_STOP = WM_USER + 2;
@@ -188,6 +192,10 @@ protected:
   // Renews the lock of "Block user input" while it is on
   // (InputControlDefs::INPUT_LOCK_RENEW_MS).
   static const int TIMER_INPUT_LOCK_RENEW = 2;
+  // Modified for FarSightVNC on 2026-12-24: reads the round-trip time of the
+  // connection from the TCP stack once a second while connected.
+  static const int TIMER_LATENCY = 3;
+  static const int TIMER_LATENCY_DELAY = 1000;
 
   bool onMessage(UINT message, WPARAM wParam, LPARAM lParam);
   bool onEraseBackground(HDC hdc);
@@ -307,6 +315,13 @@ protected:
   void commandToggleInputLock();
   // The lock is gone (the server said so, or the connection ended).
   void clearInputLock();
+  // Modified for FarSightVNC on 2026-12-24: the latency counter of the
+  // toolbar. updateLatency() reads the round-trip time again (a system
+  // counter, no message to the server); stopLatency() ends it with the
+  // connection.
+  void startLatency();
+  void updateLatency();
+  void stopLatency();
 
   //
   // It is implementation of CoreEventsAdapter functions.
@@ -367,6 +382,10 @@ protected:
   // computer are locked for this session ("Block user input"). Only the
   // answer of the server sets it, so the button shows the real state.
   bool m_inputLocked;
+  // Round-trip time of the connection in microseconds, and whether there is
+  // one (TIMER_LATENCY).
+  bool m_latencyKnown;
+  unsigned long m_latencyUs;
   DesktopWindow m_dsktWnd;
   SessionToolbar m_toolbar;
   ViewerMenu m_menu;

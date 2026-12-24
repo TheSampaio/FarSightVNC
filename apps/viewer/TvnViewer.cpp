@@ -34,10 +34,13 @@
 // Modified for FarSightVNC on 2026-11-22: every session has its own tab as host (SessionTab), created before the ViewerInstance.
 // Modified for FarSightVNC on 2026-11-23: a reconnection or a connection from Home shows the session in the same tab; open sessions count the session tabs.
 // Modified for FarSightVNC on 2026-11-23: tab shortcuts on Home and Settings; an incoming connection is a tab of the most recently active shell.
+// Modified for FarSightVNC on 2026-12-24: pinned tabs: kept for the next start, restored in the first Home window, connected in their tab.
 //
 
 #include "TvnViewer.h"
 #include "shell/SessionTab.h"
+#include "shell/ShellPreferences.h"
+#include "DefaultConnectionConfig.h"
 #include "client-config/ConnectionConfigSM.h"
 #include "network/socket/WindowsSocket.h"
 #include "util/ResourceLoader.h"
@@ -52,7 +55,8 @@ TvnViewer::TvnViewer(HINSTANCE appInstance, const TCHAR *windowClassName,
   m_hAccelTable(0),
   m_logWriter(ViewerConfig::getInstance()->getLogger()),
   m_cbtHook(0),
-  m_isListening(false)
+  m_isListening(false),
+  m_pinnedRestored(false)
 {
   m_logWriter.info(_T("Init WinSock 2.1"));
   WindowsSocket::startup(2, 1);
@@ -209,6 +213,45 @@ void TvnViewer::connectFromHome(HWND shell, const StringStorage *host,
 void TvnViewer::openHome()
 {
   postMessage(WM_USER_SHOW_HOME);
+}
+
+void TvnViewer::connectPinned(HWND shell, const StringStorage *host, unsigned tabId)
+{
+  // The options saved for the host (by the history) over the options of new
+  // connections, as a card of Home uses them; the host goes to the top of
+  // the history like any connection from Home.
+  ConnectionConfig conConfig;
+  DefaultConnectionConfig::load(&conConfig);
+  if (!host->isEmpty()) {
+    ConnectionConfigSM ccsm(RegistryPaths::VIEWER_PATH, host->getString());
+    conConfig.loadFromStorage(&ccsm);
+  }
+  ConnectionHistory *conHistory = ViewerConfig::getInstance()->getConnectionHistory();
+  conHistory->load();
+  conHistory->addHost(host->getString());
+  conHistory->save();
+
+  ConnectionData conData;
+  conData.setHost(host);
+  // The session takes the place of the pinned tab.
+  postMessage(WM_USER_HOME_CONNECT, 0,
+              reinterpret_cast<LPARAM>(new ReconnectRequest(conData, conConfig, shell, tabId)));
+}
+
+void TvnViewer::pinnedTabsChanged()
+{
+  // Every shell window counts, in the order of the windows: the list is the
+  // pinned tabs that are open now (ShellPreferences::savePinnedTabs() drops
+  // repeated addresses and keeps at most fsv::shell::kMaxPinnedTabs).
+  std::vector<fsv::shell::PinnedTab> tabs;
+  std::list<std::unique_ptr<ShellWindow> >::iterator iter;
+  for (iter = m_shells.begin(); iter != m_shells.end(); ++iter) {
+    if (!(*iter)->isDestroyed()) {
+      std::vector<fsv::shell::PinnedTab> pinned = (*iter)->pinnedTabs();
+      tabs.insert(tabs.end(), pinned.begin(), pinned.end());
+    }
+  }
+  ShellPreferences::savePinnedTabs(tabs);
 }
 
 void TvnViewer::addDialogWindow(HWND window)
@@ -429,7 +472,14 @@ void TvnViewer::newConnection(const ConnectionData *conData, const ConnectionCon
 
 void TvnViewer::showHome()
 {
-  createShell()->showHome();
+  ShellWindow *shell = createShell();
+  shell->showHome();
+  // The pinned tabs of the last run come back once, in the first Home
+  // window, as tabs that connect only when the user opens them.
+  if (!m_pinnedRestored) {
+    m_pinnedRestored = true;
+    shell->restorePinnedTabs(ShellPreferences::loadPinnedTabs());
+  }
 }
 
 void TvnViewer::createWindow(const TCHAR *className)
@@ -700,10 +750,12 @@ LRESULT CALLBACK TvnViewer::wndProc(HWND hWnd, UINT msg, WPARAM wparam, LPARAM l
 
       case WM_USER_HOME_CONNECT: {
         std::unique_ptr<ReconnectRequest> request(reinterpret_cast<ReconnectRequest *>(lparam));
-        // Only a shell that is still there takes the session, in a new tab.
+        // Only a shell that is still there takes the session, in a new tab
+        // or in the pinned tab that asked for it.
         ShellWindow *shell = _this->findShell(request->shell);
         if (shell != nullptr) {
-          _this->runInstance(&request->conData, &request->conConfig, shell, 0);
+          _this->runInstance(&request->conData, &request->conConfig, shell,
+                             shell->hasTab(request->tabId) ? request->tabId : 0);
         }
         break;
       }

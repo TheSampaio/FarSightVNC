@@ -24,6 +24,8 @@
 // Modified for FarSightVNC on 2026-11-17: File transfer policy (ask, allow, never) in Input.
 // Modified for FarSightVNC on 2026-12-05: "Show online status of saved computers" (Home page) in General.
 // Modified for FarSightVNC on 2026-12-05: the connection option rows come from ConnectionOptionRows, shared with the in-window panels.
+// Modified for FarSightVNC on 2026-12-24: Appearance follows the theme button of the title bar (refresh()).
+// Modified for FarSightVNC on 2026-12-24: Customize in Appearance (show the theme button, show Connection options).
 //
 
 #include "SettingsSections.h"
@@ -31,6 +33,7 @@
 #include "ConnectionOptionRows.h"
 #include "Language.h"
 #include "SettingsForm.h"
+#include "ShellPreferences.h"
 #include "gui/d2d/Theme.h"
 #include "client-config/HostMetadata.h"
 #include "client-config/ViewerConfig.h"
@@ -134,7 +137,9 @@ enum ControlId
   CTL_FT_NEVER,
   CTL_ONLINE_STATUS,
   CTL_LANGUAGE,
-  CTL_RELEASES
+  CTL_RELEASES,
+  CTL_SHOW_THEME_BUTTON,
+  CTL_SHOW_CONNECTION_OPTIONS
 };
 
 std::wstring toWide(const TCHAR *text)
@@ -218,10 +223,26 @@ public:
     form->radio(CTL_THEME_DARK, tr(T::SetThemeDark), false);
     int theme = ViewerConfig::getInstance()->getTheme();
     check(form->control(CTL_THEME_AUTO + theme), true);
+    // What the right click on the title bar and on the connect area of Home
+    // hides can come back here.
+    form->header(tr(T::SetCustomize));
+    check(form->checkBox(CTL_SHOW_THEME_BUTTON, tr(T::SetShowThemeButton)),
+          ShellPreferences::showThemeButton());
+    check(form->checkBox(CTL_SHOW_CONNECTION_OPTIONS, tr(T::SetShowConnectionOptions)),
+          ShellPreferences::showConnectionOptions());
+    form->note(tr(T::SetCustomizeNote));
   }
 
   virtual void onCommand(UINT controlId, UINT notification)
   {
+    if (notification == BN_CLICKED && controlId == CTL_SHOW_THEME_BUTTON) {
+      ShellPreferences::setShowThemeButton(isChecked(m_form->control(controlId)));
+      return;
+    }
+    if (notification == BN_CLICKED && controlId == CTL_SHOW_CONNECTION_OPTIONS) {
+      ShellPreferences::setShowConnectionOptions(isChecked(m_form->control(controlId)));
+      return;
+    }
     if (notification != BN_CLICKED || controlId < CTL_THEME_AUTO || controlId > CTL_THEME_DARK ||
         !isChecked(m_form->control(controlId))) {
       return;
@@ -231,6 +252,18 @@ public:
     saveViewerConfig();
     // Repaints every window of the viewer with the new palette.
     Theme::setMode(theme);
+  }
+
+  // The theme button of the title bar changed the stored theme, or a right
+  // click showed or hid a part of the window.
+  virtual void refresh()
+  {
+    int theme = ViewerConfig::getInstance()->getTheme();
+    for (int id = CTL_THEME_AUTO; id <= CTL_THEME_DARK; id++) {
+      check(m_form->control(id), id == CTL_THEME_AUTO + theme);
+    }
+    check(m_form->control(CTL_SHOW_THEME_BUTTON), ShellPreferences::showThemeButton());
+    check(m_form->control(CTL_SHOW_CONNECTION_OPTIONS), ShellPreferences::showConnectionOptions());
   }
 
 private:

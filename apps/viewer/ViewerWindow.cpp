@@ -61,6 +61,7 @@
 #include "shell/ProcessWindows.h"
 #include "config/IniFileSettingsManager.h"
 #include "gui/DpiUtils.h"
+#include "gui/d2d/MenuIcons.h"
 #include "util/Exception.h"
 #include "util/ResourceLoader.h"
 #include "rfb/MsgDefs.h"
@@ -119,6 +120,8 @@ ViewerWindow::ViewerWindow(WindowsApplication *application,
   m_inputControl(0),
   m_localUserActive(false),
   m_inputLocked(false),
+  m_latencyKnown(false),
+  m_latencyUs(0),
   m_viewerCore(0),
   m_fileTransfer(0),
   m_conData(conData),
@@ -649,6 +652,9 @@ bool ViewerWindow::onTimer(WPARAM idTimer)
   switch (idTimer) {
   case TIMER_DESKTOP_STATE:
     desktopStateUpdate();
+    return true;
+  case TIMER_LATENCY:
+    updateLatency();
     return true;
   case TIMER_INPUT_LOCK_RENEW:
     if (m_inputLocked && m_isConnected && m_inputControl != 0) {
@@ -1244,6 +1250,7 @@ bool ViewerWindow::onDestroy()
   fsv::wipeText(&m_retryPassword);
   KillTimer(m_hWnd, TIMER_DESKTOP_STATE);
   KillTimer(m_hWnd, TIMER_INPUT_LOCK_RENEW);
+  KillTimer(m_hWnd, TIMER_LATENCY);
   // Stops the staging thread of a clipboard file paste while the file
   // transfer and the viewer core are still alive.
   m_clipboardPaste.reset();
@@ -1798,6 +1805,7 @@ bool ViewerWindow::onDisconnect()
   // releases the lock of a session that ends).
   m_localUserActive = false;
   clearInputLock();
+  stopLatency();
   updateToolbar();
   if (offerReconnect(m_isConnected, &m_disconnectMessage)) {
     return true;
@@ -1855,6 +1863,8 @@ bool ViewerWindow::onAuthError(WPARAM wParam)
 
 bool ViewerWindow::onError()
 {
+  stopLatency();
+  updateToolbar();
   // Errors of an established session are not connection drops.
   if (!m_isConnected) {
     StringStorage reason(m_error.getMessage());
@@ -2111,7 +2121,38 @@ bool ViewerWindow::onSessionShown()
   applySettings();
   // The star of the toolbar.
   refreshFavorite();
+  startLatency();
   return true;
+}
+
+void ViewerWindow::startLatency()
+{
+  updateLatency();
+  SetTimer(m_hWnd, TIMER_LATENCY, TIMER_LATENCY_DELAY, (TIMERPROC)NULL);
+}
+
+void ViewerWindow::updateLatency()
+{
+  // WSAIoctl(SIO_TCP_INFO) only copies a counter of the TCP stack: it does
+  // not wait for the network, sends nothing and does not touch the socket
+  // that the viewer core reads in its own thread.
+  unsigned long rttUs = 0;
+  bool known = m_isConnected && m_viewerCore != 0 && m_viewerCore->getRoundTripTime(&rttUs);
+  if (!known) {
+    rttUs = 0;
+  }
+  if (known != m_latencyKnown || rttUs != m_latencyUs) {
+    m_latencyKnown = known;
+    m_latencyUs = rttUs;
+    updateToolbar();
+  }
+}
+
+void ViewerWindow::stopLatency()
+{
+  KillTimer(m_hWnd, TIMER_LATENCY);
+  m_latencyKnown = false;
+  m_latencyUs = 0;
 }
 
 void ViewerWindow::onDisconnect(const StringStorage *message)
@@ -2243,7 +2284,14 @@ SessionToolbarState ViewerWindow::toolbarState() const
   state.enabled[SESSION_ACTION_INPUT_LOCK] = canType;
   state.checked[SESSION_ACTION_INPUT_LOCK] = m_isConnected && m_inputLocked;
   state.checked[SESSION_ACTION_FAVORITE] = m_isFavorite;
+  state.latencyKnown = m_isConnected && m_latencyKnown;
+  state.latencyUs = state.latencyKnown ? m_latencyUs : 0;
   return state;
+}
+
+StringStorage ViewerWindow::getConnectionHost() const
+{
+  return canBeFavorite() ? m_conData->getHost() : StringStorage();
 }
 
 bool ViewerWindow::canBeFavorite() const
@@ -2293,6 +2341,10 @@ void ViewerWindow::updateToolbar()
 {
   SessionToolbarState state = toolbarState();
   m_toolbar.setState(state);
+  // The full screen pill has no latency counter: a new value must not
+  // redraw it every second.
+  state.latencyKnown = false;
+  state.latencyUs = 0;
   m_fsToolbar.setState(state);
 }
 
@@ -2432,6 +2484,20 @@ void ViewerWindow::onToolbarMenu(SessionAction action, const RECT &anchor)
   if (menu == 0) {
     return;
   }
+  // Modified for FarSightVNC on 2026-12-24: Lucide icons on the commands
+  // (not on the check items, whose mark says their state).
+  MenuIcons icons(DpiUtils::getDpiForWindow(m_hWnd));
+  icons.set(menu, 0xA810, IDR_LUCIDE_MONITOR);
+  icons.set(menu, IDS_TB_CTRLESC, IDR_LUCIDE_KEYBOARD);
+  icons.set(menu, ID_SEND_WIN_KEY, IDR_LUCIDE_KEYBOARD);
+  icons.set(menu, IDS_TB_CTRLALTDEL, IDR_LUCIDE_KEYBOARD);
+  icons.set(menu, IDS_TB_NEWCONNECTION, IDR_LUCIDE_PLUS);
+  icons.set(menu, IDS_TB_SAVESESSION, IDR_LUCIDE_SAVE);
+  icons.set(menu, IDS_TB_CONNOPTIONS, IDR_LUCIDE_SLIDERS);
+  icons.set(menu, IDS_TB_CONNINFO, IDR_LUCIDE_MONITOR);
+  icons.set(menu, IDS_TB_CONFIGURATION, IDR_LUCIDE_SETTINGS);
+  icons.set(menu, IDS_CHECK_FOR_UPDATES, IDR_LUCIDE_REFRESH_CW);
+  icons.set(menu, IDS_ABOUT_VIEWER, IDR_LUCIDE_INFO);
   // The menu runs a modal loop in which this session may end: only locals
   // are used after it.
   HWND self = m_hWnd;

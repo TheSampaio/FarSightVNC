@@ -54,6 +54,7 @@ struct ThemeTokens
   ThemeColor successSurface; // Background of an "Online" chip.
   ThemeColor danger;       // Error text (wrong password) and error icons.
   ThemeColor dangerSurface; // Tile behind an error icon.
+  ThemeColor warning;      // A middling value (a slow round trip): text.
   ThemeColor tabInactive;      // Tab of the title bar that is not the active one.
   ThemeColor tabInactiveHover; // The same, hovered.
   ThemeColor tabInactiveText;  // Its label (4.5:1 on tabInactive).
@@ -120,6 +121,7 @@ inline constexpr ThemeTokens kLightTheme = {
   .successSurface = 0xDCF3E3,
   .danger         = 0xDC2626,
   .dangerSurface  = 0xFEE2E2,
+  .warning        = 0x9A5B00,
   .tabInactive      = 0xD9DFE8,
   .tabInactiveHover = 0xCED6E1,
   .tabInactiveText  = 0x4B5563,
@@ -183,6 +185,7 @@ inline constexpr ThemeTokens kDarkTheme = {
   .successSurface = 0x1C3A2A,
   .danger         = 0xF87171,
   .dangerSurface  = 0x3B1C1C,
+  .warning        = 0xFBBF24,
   .tabInactive      = 0x232934,
   .tabInactiveHover = 0x2C3340,
   .tabInactiveText  = 0xA3ACBA,

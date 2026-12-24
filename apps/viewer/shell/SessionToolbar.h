@@ -24,8 +24,9 @@
 
 // Thin toolbar of a session, a child window drawn with ChromeRenderer and the
 // light ThemeTokens: icon buttons in groups (display, input, transfer,
-// session, overflow) and, on the right, the connection area (latency and
-// security placeholders) with the badge of the released keyboard before it.
+// session, overflow) and, on the right, the connection area (the round-trip
+// time of the connection and a security placeholder) with the badge of the
+// released keyboard before it.
 // The buttons are a SessionActionStrip, shared with the full screen pill. It
 // never takes the activation nor the keyboard focus: after a click the focus
 // goes back to the focus target (the remote desktop).
@@ -66,6 +67,9 @@ private:
   void layout();
   void paint();
   void invalidate();
+  // Tooltip of the latency counter, over m_latency while it is shown.
+  void createTooltip();
+  void updateTooltip();
 
   HWND m_hwnd;
   SessionToolbarListener *m_listener;
@@ -74,6 +78,8 @@ private:
 
   // Connection area in DIPs.
   D2D1_RECT_F m_latency;
+  // Owned by the window (its tooltip), or 0.
+  HWND m_tooltip;
   D2D1_RECT_F m_lock;
   bool m_showConnection;
 

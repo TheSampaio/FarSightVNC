@@ -44,6 +44,14 @@ public:
 
   // Opens a new shell window on the Home page (posted).
   virtual void openHome() = 0;
+
+  // Modified for FarSightVNC on 2026-12-24: pinned tabs. Connects to host
+  // with its saved options in the tab tabId of the shell window shell (a
+  // pinned tab that is not connected), which the session replaces (posted).
+  virtual void connectPinned(HWND shell, const StringStorage *host, unsigned tabId) = 0;
+  // The pinned tabs of a shell changed: the list kept for the next start is
+  // made again from every shell window.
+  virtual void pinnedTabsChanged() = 0;
 };
 
 #endif

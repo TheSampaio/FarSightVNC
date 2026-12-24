@@ -104,6 +104,9 @@ public:
   virtual bool isListening() const;
   virtual void toggleListening();
   virtual void openHome();
+  // Modified for FarSightVNC on 2026-12-24: pinned tabs.
+  virtual void connectPinned(HWND shell, const StringStorage *host, unsigned tabId);
+  virtual void pinnedTabsChanged();
 
   // SettingsActions implementation.
   virtual void addDialogWindow(HWND window);
@@ -250,6 +253,8 @@ private:
   void addInstance(ViewerInstance *viewerInstance);
 
   bool m_isListening;
+  // The pinned tabs of the last run were given to the first Home window.
+  bool m_pinnedRestored;
   
   LogWriter m_logWriter;
 

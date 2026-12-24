@@ -54,6 +54,10 @@ public:
   // Applies what is still pending (an edit field being typed in); called
   // before the controls are destroyed.
   virtual void commit() {}
+  // Modified for FarSightVNC on 2026-12-24: a setting shown by the section
+  // changed elsewhere (the theme button of the title bar): show the stored
+  // values again, without building the controls again.
+  virtual void refresh() {}
 };
 
 #endif

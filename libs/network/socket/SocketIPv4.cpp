@@ -26,6 +26,7 @@
 #include "SocketAddressIPv4.h"
 #include "SocketAddressIPv4.h"
 #include "SocketIPv4.h"
+#include "TcpRoundTrip.h"
 
 #include "thread/AutoLock.h"
 
@@ -319,4 +320,15 @@ void SocketIPv4::setExclusiveAddrUse()
   int val = 1;
 
   setSocketOptions(SOL_SOCKET, SO_EXCLUSIVEADDRUSE, &val, sizeof(val));
+}
+
+// Modified for FarSightVNC on 2026-12-24: the round-trip time of the
+// connection. The handle stays valid until the destructor (close() only
+// marks the socket), so another thread may ask while the session runs.
+bool SocketIPv4::getRoundTripTime(unsigned long *rttUs)
+{
+  if (m_isClosed) {
+    return false;
+  }
+  return TcpRoundTrip::query(m_socket, rttUs);
 }

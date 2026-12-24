@@ -152,6 +152,12 @@ public:
   void enableNaggleAlgorithm(bool enabled);
   void setExclusiveAddrUse();
 
+  // Modified for FarSightVNC on 2026-12-24: the round-trip time that the
+  // TCP stack measured for this connection, in microseconds
+  // (TcpRoundTrip::query()). Sends nothing; false when the socket is closed
+  // or the system cannot tell.
+  bool getRoundTripTime(unsigned long *rttUs);
+
 private:
   WsaStartup m_wsaStartup;
 

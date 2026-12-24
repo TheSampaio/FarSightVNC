@@ -28,6 +28,7 @@
 #include <algorithm>
 #include <cmath>
 #include "Language.h"
+#include "ShellPreferences.h"
 #include "UiText.h"
 
 using fsv::i18n::T;
@@ -223,6 +224,13 @@ LRESULT CALLBACK SettingsPage::windowProc(HWND hwnd, UINT message, WPARAM wParam
   if (message == UiLanguage::changedMessage()) {
     page->onLanguageChanged();
     return 0;
+  }
+  if ((message == Theme::changedMessage() || message == ShellPreferences::changedMessage()) &&
+      page->m_section) {
+    // The theme button of the title bar changed the theme, or a right click
+    // showed or hid a part of the window: Appearance shows the new choice.
+    // The page is repainted by Theme::broadcast().
+    page->m_section->refresh();
   }
   if (message == WM_NCDESTROY) {
     SetWindowLongPtr(hwnd, GWLP_USERDATA, 0);

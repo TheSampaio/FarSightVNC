@@ -289,6 +289,14 @@ public:
   StringStorage getRemoteDesktopName() const;
 
   //
+  // Modified for FarSightVNC on 2026-12-24: round-trip time of the connection
+  // in microseconds, read from the TCP stack of the system (no message goes
+  // to the server, so it works with any server). Callable from any thread;
+  // false before the connection exists or when the system cannot tell.
+  //
+  bool getRoundTripTime(unsigned long *rttUs) const;
+
+  //
   // Set the specified pixel format. The viewer will request that pixel format
   // from the server, as well as a full screen update. The pixel format is not
   // guaranteed to be applied immediately. It will be applied when allowed by

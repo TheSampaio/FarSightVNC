@@ -912,6 +912,11 @@ StringStorage RemoteViewerCore::getRemoteDesktopName() const
   return m_remoteDesktopName;
 }
 
+bool RemoteViewerCore::getRoundTripTime(unsigned long *rttUs) const
+{
+  return m_tcpConnection.getRoundTripTime(rttUs);
+}
+
 void RemoteViewerCore::execute()
 {
   try {

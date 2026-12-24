@@ -22,6 +22,7 @@
 // slot after them, the tabs that fit when the strip is short (always
 // including the active one) and the hit tests of a tab and of its close
 // button. No window is created.
+// Modified for FarSightVNC on 2026-12-24: compact (pinned) tabs.
 
 #include "viewer/shell/TabStripLayout.h"
 
@@ -138,6 +139,48 @@ void testTabStripLayout(void (*check)(bool, const char *))
   check(!strip.isOnClose(1, strip.tab(1).left + 5.0f, y), "the start of the tab is not the close button");
   check(!strip.isOnClose(0, (close.left + close.right) / 2.0f, y),
         "the close button of one tab is not the close button of another");
+
+  // Compact (pinned) tabs: Home, two pinned tabs, two others.
+  std::vector<bool> compact = { false, true, true, false, false };
+  strip.layout(100.0f, 1400.0f, 6.0f, 34.0f, 5, 1, &compact);
+  check(visibleCount(strip) == 5, "pinned and other tabs all fit a wide strip");
+  check(strip.isCompact(1) && strip.isCompact(2) && !strip.isCompact(0) && !strip.isCompact(3),
+        "the compact flags follow the tabs");
+  check(closeTo(widthOf(strip, 1), TabStripLayout::kCompactTabWidth) &&
+        closeTo(widthOf(strip, 2), TabStripLayout::kCompactTabWidth),
+        "a pinned tab has the compact width");
+  check(closeTo(widthOf(strip, 0), TabStripLayout::kTabMaxWidth) &&
+        closeTo(widthOf(strip, 3), TabStripLayout::kTabMaxWidth),
+        "the other tabs keep the maximum width");
+  check(closeTo(strip.tab(1).left, strip.tab(0).right + TabStripLayout::kTabGap) &&
+        closeTo(strip.tab(3).left, strip.tab(2).right + TabStripLayout::kTabGap),
+        "pinned tabs sit in their place, separated by the gap");
+  const D2D1_RECT_F pinnedClose = strip.closeButton(1);
+  check(closeTo(pinnedClose.right, pinnedClose.left), "a pinned tab has no close button");
+  float pinnedMiddle = (strip.tab(1).left + strip.tab(1).right) / 2.0f;
+  check(strip.tabAt(pinnedMiddle, y) == 1 && !strip.isOnClose(1, pinnedMiddle, y) &&
+        !strip.isOnClose(1, strip.tab(1).right - 4.0f, y),
+        "a click anywhere on a pinned tab is on the tab, never on a close button");
+  // In a short strip the pinned tabs keep their width; the others shrink.
+  strip.layout(100.0f, 500.0f, 6.0f, 34.0f, 5, 0, &compact);
+  check(visibleCount(strip) == 5 && closeTo(widthOf(strip, 1), TabStripLayout::kCompactTabWidth),
+        "pinned tabs do not shrink");
+  check(widthOf(strip, 0) < TabStripLayout::kTabMaxWidth && closeTo(widthOf(strip, 0), widthOf(strip, 4)),
+        "the other tabs share what the pinned ones leave");
+  check(strip.newTabSlot().right <= 500.0f + 0.001f, "the plus button stays inside the strip");
+  // Crowded: every pinned tab stays, the window of other tabs includes the
+  // active one.
+  std::vector<bool> crowded(12, false);
+  crowded[1] = crowded[2] = true;
+  strip.layout(100.0f, 500.0f, 6.0f, 34.0f, 12, 11, &crowded);
+  check(strip.isVisible(1) && strip.isVisible(2) && strip.isVisible(11) && !strip.isVisible(3),
+        "pinned tabs and the active tab stay visible in a crowded strip");
+  strip.layout(100.0f, 500.0f, 6.0f, 34.0f, 12, 1, &crowded);
+  check(strip.isVisible(0) && strip.isVisible(1) && strip.isVisible(3),
+        "an active pinned tab keeps the first other tabs visible");
+  // Without flags (or with fewer flags) nothing is compact.
+  strip.layout(100.0f, 1400.0f, 6.0f, 34.0f, 3, 0);
+  check(!strip.isCompact(0) && !strip.isCompact(2), "no flags: no compact tab");
   check(!strip.isOnClose(7, middle, y), "a tab that does not exist has no close button");
 
   strip.layout(100.0f, 500.0f, 6.0f, 34.0f, 10, 0);

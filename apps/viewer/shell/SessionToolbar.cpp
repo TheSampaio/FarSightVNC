@@ -19,10 +19,17 @@
 
 #include "SessionToolbar.h"
 #include "Language.h"
+#include "LatencyDisplay.h"
+#include "UiText.h"
 
 #include "gui/d2d/Theme.h"
 
 #include "gui/DpiUtils.h"
+
+#include <CommCtrl.h>
+
+using fsv::i18n::T;
+using fsv::i18n::tr;
 
 namespace {
 
@@ -32,7 +39,24 @@ const wchar_t kGlyphLock = 0xE72E;
 
 // Sizes in DIPs.
 const float kLockSize = 14.0f;
-const float kLatencyWidth = 44.0f;
+// Room for "9999+ ms".
+const float kLatencyWidth = 56.0f;
+const UINT_PTR kLatencyToolId = 1;
+
+// Color of the counter for its value (LatencyDisplay.h).
+ThemeColor latencyColor(const ThemeTokens &theme, fsv::shell::LatencyLevel level)
+{
+  switch (level) {
+  case fsv::shell::LatencyLevel::Good:
+    return theme.success;
+  case fsv::shell::LatencyLevel::Fair:
+    return theme.warning;
+  case fsv::shell::LatencyLevel::Poor:
+    return theme.danger;
+  default:
+    return theme.mutedText;
+  }
+}
 
 }
 
@@ -41,6 +65,7 @@ SessionToolbar::SessionToolbar()
   m_listener(0),
   m_strip(SESSION_PLACEMENT_BAR),
   m_latency(D2D1::RectF()),
+  m_tooltip(0),
   m_lock(D2D1::RectF()),
   m_showConnection(false),
   m_keyboardBadge(D2D1::RectF()),
@@ -86,7 +111,49 @@ bool SessionToolbar::create(HWND parent, SessionToolbarListener *listener)
   }
   m_chrome.attach(m_hwnd, DpiUtils::getDpiForWindow(m_hwnd));
   m_strip.attach(m_hwnd, &m_chrome, parent, listener, [this]() { invalidate(); });
+  createTooltip();
   return true;
+}
+
+void SessionToolbar::createTooltip()
+{
+  m_tooltip = CreateWindowExW(WS_EX_TOPMOST, TOOLTIPS_CLASSW, 0,
+                              WS_POPUP | TTS_ALWAYSTIP | TTS_NOPREFIX,
+                              CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT,
+                              m_hwnd, 0, GetModuleHandle(0), 0);
+  if (m_tooltip == 0) {
+    return;
+  }
+  TOOLINFOW tool;
+  ZeroMemory(&tool, sizeof(tool));
+  tool.cbSize = sizeof(tool);
+  tool.uFlags = TTF_SUBCLASS;
+  tool.hwnd = m_hwnd;
+  tool.uId = kLatencyToolId;
+  tool.lpszText = const_cast<wchar_t *>(tr(T::TipLatency));
+  SendMessage(m_tooltip, TTM_ADDTOOLW, 0, reinterpret_cast<LPARAM>(&tool));
+}
+
+void SessionToolbar::updateTooltip()
+{
+  if (m_tooltip == 0) {
+    return;
+  }
+  TOOLINFOW tool;
+  ZeroMemory(&tool, sizeof(tool));
+  tool.cbSize = sizeof(tool);
+  tool.hwnd = m_hwnd;
+  tool.uId = kLatencyToolId;
+  // No area while the counter is hidden (a badge takes its room).
+  if (m_showConnection) {
+    tool.rect.left = m_chrome.dipsToPixels(m_latency.left);
+    tool.rect.top = m_chrome.dipsToPixels(m_latency.top);
+    tool.rect.right = m_chrome.dipsToPixels(m_latency.right);
+    tool.rect.bottom = m_chrome.dipsToPixels(m_latency.bottom);
+  }
+  SendMessage(m_tooltip, TTM_NEWTOOLRECTW, 0, reinterpret_cast<LPARAM>(&tool));
+  tool.lpszText = const_cast<wchar_t *>(tr(T::TipLatency));
+  SendMessage(m_tooltip, TTM_UPDATETIPTEXTW, 0, reinterpret_cast<LPARAM>(&tool));
 }
 
 void SessionToolbar::destroy()
@@ -123,6 +190,7 @@ LRESULT SessionToolbar::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
 {
   if (message == UiLanguage::changedMessage()) {
     m_strip.onLanguageChanged();
+    updateTooltip();
     InvalidateRect(m_hwnd, 0, FALSE);
     return 0;
   }
@@ -236,6 +304,7 @@ void SessionToolbar::layout()
   m_showLocalUserBadge = m_localUserActive && m_localUserBadge.left > theme.spacing;
   m_showConnection = !m_showKeyboardBadge && !m_showLocalUserBadge &&
                      end + theme.spacingLarge <= m_latency.left;
+  updateTooltip();
   invalidate();
 }
 
@@ -270,8 +339,13 @@ void SessionToolbar::paint()
         paintSessionLocalUserBadge(&m_chrome, m_localUserBadge);
       }
       if (m_showConnection) {
-        // Placeholders until the connection metrics exist.
-        m_chrome.drawText(L"\x2014 ms", m_latency, theme.mutedText, theme.fontSizeSmall,
+        // The round-trip time of the connection, colored by its value; the
+        // lock stays a placeholder.
+        const SessionToolbarState &state = m_strip.getState();
+        std::wstring latency = fsv::shell::formatLatency(state.latencyKnown, state.latencyUs);
+        ThemeColor color = latencyColor(theme, fsv::shell::latencyLevel(state.latencyKnown,
+                                                                         state.latencyUs));
+        m_chrome.drawText(latency.c_str(), m_latency, color, theme.fontSizeSmall,
                           DWRITE_FONT_WEIGHT_NORMAL, DWRITE_TEXT_ALIGNMENT_TRAILING);
         if (!m_chrome.drawIconGlyph(kGlyphLock, m_lock, theme.mutedText, kLockSize - 2.0f)) {
           m_chrome.drawText(L"\x25A3", m_lock, theme.mutedText, theme.fontSizeSmall,

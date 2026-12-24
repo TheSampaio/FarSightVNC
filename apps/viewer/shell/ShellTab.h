@@ -18,6 +18,7 @@
 //
 // Modified for FarSightVNC on 2026-11-23: a tab keeps its titles and knows whether the user is closing it; isHome(), sessionMenu().
 // Modified for FarSightVNC on 2026-12-05: takesTabShortcuts().
+// Modified for FarSightVNC on 2026-12-24: pinned tabs (isPinned(), isPlaceholder(), connectionHost()).
 //
 
 #ifndef _SHELL_TAB_H_
@@ -36,7 +37,7 @@ class SessionTab;
 class ShellTab
 {
 public:
-  ShellTab() : m_id(0), m_closing(false) {}
+  ShellTab() : m_id(0), m_closing(false), m_pinned(false) {}
   virtual ~ShellTab() {}
 
   // Identity of the tab in its shell, given by the shell when it creates the
@@ -61,6 +62,17 @@ public:
   // The user asked to close the tab and its session is closing.
   bool isClosing() const { return m_closing; }
   void setClosing(bool closing) { m_closing = closing; }
+
+  // The tab is pinned: compact, right after Home, no close button. Only a
+  // session (or the place of one) is ever pinned.
+  bool isPinned() const { return m_pinned; }
+  void setPinned(bool pinned) { m_pinned = pinned; }
+  // The tab keeps the place of a pinned session that is not connected
+  // (PinnedPlaceholderTab); it connects when the user opens it.
+  virtual bool isPlaceholder() const { return false; }
+  // The address the session of the tab connects to, empty when there is
+  // none (Home, Settings, an incoming connection).
+  virtual std::wstring connectionHost() const { return std::wstring(); }
 
   // Menu with the commands of the session of the tab (the shell copies it
   // into its system menu while the tab is the active one), or 0.
@@ -103,6 +115,7 @@ public:
 private:
   unsigned m_id;
   bool m_closing;
+  bool m_pinned;
   StringStorage m_windowTitle;
   std::wstring m_tabTitle;
 };
