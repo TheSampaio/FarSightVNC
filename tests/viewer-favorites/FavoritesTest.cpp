@@ -29,6 +29,8 @@
 // (TabStripLayoutTest.cpp).
 // Modified for FarSightVNC on 2026-11-23: also runs the tab shortcut checks
 // (ShellShortcutsTest.cpp).
+// Modified for FarSightVNC on 2026-12-24: also runs the latency counter checks
+// (LatencyDisplayTest.cpp).
 
 // Deterministic test for the in-memory logic of ConnectionFavorites (the
 // favorite and recent hosts of the login dialog): case-insensitive host
@@ -77,6 +79,7 @@ void testThemeContrast(void (*check)(bool, const char *));
 // ReconnectPromptStateTest.cpp.
 void testReconnectPromptState(void (*check)(bool, const char *));
 void testUiText(void (*check)(bool, const char *));
+void testLatencyDisplay(void (*check)(bool, const char *));
 
 namespace {
 
@@ -375,6 +378,7 @@ int main()
   testThemeContrast(check);
   testReconnectPromptState(check);
   testUiText(check);
+  testLatencyDisplay(check);
   printf("viewer-favorites-test: %d passed, %d failed\n", g_passed, g_failed);
   return g_failed == 0 ? 0 : 1;
 }

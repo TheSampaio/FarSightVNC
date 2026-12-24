@@ -149,6 +149,17 @@ void TcpConnection::close()
   }
 }
 
+bool TcpConnection::getRoundTripTime(unsigned long *rttUs) const
+{
+  AutoLock al(&m_connectLock);
+  // m_socket only changes before m_isEstablished, and the socket lives
+  // until the destructor.
+  if (!m_isEstablished || m_socket == 0) {
+    return false;
+  }
+  return m_socket->getRoundTripTime(rttUs);
+}
+
 RfbInputGate *TcpConnection::getInput() const
 {
   {

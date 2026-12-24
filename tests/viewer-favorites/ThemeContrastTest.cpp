@@ -86,6 +86,10 @@ void checkTheme(const ThemeTokens &t, const char *name, void (*check)(bool, cons
   readable(t.text, t.control, name, "text on control", check);
   readable(t.tabInactiveText, t.tabInactive, name, "tabInactiveText on tabInactive", check);
   readable(t.text, t.background, name, "text on the active tab", check);
+  // The latency counter of the session toolbar (its background).
+  readable(t.success, t.background, name, "success on background (good latency)", check);
+  readable(t.warning, t.background, name, "warning on background (slow latency)", check);
+  readable(t.danger, t.background, name, "danger on background (bad latency)", check);
   // The panel, the status bar and the title bar stand out from the content.
   check(t.sidebar != t.background && t.statusBar != t.background && t.titleBar != t.background,
         name);

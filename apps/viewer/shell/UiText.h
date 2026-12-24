@@ -298,6 +298,7 @@ enum class T : unsigned
   TipDisconnect,
   TipKeyboardBadge,
   NoticeLocalUser,
+  TipLatency,
 
   // Toolbar menus of a session (ViewerWindow.cpp), from the resource strings.
   MenuNewConnection,
@@ -755,6 +756,7 @@ inline constexpr TextEntry kTexts[] = {
   { T::TipKeyboardBadge, L"Keyboard: this computer", L"Teclado: este computador" },
   { T::NoticeLocalUser, L"The local user is using this computer",
     L"O usuário local está usando a máquina" },
+  { T::TipLatency, L"Round-trip time", L"Latência (ida e volta)" },
   { T::MenuNewConnection, L"New connection...",
     L"Nova conexão..." },
   { T::MenuSaveSession, L"Save session to a .vnc file...",
