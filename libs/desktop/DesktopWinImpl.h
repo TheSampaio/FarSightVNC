@@ -54,6 +54,8 @@ private:
 
   virtual bool isRemoteInputTempBlocked();
   virtual void applyNewConfiguration();
+  // Modified for FarSightVNC on 2026-12-24: locks of the viewers.
+  virtual void applyLocalInputLock(bool locked);
 
   Win32ScreenDriverFactory m_scrDriverFactory;
 

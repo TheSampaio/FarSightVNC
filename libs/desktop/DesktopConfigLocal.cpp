@@ -25,8 +25,14 @@
 #include "DesktopConfigLocal.h"
 #include "server-config/Configurator.h"
 #include "desktop/WindowsInputBlocker.h"
+#include "thread/AutoLock.h"
+
+// Modified for FarSightVNC on 2026-12-24: the locks of the viewers ("Block
+// user input") join the "block local input" setting.
 
 DesktopConfigLocal::DesktopConfigLocal(LogWriter *log)
+: m_settingBlocksInput(false),
+  m_viewerLock(false)
 {
   m_inputBlocker = new WindowsInputBlocker(log);
 }
@@ -39,14 +45,30 @@ DesktopConfigLocal::~DesktopConfigLocal()
 void DesktopConfigLocal::updateByNewSettings()
 {
   ServerConfig *srvConf = Configurator::getInstance()->getServerConfig();
-  bool hardBlocking = srvConf->isBlockingLocalInput();
-  m_inputBlocker->setKeyboardBlocking(hardBlocking);
-  m_inputBlocker->setMouseBlocking(hardBlocking);
+  {
+    AutoLock al(&m_hardBlockingMutex);
+    m_settingBlocksInput = srvConf->isBlockingLocalInput();
+    applyHardBlocking();
+  }
 
   bool softBlocking = srvConf->isLocalInputPriorityEnabled();
   unsigned int interval = srvConf->getLocalInputPriorityTimeout() * 1000;
   m_inputBlocker->setSoftKeyboardBlocking(softBlocking, interval);
   m_inputBlocker->setSoftMouseBlocking(softBlocking, interval);
+}
+
+void DesktopConfigLocal::setViewerLock(bool locked)
+{
+  AutoLock al(&m_hardBlockingMutex);
+  m_viewerLock = locked;
+  applyHardBlocking();
+}
+
+void DesktopConfigLocal::applyHardBlocking()
+{
+  bool hardBlocking = m_settingBlocksInput || m_viewerLock;
+  m_inputBlocker->setKeyboardBlocking(hardBlocking);
+  m_inputBlocker->setMouseBlocking(hardBlocking);
 }
 
 bool DesktopConfigLocal::isRemoteInputAllowed()

@@ -66,6 +66,9 @@ private:
 
   virtual bool isRemoteInputTempBlocked();
   virtual void applyNewConfiguration();
+  // Modified for FarSightVNC on 2026-12-24: locks of the viewers, sent to the
+  // desktop server and sent again when it reconnects.
+  virtual void applyLocalInputLock(bool locked);
 
   // Inter process transport
   ReconnectingChannel *m_clToSrvChan;
@@ -80,6 +83,8 @@ private:
   UserInput *m_userInputClient; // It uses for delegation by the SasUserInput.
 
   DesktopConfigClient *m_deskConf;
+  // The last lock state sent to the desktop server (applyLocalInputLock()).
+  volatile bool m_viewerLock;
 
   LogWriter *m_log;
 };

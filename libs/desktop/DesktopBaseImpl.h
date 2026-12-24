@@ -33,6 +33,9 @@
 #include "AbnormDeskTermListener.h"
 #include "UpdateSendingListener.h"
 #include "ClipboardListener.h"
+// Modified for FarSightVNC on 2026-12-24: locks of the local input.
+#include "LocalInputLockCount.h"
+#include "thread/LocalMutex.h"
 
 // This class is a base class for different implemetations of desktops
 class DesktopBaseImpl : public Desktop,
@@ -71,6 +74,9 @@ public:
   virtual void getClipboardStagingRoot(StringStorage *root);
   virtual void setNewClipFiles(const StringStorage *root,
                                const std::vector<StringStorage> *files);
+  // Modified for FarSightVNC on 2026-12-24: input control.
+  virtual bool isRemoteInputBlockedByLocalUser();
+  virtual void setLocalInputLock(bool acquire);
 
 protected:
   // Calling when at least one update has been detected.
@@ -88,6 +94,11 @@ protected:
   bool isRemoteInputAllowed();
   // This is an auxiliary function which determines that
   virtual bool isRemoteInputTempBlocked() = 0;
+  // Modified for FarSightVNC on 2026-12-24: locks (true) or releases (false)
+  // the physical keyboard and mouse of this machine for the viewer sessions,
+  // on top of the "block local input" setting. Called when the first lock is
+  // taken and when the last one is given back.
+  virtual void applyLocalInputLock(bool locked) = 0;
 
   virtual bool updateExternalFrameBuffer(FrameBuffer *fb, const Region *region,
                                          const Rect *viewPort);
@@ -107,6 +118,11 @@ protected:
   // Clipboard
   StringStorage m_receivedClip;
   LocalMutex m_storedClipCritSec;
+
+  // Modified for FarSightVNC on 2026-12-24: locks of the local input held by
+  // the viewer sessions.
+  LocalInputLockCount m_localInputLocks;
+  LocalMutex m_localInputLocksMutex;
 
   // External listeners
   UpdateSendingListener *m_extUpdSendingListener;

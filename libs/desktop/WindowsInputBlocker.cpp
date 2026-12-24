@@ -226,7 +226,10 @@ LRESULT CALLBACK WindowsInputBlocker::lowLevelSoftKeyboardFilterProc(int nCode, 
   if (nCode == HC_ACTION) {
     KBDLLHOOKSTRUCT *hookStruct = (KBDLLHOOKSTRUCT *)lParam;
     // If this a hardware event then update software blocking time.
-    if (!(hookStruct->flags & LLKHF_INJECTED)) {
+    // Modified for FarSightVNC on 2026-12-24: not while the local keyboard is
+    // blocked; the key never reaches the machine, so the user of the viewer
+    // keeps the input.
+    if (!(hookStruct->flags & LLKHF_INJECTED) && m_hKeyboardHook == 0) {
       m_lastInputTime = DateTime::now();
     }
   }
@@ -238,7 +241,9 @@ LRESULT CALLBACK WindowsInputBlocker::lowLevelSoftMouseFilterProc(int nCode, WPA
   if (nCode == HC_ACTION) {
     MSLLHOOKSTRUCT *hookStruct = (MSLLHOOKSTRUCT *)lParam;
     // If this a hardware event then update software blocking time.
-    if (!(hookStruct->flags & LLMHF_INJECTED)) {
+    // Modified for FarSightVNC on 2026-12-24: not while the local mouse is
+    // blocked (see the keyboard above).
+    if (!(hookStruct->flags & LLMHF_INJECTED) && m_hMouseHook == 0) {
       m_lastInputTime = DateTime::now();
     }
   }

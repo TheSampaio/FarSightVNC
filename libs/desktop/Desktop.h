@@ -72,6 +72,18 @@ public:
   virtual void setNewClipFiles(const StringStorage *root,
                                const std::vector<StringStorage> *files) = 0;
 
+  // Modified for FarSightVNC on 2026-12-24: input control of the FarSight
+  // viewers (rfb-sconn/InputControlExchange.h).
+  // True while the input of the viewers is ignored because the user of this
+  // machine used its keyboard or mouse within the local input priority
+  // timeout. Always false when local input priority is off.
+  virtual bool isRemoteInputBlockedByLocalUser() = 0;
+  // A viewer session takes (true) or gives back (false) a lock of the
+  // physical keyboard and mouse of this machine. The input of the viewers is
+  // injected and still passes. The locks are counted: the input stays locked
+  // while any session holds one. Every acquire must be matched by a release.
+  virtual void setLocalInputLock(bool acquire) = 0;
+
   // Updates external frame buffer pixels only for the region from view port
   // located at the place in a central frame buffer.
   // If view port is out of central frame buffer bounds the function will return false.

@@ -37,6 +37,9 @@ public:
 
   virtual void updateByNewSettings(BlockingGate *gate);
   virtual bool isRemoteInputAllowed();
+  // Modified for FarSightVNC on 2026-12-24: tells the desktop server to lock
+  // or release the physical keyboard and mouse for the viewers.
+  virtual void setViewerLock(BlockingGate *gate, bool locked);
 
 private:
   DateTime m_lastInputTime;

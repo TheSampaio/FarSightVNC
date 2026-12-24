@@ -31,6 +31,7 @@ ConfigServer::ConfigServer(DesktopSrvDispatcher *dispatcher, LogWriter *log)
 {
   dispatcher->registerNewHandle(CONFIG_RELOAD_REQ, this);
   dispatcher->registerNewHandle(SOFT_INPUT_ENABLING_REQ, this);
+  dispatcher->registerNewHandle(VIEWER_INPUT_LOCK_REQ, this);
 }
 
 ConfigServer::~ConfigServer()
@@ -46,6 +47,9 @@ void ConfigServer::onRequest(UINT8 reqCode, BlockingGate *backGate)
   case SOFT_INPUT_ENABLING_REQ:
     answerOnSoftInputEnablingReq(backGate);
     break;
+  case VIEWER_INPUT_LOCK_REQ:
+    setViewerLock(backGate);
+    break;
   default:
     StringStorage errMess;
     errMess.format(_T("Unknown %d protocol code received from a pipe client"),
@@ -60,6 +64,11 @@ void ConfigServer::reloadSettings(BlockingGate *backGate)
   readConfigSettings(backGate);
   Configurator::getInstance()->notifyReload();
   m_deskConf.updateByNewSettings();
+}
+
+void ConfigServer::setViewerLock(BlockingGate *backGate)
+{
+  m_deskConf.setViewerLock(backGate->readUInt8() != 0);
 }
 
 void ConfigServer::answerOnSoftInputEnablingReq(BlockingGate *backGate)

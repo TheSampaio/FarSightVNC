@@ -42,6 +42,13 @@ void DesktopConfigClient::updateByNewSettings(BlockingGate *gate)
   sendConfigSettings(gate);
 }
 
+void DesktopConfigClient::setViewerLock(BlockingGate *gate, bool locked)
+{
+  AutoLock al(gate);
+  gate->writeUInt8(VIEWER_INPUT_LOCK_REQ);
+  gate->writeUInt8(locked ? 1 : 0);
+}
+
 bool DesktopConfigClient::isRemoteInputAllowed()
 {
   bool result = false;
