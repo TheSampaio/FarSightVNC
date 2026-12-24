@@ -44,6 +44,10 @@ public:
   // ClipboardFilesDefs below for the wire format.
   static const UINT32 CLIPBOARD_FILES_BEGIN = 0xFC000400;
   static const UINT32 CLIPBOARD_FILES_SET = 0xFC000401;
+  // Modified for FarSightVNC on 2026-12-24: input control, see
+  // InputControlDefs below for the wire format.
+  static const UINT32 LOCAL_ACTIVITY_ENABLE = 0xFC000402;
+  static const UINT32 INPUT_LOCK_REQUEST = 0xFC000403;
 };
 
 class ServerMsgDefs
@@ -57,6 +61,9 @@ public:
   static const UINT32 ECHO_RESPONSE = 0xFC000300;
   // Modified for FarSightVNC on 2026-11-16: clipboard file paste.
   static const UINT32 CLIPBOARD_FILES_REPLY = 0xFC000400;
+  // Modified for FarSightVNC on 2026-12-24: input control.
+  static const UINT32 LOCAL_ACTIVITY_STATE = 0xFC000401;
+  static const UINT32 INPUT_LOCK_STATE = 0xFC000402;
 };
 
 class Utf8CutTextDefs
@@ -118,5 +125,63 @@ public:
   static const char *const CLIPBOARD_FILES_BEGIN_SIG;
   static const char *const CLIPBOARD_FILES_SET_SIG;
   static const char *const CLIPBOARD_FILES_REPLY_SIG;
+};
+
+// Modified for FarSightVNC on 2026-12-24: input control between a FarSight
+// viewer and the FarSight server.
+//
+// Two independent capabilities, each a client message and a server message,
+// all advertised with the FarSight vendor signature (VendorDefs::FARSIGHT,
+// "FSVC") like the clipboard file paste. A capability is used only when both
+// of its messages were matched; the server never sends one of these messages
+// before the viewer has sent the client message of the same capability, so a
+// stock TightVNC viewer (which never sends them) never receives one, and a
+// FarSight viewer connected to a TightVNC server (which announces none) never
+// sends one. The server advertises both only to a session that is not
+// view-only.
+//
+// Local activity (the user of the server machine has priority):
+//
+// LOCAL_ACTIVITY_ENABLE (client -> server, 0xFC000402)
+//   no body.
+//   The viewer asks to be told when its input is ignored because of local
+//   input priority. The server answers at once with LOCAL_ACTIVITY_STATE and
+//   sends it again whenever the state changes.
+//
+// LOCAL_ACTIVITY_STATE (server -> client, 0xFC000401)
+//   UINT8 blocked   1 = the user of the server machine is using it and the
+//                   input of the viewers is ignored; 0 = it is accepted again.
+//
+// Input lock ("Block user input": the viewer locks the physical keyboard and
+// mouse of the server machine; the input of the viewers still passes):
+//
+// INPUT_LOCK_REQUEST (client -> server, 0xFC000403)
+//   UINT8 lock      1 = lock, 0 = release. While locked the viewer repeats
+//                   the request with lock = 1 at least every
+//                   INPUT_LOCK_RENEW_MS; the server releases a lock that was
+//                   not renewed for INPUT_LOCK_LEASE_MS, and every lock of a
+//                   session when the session ends.
+//
+// INPUT_LOCK_STATE (server -> client, 0xFC000402)
+//   UINT8 locked    1 = the physical input is locked for this session.
+//   UINT8 reason    LOCK_ANSWER (0): the answer to a request;
+//                   LOCK_REFUSED (1): the request to lock was refused (the
+//                   session is view-only);
+//                   LOCK_EXPIRED (2): the server released the lock by itself
+//                   (no renewal, or the session became view-only).
+class InputControlDefs
+{
+public:
+  static const char *const LOCAL_ACTIVITY_ENABLE_SIG;
+  static const char *const LOCAL_ACTIVITY_STATE_SIG;
+  static const char *const INPUT_LOCK_REQUEST_SIG;
+  static const char *const INPUT_LOCK_STATE_SIG;
+
+  static const unsigned char LOCK_ANSWER = 0;
+  static const unsigned char LOCK_REFUSED = 1;
+  static const unsigned char LOCK_EXPIRED = 2;
+
+  static const unsigned int INPUT_LOCK_RENEW_MS = 5000;
+  static const unsigned int INPUT_LOCK_LEASE_MS = 15000;
 };
 #endif // __RFB_MSG_DEFS_H_INCLUDED__

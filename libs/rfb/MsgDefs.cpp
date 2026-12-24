@@ -35,3 +35,9 @@ const char *const EchoExtensionDefs::ECHO_RESPONSE_SIG = "ECHOSRES";
 const char *const ClipboardFilesDefs::CLIPBOARD_FILES_BEGIN_SIG = "FSVCFBEG";
 const char *const ClipboardFilesDefs::CLIPBOARD_FILES_SET_SIG = "FSVCFSET";
 const char *const ClipboardFilesDefs::CLIPBOARD_FILES_REPLY_SIG = "FSVCFREP";
+
+// Modified for FarSightVNC on 2026-12-24: input control.
+const char *const InputControlDefs::LOCAL_ACTIVITY_ENABLE_SIG = "FSVCLAEN";
+const char *const InputControlDefs::LOCAL_ACTIVITY_STATE_SIG = "FSVCLAST";
+const char *const InputControlDefs::INPUT_LOCK_REQUEST_SIG = "FSVCILRQ";
+const char *const InputControlDefs::INPUT_LOCK_STATE_SIG = "FSVCILST";

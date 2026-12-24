@@ -28,7 +28,9 @@
 #include "ft-server/FileTransferRequestHandler.h"
 #include "EchoExtensionRequestHandler.h"
 // Modified for FarSightVNC on 2026-11-16: clipboard file paste.
+// Modified for FarSightVNC on 2026-12-24: input control (InputControlExchange).
 #include "ClipboardFilesExchange.h"
+#include "InputControlExchange.h"
 #include "network/socket/SocketStream.h"
 #include "RfbInitializer.h"
 #include "ClientAuthListener.h"
@@ -189,6 +191,7 @@ void RfbClient::execute()
   FileTransferRequestHandler *fileTransfer = 0;
   EchoExtensionRequestHandler *echoExtension = 0;
   ClipboardFilesExchange *clipboardFiles = 0;
+  InputControlExchange *inputControl = 0;
 
   RfbInitializer rfbInitializer(&sockStream, m_extAuthListener, this,
                                 !m_isOutgoing);
@@ -263,6 +266,11 @@ void RfbClient::execute()
                                                 fileTransferAllowed && !m_viewOnly,
                                                 m_log);
     m_log->debug(_T("Clipboard file paste handler has been created"));
+    // Input control (local activity notice, "Block user input"): only for a
+    // session that may use the input. A lock it holds is released when it is
+    // deleted below, after the connection has ended.
+    inputControl = new InputControlExchange(&codeRegtor, m_desktop, &output, !m_viewOnly,
+                                            [this]() { return m_viewOnly; }, &peerStr, m_log);
     // echo extension initialization
     echoExtension = new EchoExtensionRequestHandler(&codeRegtor, &output, m_log);
     m_log->debug(_T("Echo extension handler has been created"));
@@ -299,6 +307,7 @@ void RfbClient::execute()
   // After this call, we are guaranteed not to be used by other threads.
   notifyAbStateChanging(IN_PENDING_TO_REMOVE);
 
+  if (inputControl)         delete inputControl;
   if (clipboardFiles)       delete clipboardFiles;
   if (fileTransfer)         delete fileTransfer;
   if (echoExtension)        delete echoExtension;
