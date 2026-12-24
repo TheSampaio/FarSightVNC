@@ -75,7 +75,8 @@ FullScreenToolbar::FullScreenToolbar()
   m_pill(D2D1::RectF()),
   m_labelRect(D2D1::RectF()),
   m_labelDivider(D2D1::RectF()),
-  m_keyboardBadge(D2D1::RectF())
+  m_keyboardBadge(D2D1::RectF()),
+  m_localUserBadge(D2D1::RectF())
 {
   m_sessionState.enabled.set();
 }
@@ -136,7 +137,10 @@ void FullScreenToolbar::destroy()
 
 void FullScreenToolbar::setState(const SessionToolbarState &state)
 {
-  bool releaseChanged = state.keyboardReleased != m_sessionState.keyboardReleased;
+  // Modified for FarSightVNC on 2026-12-24: the badge of the local user
+  // behaves like the one of the released keyboard.
+  bool releaseChanged = state.keyboardReleased != m_sessionState.keyboardReleased ||
+                        state.localUserActive != m_sessionState.localUserActive;
   m_sessionState = state;
   applyState();
   if (!releaseChanged || m_hwnd == 0 || m_monitor == 0) {
@@ -196,10 +200,13 @@ void FullScreenToolbar::layout(HMONITOR monitor)
   if (m_expanded) {
     float monitorWidth = m_chrome.pixelsToDips(rcMon.right - rcMon.left);
     float maxPill = monitorWidth - 2.0f * (kScreenMargin + kShadow);
-    float stripWidth = SessionActionStrip::fullWidth(SESSION_PLACEMENT_PILL);
+    float stripWidth = SessionActionStrip::fullWidth(SESSION_PLACEMENT_PILL, m_sessionState.hidden);
     float badgeWidth = m_sessionState.keyboardReleased
                      ? sessionKeyboardBadgeWidth(&m_chrome) : 0.0f;
-    float badgeBlock = badgeWidth > 0.0f ? badgeWidth + kLabelGap : 0.0f;
+    float localUserWidth = m_sessionState.localUserActive
+                         ? sessionLocalUserBadgeWidth(&m_chrome) : 0.0f;
+    float badgeBlock = (badgeWidth > 0.0f ? badgeWidth + kLabelGap : 0.0f) +
+                       (localUserWidth > 0.0f ? localUserWidth + kLabelGap : 0.0f);
     float labelWidth = 0.0f;
     if (!m_label.empty()) {
       labelWidth = m_chrome.measureText(m_label.c_str(), theme.fontSizeSmall,
@@ -241,6 +248,12 @@ void FullScreenToolbar::layout(HMONITOR monitor)
       x += badgeWidth + kLabelGap;
     } else {
       m_keyboardBadge = D2D1::RectF();
+    }
+    if (localUserWidth > 0.0f) {
+      m_localUserBadge = D2D1::RectF(x, m_pill.top, x + localUserWidth, m_pill.bottom);
+      x += localUserWidth + kLabelGap;
+    } else {
+      m_localUserBadge = D2D1::RectF();
     }
     m_strip.layout(x, m_pill.right - kPillPadding, m_pill.top, m_pill.bottom);
     width = pillWidth + 2.0f * kShadow;
@@ -291,6 +304,7 @@ void FullScreenToolbar::render()
       m_chrome.fillRect(divider, theme.border);
     }
     paintSessionKeyboardBadge(&m_chrome, m_keyboardBadge);
+    paintSessionLocalUserBadge(&m_chrome, m_localUserBadge);
     m_strip.paint();
   } else {
     // Grab handle: a small tab hanging from the top edge, with a grip line.
@@ -464,7 +478,8 @@ LRESULT FullScreenToolbar::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
       // A released keyboard keeps the pill: its badge is the only hint that
       // the keys of the user go to their own machine.
       if (m_logic.onTimer(isPointerNear() || m_strip.isMenuOpen() ||
-                          m_sessionState.keyboardReleased, GetTickCount())) {
+                          m_sessionState.keyboardReleased || m_sessionState.localUserActive,
+                          GetTickCount())) {
         collapse();
       }
       return 0;

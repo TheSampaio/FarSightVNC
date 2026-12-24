@@ -33,6 +33,12 @@ const int ID_SEND_WIN_KEY = 0xA850;
 // Commands of the full screen pill, handled by the pill itself.
 const int ID_PILL_PIN = 0xA860;
 const int ID_PILL_DISCONNECT = 0xA870;
+// Modified for FarSightVNC on 2026-12-24: the favorite star of the session
+// toolbar (adds or removes the connected computer).
+const int ID_TOGGLE_FAVORITE = 0xA880;
+// Modified for FarSightVNC on 2026-12-24: "Block user input" (a FarSight
+// server locks its physical keyboard and mouse for this session).
+const int ID_TOGGLE_INPUT_LOCK = 0xA890;
 
 // Actions of the session toolbars, in their order on the bar. The table that
 // maps them to commands, glyphs and tooltips is in SessionActionStrip.cpp
@@ -49,11 +55,13 @@ enum SessionAction
   SESSION_ACTION_ALT_LATCH,
   SESSION_ACTION_KEYBOARD,      // Toggle: release the keyboard to this computer.
   SESSION_ACTION_SPECIAL_KEYS,  // Drop-down: key combinations.
+  SESSION_ACTION_INPUT_LOCK,    // Windowed bar only, FarSight server only. Toggle: block user input.
   // Transfer.
   SESSION_ACTION_FILE_TRANSFER,
   // Session.
   SESSION_ACTION_PAUSE,
   SESSION_ACTION_REFRESH,
+  SESSION_ACTION_FAVORITE,      // Windowed bar only. Toggle: the computer is a favorite.
   // Overflow ("..."): every other session command.
   SESSION_ACTION_MORE,
   // Full screen pill only.
@@ -77,12 +85,20 @@ struct SessionToolbarState
 {
   std::bitset<SESSION_ACTION_COUNT> enabled;
   std::bitset<SESSION_ACTION_COUNT> checked;
+  // Actions that are not offered in this session at all (not just disabled):
+  // no button, no room taken. Every action is shown by default.
+  std::bitset<SESSION_ACTION_COUNT> hidden;
   // The keyboard is released to the local machine: the keys of the user go to
   // their own computer, not to the server. It is the checked state of
   // SESSION_ACTION_KEYBOARD, kept apart because the bars also show it as a
   // badge of their own (a toggle button alone is too quiet for a state in
   // which a keystroke goes somewhere unexpected).
   bool keyboardReleased = false;
+  // Modified for FarSightVNC on 2026-12-24: the FarSight server ignores the
+  // input of this session because the user of the remote computer is using
+  // it (local input priority). Shown as a badge, like the released keyboard,
+  // and never with a TightVNC server (it does not tell).
+  bool localUserActive = false;
 
   bool operator==(const SessionToolbarState &other) const = default;
 };
@@ -94,6 +110,9 @@ struct SessionToolbarState
 // tokens.
 float sessionKeyboardBadgeWidth(ChromeRenderer *chrome);
 void paintSessionKeyboardBadge(ChromeRenderer *chrome, const D2D1_RECT_F &rect);
+// The same badge with the notice of the local user (localUserActive).
+float sessionLocalUserBadgeWidth(ChromeRenderer *chrome);
+void paintSessionLocalUserBadge(ChromeRenderer *chrome, const D2D1_RECT_F &rect);
 
 // Receives the drop-down buttons of a toolbar. Plain buttons post their
 // WM_COMMAND to the command target instead, like a toolbar control.
@@ -139,8 +158,9 @@ public:
   // overflow menu and the system menu still have every command). Returns the
   // right edge of the last button shown, or left.
   float layout(float left, float right, float top, float bottom);
-  // Width of the strip when every button fits.
-  static float fullWidth(SessionActionPlacement placement);
+  // Width of the strip when every button that is not hidden fits.
+  static float fullWidth(SessionActionPlacement placement,
+                         const std::bitset<SESSION_ACTION_COUNT> &hidden);
 
   void paint();
 
@@ -158,6 +178,8 @@ private:
   bool isPlaced(int index) const;
   void paintButton(int index);
   void createTooltips();
+  // The tooltip of action index for its checked state.
+  void updateTooltipText(int index);
   void updateTooltipRects();
   // Index of the action under a client point in pixels, or -1.
   int hitTest(LPARAM lParam) const;

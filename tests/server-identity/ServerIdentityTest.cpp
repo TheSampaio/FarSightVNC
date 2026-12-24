@@ -278,6 +278,13 @@ void testDefaultPortsAndSwitches()
         "the HTTP server is off by default");
   check(!config.getMirrorIsAllowed(),
         "the mirror driver is off by default (dfmirage is machine-wide)");
+
+  // Local input priority (2026-12-24): the user of the machine wins over the
+  // viewers by default, for 3 seconds after their last input.
+  check(config.isLocalInputPriorityEnabled(), "local input priority is on by default");
+  check(config.getLocalInputPriorityTimeout() == 3,
+        "the local input priority timeout is 3 seconds by default");
+  check(!config.isBlockingLocalInput(), "the local input is not blocked by default");
 }
 
 // ---------------------------------------------------------------------------

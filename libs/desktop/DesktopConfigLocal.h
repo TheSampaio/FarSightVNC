@@ -27,6 +27,7 @@
 
 #include "InputBlocker.h"
 #include "log-writer/LogWriter.h"
+#include "thread/LocalMutex.h"
 
 class DesktopConfigLocal
 {
@@ -35,13 +36,23 @@ public:
   virtual ~DesktopConfigLocal();
 
   virtual void updateByNewSettings();
+  // Modified for FarSightVNC on 2026-12-24: the physical keyboard and mouse
+  // are locked while a viewer holds a lock ("Block user input"), on top of
+  // the "block local input" setting; either one locks them.
+  virtual void setViewerLock(bool locked);
 
   virtual bool isRemoteInputAllowed();
   virtual DateTime getLastInputTime() const;
   virtual void correctLastTime(DateTime newTime);
 
 private:
+  // Applies the hard blocking: the setting or a lock of a viewer.
+  void applyHardBlocking();
+
   InputBlocker *m_inputBlocker;
+  LocalMutex m_hardBlockingMutex;
+  bool m_settingBlocksInput;
+  bool m_viewerLock;
 };
 
 #endif // __DESKTOPCONFIGLOCAL_H__

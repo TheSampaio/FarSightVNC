@@ -18,6 +18,7 @@
 //
 
 #include "Language.h"
+#include "ProcessWindows.h"
 
 #include <string>
 
@@ -25,24 +26,6 @@ namespace {
 
 const wchar_t kKeyPath[] = L"Software\\FarSightVNC\\Viewer";
 const wchar_t kValueName[] = L"Language";
-
-BOOL CALLBACK postToChild(HWND hwnd, LPARAM message)
-{
-  PostMessageW(hwnd, static_cast<UINT>(message), 0, 0);
-  return TRUE;
-}
-
-BOOL CALLBACK postToTopLevel(HWND hwnd, LPARAM message)
-{
-  DWORD processId = 0;
-  GetWindowThreadProcessId(hwnd, &processId);
-  if (processId != GetCurrentProcessId()) {
-    return TRUE;
-  }
-  PostMessageW(hwnd, static_cast<UINT>(message), 0, 0);
-  EnumChildWindows(hwnd, postToChild, message);
-  return TRUE;
-}
 
 } // namespace
 
@@ -109,7 +92,7 @@ void change(fsv::i18n::LanguageSetting setting)
     return;
   }
   fsv::i18n::setLanguage(language);
-  EnumWindows(postToTopLevel, static_cast<LPARAM>(changedMessage()));
+  postToProcessWindows(changedMessage());
 }
 
 } // namespace UiLanguage

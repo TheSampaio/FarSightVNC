@@ -23,6 +23,8 @@
 //
 
 // Modified for FarSightVNC on 2026-11-16: clipboard file paste.
+// Modified for FarSightVNC on 2026-12-24: input control (local user activity
+// and the "Block user input" locks of the viewers).
 
 #include "DesktopBaseImpl.h"
 #include "util/BrokenHandleException.h"
@@ -273,6 +275,34 @@ void DesktopBaseImpl::setNewClipFiles(const StringStorage *root,
     m_log->error(_T("Exception in DesktopBaseImpl::setNewClipFiles %s"),
                  e.getMessage());
     m_extDeskTermListener->onAbnormalDesktopTerminate();
+  }
+}
+
+bool DesktopBaseImpl::isRemoteInputBlockedByLocalUser()
+{
+  try {
+    return isRemoteInputTempBlocked();
+  } catch (Exception &e) {
+    m_log->error(_T("Exception in DesktopBaseImpl::isRemoteInputBlockedByLocalUser %s"),
+                 e.getMessage());
+  }
+  return false;
+}
+
+void DesktopBaseImpl::setLocalInputLock(bool acquire)
+{
+  AutoLock al(&m_localInputLocksMutex);
+  bool change = acquire ? m_localInputLocks.acquire() : m_localInputLocks.release();
+  m_log->info(_T("Local input locks held by viewers: %u"), m_localInputLocks.count());
+  if (!change) {
+    return;
+  }
+  m_log->message(_T("The local keyboard and mouse are %s for the viewers"),
+                 acquire ? _T("locked") : _T("released"));
+  try {
+    applyLocalInputLock(acquire);
+  } catch (Exception &e) {
+    m_log->error(_T("Exception in DesktopBaseImpl::setLocalInputLock %s"), e.getMessage());
   }
 }
 

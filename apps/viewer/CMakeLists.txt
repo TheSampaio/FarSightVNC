@@ -37,6 +37,7 @@ add_executable(tvnviewer WIN32
   shell/HomePage.cpp
   shell/Language.cpp
   shell/OnlineProbe.cpp
+  shell/ProcessWindows.cpp
   shell/NameLookup.cpp
   shell/PasswordPanel.cpp
   shell/SessionStatusPanel.cpp

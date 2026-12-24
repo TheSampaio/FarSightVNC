@@ -135,6 +135,7 @@ void ViewerInstance::start()
 
   m_viewerWnd.setFileTransfer(&m_fileTransfer);
   m_viewerWnd.setClipboardFiles(&m_clipboardFiles);
+  m_viewerWnd.setInputControl(&m_inputControl);
 
   m_vncAuthHandler.addAuthCapability(&m_viewerCore);
 
@@ -149,6 +150,10 @@ void ViewerInstance::start()
   if (policy != FileTransferCapability::POLICY_NEVER) {
     m_clipboardFiles.addCapabilities(&m_viewerCore);
   }
+  // Modified for FarSightVNC on 2026-12-24: the input control capabilities
+  // of the FarSight server (local activity, "Block user input"). Only used
+  // when the server announces them.
+  m_inputControl.addCapabilities(&m_viewerCore);
 
   if (m_socket) {
     m_viewerCore.start(m_socket,

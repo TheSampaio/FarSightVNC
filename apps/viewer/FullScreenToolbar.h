@@ -115,6 +115,9 @@ private:
   // Badge of the released keyboard, between the label and the buttons (empty
   // while the keyboard is captured).
   D2D1_RECT_F m_keyboardBadge;
+  // Modified for FarSightVNC on 2026-12-24: badge of the local user of the
+  // remote computer, after the keyboard badge (empty when not shown).
+  D2D1_RECT_F m_localUserBadge;
 };
 
 #endif

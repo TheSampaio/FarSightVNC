@@ -31,7 +31,9 @@ the manifest grammar is in `libs/updater/Manifest.h`.
   `LICENSE.txt`: only the two executables are written, a user `README.txt` stays untouched), a
   tampered staging (rejected) and a downgrade (refused). `-OldShipping` is a flat folder or a
   legacy `x64\tvnviewer.exe` folder, whose executable is copied as `fsvncviewer.exe` to build the
-  "old installation". Uses `%TEMP%` and cleans up.
+  "old installation". Uses `%TEMP%` and cleans up. Refuses to run while a viewer is open; swaps
+  the viewer registry keys for a fixture during the run and restores them byte for byte (see
+  `docs/updater/RELEASING.md`, section 6, for the recovery after a crashed run).
 
 ## Release assets (per GitHub release)
 

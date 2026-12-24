@@ -128,6 +128,9 @@ protected:
 
   static const UINT8 CONFIG_RELOAD_REQ = 50;
   static const UINT8 SOFT_INPUT_ENABLING_REQ = 51;
+  // Modified for FarSightVNC on 2026-12-24: the lock of the local input held
+  // by the viewers ("Block user input"), UINT8 0 or 1, no answer.
+  static const UINT8 VIEWER_INPUT_LOCK_REQ = 52;
 
 private:
   void checkPixelFormat(const PixelFormat *pf);

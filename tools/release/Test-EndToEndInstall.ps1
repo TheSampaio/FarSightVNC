@@ -24,7 +24,21 @@
 
   It runs no network code and never elevates (the temp folder is user-writable).
   Only the processes it starts are stopped; only the temp and state directories it
-  created are removed.
+  created are removed. It starts no server and connects nowhere: the viewers it
+  starts must not open any TCP connection (checked).
+
+  The owner's viewer settings are never read or changed by the viewers it starts.
+  The viewer has no option for another settings location, so before any viewer or
+  updater starts the script exports HKCU\Software\TightVNC\Viewer and
+  HKCU\Software\FarSightVNC\Viewer (reg export) to
+  %TEMP%\FarSightVNC-e2e-registry-backup, replaces them with a minimal fixture (no
+  history, favorites or saved hosts, online status off, automatic update check
+  off) and, in a finally block that also runs on errors, timeouts and Ctrl+C,
+  restores them and compares a new export with the original byte for byte. The
+  backup folder is removed only after that comparison passed; if it is left over
+  (crashed or killed run) the script refuses to start until the keys are restored
+  by hand (docs/updater/RELEASING.md). It refuses to run while any fsvncviewer.exe
+  or tvnviewer.exe is running, because that viewer shares these keys.
 
 .PARAMETER ReleaseDir
   Folder holding FarSightVNC-v<version>.zip, farsightvnc-update.manifest and
@@ -188,9 +202,17 @@ function Start-Updater([string]$State, [string]$Root) {
   return $process
 }
 
-function Wait-Updater($Process, [int]$TimeoutSeconds = 60) {
+# On a timeout the updater.log is printed before the state directory is removed, so the
+# step the updater was stuck in (waiting for a viewer, elevation, a message box) is known.
+function Wait-Updater($Process, [string]$State, [int]$TimeoutSeconds = 60) {
   if (-not $Process.WaitForExit($TimeoutSeconds * 1000)) {
     $Process.Kill()   # only the updater started by this script
+    Write-Host "    updater did not finish within $TimeoutSeconds s; updater.log:" -ForegroundColor Yellow
+    $log = Join-Path $State 'updater.log'
+    if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log | ForEach-Object { Write-Host "      $_" } }
+    else { Write-Host '      (no updater.log)' }
+    $others = @(Get-Process -Name fsvncviewer, fsvncupdater -ErrorAction SilentlyContinue | Where-Object { $_.Id -ne $Process.Id })
+    foreach ($other in $others) { Write-Host "      still running: $($other.ProcessName) PID $($other.Id) $($other.Path)" }
     return -1
   }
   return $Process.ExitCode
@@ -201,6 +223,144 @@ function Test-ManifestFileInstalled($Root, $File) {
   return (Test-Path -LiteralPath $target) -and ((Get-Sha256Hex $target) -eq $File.Sha)
 }
 
+# TCP connections (any state) owned by a process; the viewers started here must have none.
+function Get-ProcessTcpConnections([int]$ProcessId) {
+  return @(Get-NetTCPConnection -OwningProcess $ProcessId -ErrorAction SilentlyContinue)
+}
+
+# ---------------------------------------------------------------- registry isolation
+# The viewer keeps its settings in these two HKCU keys and has no option for another
+# location, so the real keys are exported, replaced by a fixture for the run, and
+# restored byte for byte afterwards. See the .DESCRIPTION and RELEASING.md.
+$RegistryKeys = @(
+  [pscustomobject]@{ Key = 'HKCU\Software\TightVNC\Viewer';    Parent = 'HKCU\Software\TightVNC';    File = 'TightVNC-Viewer' }
+  [pscustomobject]@{ Key = 'HKCU\Software\FarSightVNC\Viewer'; Parent = 'HKCU\Software\FarSightVNC'; File = 'FarSightVNC-Viewer' }
+)
+$RecoveryDir = Join-Path ([System.IO.Path]::GetTempPath()) 'FarSightVNC-e2e-registry-backup'
+$FixtureMarker = 'FarSightE2EFixture'   # DWORD in the fixture: its presence means "not the owner's data"
+$script:registryIsolated = $false
+$script:recoveryDirCreated = $false
+
+function ConvertTo-PsPath([string]$Key) { return 'Registry::' + ($Key -replace '^HKCU\\', 'HKEY_CURRENT_USER\') }
+function Test-RegKey([string]$Key) { return Test-Path -LiteralPath (ConvertTo-PsPath $Key) }
+
+# reg.exe writes its success message to stderr; keep that from becoming an error record.
+function Invoke-Reg([string[]]$Arguments) {
+  $ErrorActionPreference = 'Continue'
+  $output = & reg.exe @Arguments 2>&1
+  return [pscustomobject]@{ Code = $LASTEXITCODE; Text = (($output | ForEach-Object { "$_" }) -join ' ').Trim() }
+}
+
+function Export-RegKey([string]$Key, [string]$Path) {
+  $result = Invoke-Reg @('export', $Key, $Path, '/y')
+  if ($result.Code -ne 0) { throw "reg export $Key failed ($($result.Code)): $($result.Text)" }
+}
+
+function Remove-RegKey([string]$Key) {
+  if (-not (Test-RegKey $Key)) { return }
+  $result = Invoke-Reg @('delete', $Key, '/f')
+  if ($result.Code -ne 0) { throw "reg delete $Key failed ($($result.Code)): $($result.Text)" }
+}
+
+function Test-FilesEqual([string]$A, [string]$B) {
+  $bytesA = [System.IO.File]::ReadAllBytes($A)
+  $bytesB = [System.IO.File]::ReadAllBytes($B)
+  if ($bytesA.Length -ne $bytesB.Length) { return $false }
+  for ($i = 0; $i -lt $bytesA.Length; $i++) { if ($bytesA[$i] -ne $bytesB[$i]) { return $false } }
+  return $true
+}
+
+# Exports the real keys to $RecoveryDir, then replaces them with the fixture.
+function Enter-RegistryIsolation {
+  if (Test-Path -LiteralPath $RecoveryDir) {
+    throw "A registry backup of an earlier run is still in $RecoveryDir. Restore the keys from it by hand (docs/updater/RELEASING.md, 'Recovering the viewer settings'), then delete that folder."
+  }
+  foreach ($entry in $RegistryKeys) {
+    $live = ConvertTo-PsPath $entry.Key
+    if ((Test-RegKey $entry.Key) -and ($null -ne (Get-Item -LiteralPath $live).GetValue($FixtureMarker))) {
+      throw "$($entry.Key) holds the test fixture ($FixtureMarker), not the owner's settings: an earlier run was not restored. Restore it by hand (docs/updater/RELEASING.md)."
+    }
+  }
+  New-Item -ItemType Directory -Force $RecoveryDir | Out-Null
+  $script:recoveryDirCreated = $true
+  $state = @()
+  foreach ($entry in $RegistryKeys) {
+    $entry | Add-Member -NotePropertyName Existed -NotePropertyValue (Test-RegKey $entry.Key) -Force
+    $entry | Add-Member -NotePropertyName ParentExisted -NotePropertyValue (Test-RegKey $entry.Parent) -Force
+    $entry | Add-Member -NotePropertyName Backup -NotePropertyValue (Join-Path $RecoveryDir "$($entry.File).reg") -Force
+    if ($entry.Existed) { Export-RegKey $entry.Key $entry.Backup }
+    $state += "$($entry.Key) existed=$($entry.Existed) parent-existed=$($entry.ParentExisted)"
+  }
+  $state += "temp folder of this run: $work"
+  [System.IO.File]::WriteAllLines((Join-Path $RecoveryDir 'state.txt'), [string[]]$state)
+  Write-Host "Registry backup (kept until the restore is verified): $RecoveryDir"
+
+  $script:registryIsolated = $true   # from here on, the finally block restores
+  foreach ($entry in $RegistryKeys) { Remove-RegKey $entry.Key }
+  # Minimal fixture: nothing to list, probe or resolve; no update check.
+  $fsv = ConvertTo-PsPath 'HKCU\Software\FarSightVNC\Viewer'
+  New-Item -Path "$fsv\Updater" -Force | Out-Null
+  New-ItemProperty -LiteralPath $fsv -Name $FixtureMarker -PropertyType DWord -Value 1 | Out-Null
+  New-ItemProperty -LiteralPath $fsv -Name 'ShowOnlineStatus' -PropertyType DWord -Value 0 | Out-Null
+  New-ItemProperty -LiteralPath "$fsv\Updater" -Name 'AutoCheck' -PropertyType DWord -Value 0 | Out-Null
+}
+
+# Restores the real keys and proves it; returns $true when every key matches its backup.
+function Exit-RegistryIsolation {
+  $ok = $true
+  foreach ($entry in $RegistryKeys) {
+    try {
+      Remove-RegKey $entry.Key
+      if ($entry.Existed) {
+        $result = Invoke-Reg @('import', $entry.Backup)
+        if ($result.Code -ne 0) { throw "reg import $($entry.Backup) failed ($($result.Code)): $($result.Text)" }
+        $after = Join-Path $RecoveryDir "$($entry.File).after.reg"
+        Export-RegKey $entry.Key $after
+        if (Test-FilesEqual $entry.Backup $after) { Remove-Item -LiteralPath $after -Force }
+        else { $ok = $false; Write-Host "  $($entry.Key) differs from its backup after the restore" -ForegroundColor Red }
+      } else {
+        if (Test-RegKey $entry.Key) { $ok = $false; Write-Host "  $($entry.Key) did not exist before and is still there" -ForegroundColor Red }
+        if (-not $entry.ParentExisted -and (Test-RegKey $entry.Parent)) {
+          $parent = Get-Item -LiteralPath (ConvertTo-PsPath $entry.Parent)
+          if ($parent.SubKeyCount -eq 0 -and $parent.ValueCount -eq 0) { Remove-RegKey $entry.Parent }
+          else { Write-Host "  $($entry.Parent) did not exist before and is not empty now; left in place" -ForegroundColor Yellow }
+        }
+      }
+    } catch {
+      $ok = $false
+      Write-Host "  restore of $($entry.Key) failed: $($_.Exception.Message)" -ForegroundColor Red
+    }
+  }
+  if ($ok) { Remove-Item -LiteralPath $RecoveryDir -Recurse -Force }
+  else { Write-Host "REGISTRY NOT RESTORED. The original keys are in $RecoveryDir; restore them by hand (docs/updater/RELEASING.md)." -ForegroundColor Red }
+  return $ok
+}
+
+# Processes started from the temp or state directories (including any the viewer or the
+# updater started themselves).
+function Stop-OwnProcesses([string[]]$Roots) {
+  $roots = @($Roots | Where-Object { $_ } | ForEach-Object { $_.TrimEnd('\') + '\' })
+  if ($roots.Count -eq 0) { return }
+  $own = @(Get-Process -Name fsvncviewer, fsvncupdater -ErrorAction SilentlyContinue | Where-Object {
+      $path = $_.Path
+      $path -and @($roots | Where-Object { $path.StartsWith($_, [StringComparison]::OrdinalIgnoreCase) }).Count -gt 0
+    })
+  foreach ($process in $own) {
+    Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
+    $null = $process.WaitForExit(10000)
+  }
+}
+
+# ---------------------------------------------------------------- guard
+# A viewer that is already running shares the registry keys above: it would see the
+# fixture, and whatever it saves would be lost by the restore (or overwrite it).
+$running = @(Get-Process -Name fsvncviewer, tvnviewer -ErrorAction SilentlyContinue)
+if ($running.Count -gt 0) {
+  $list = ($running | ForEach-Object { "$($_.ProcessName).exe (PID $($_.Id))" }) -join ', '
+  Write-Host "Refusing to run: $list is running and shares the viewer settings in HKCU. Close every FarSightVNC and TightVNC viewer, then run the test again." -ForegroundColor Red
+  exit 2
+}
+
 # ---------------------------------------------------------------- run
 $work = Join-Path ([System.IO.Path]::GetTempPath()) ("fsv-e2e-" + [Guid]::NewGuid().ToString('N').Substring(0, 8))
 $script:stateDirs = @()
@@ -208,6 +368,7 @@ $viewerProcess = $null
 $updaterProcess = $null
 
 try {
+  Enter-RegistryIsolation
   New-Item -ItemType Directory -Force $work | Out-Null
   $OldShipping = ConvertTo-FlatLayout $OldShipping (Join-Path $work 'oldship')
   if (-not $OldVersion) {
@@ -239,11 +400,13 @@ try {
   $updaterProcess = Start-Updater $stage.State $rootA
   Start-Sleep -Seconds 6
   Assert-That (-not $updaterProcess.HasExited) 'updater is still waiting after 6 s (viewer open)'
+  $viewerTcp = Get-ProcessTcpConnections $viewerProcess.Id
+  Assert-That ($viewerTcp.Count -eq 0) "old viewer opened no TCP connection ($(@($viewerTcp | ForEach-Object { "$($_.RemoteAddress):$($_.RemotePort)" }) -join ', '))"
   Assert-That (Test-SnapshotEqual $beforeA (Get-TreeSnapshot $rootA)) 'installation unchanged while the viewer is open'
 
   Stop-Process -Id $viewerProcess.Id -Force
   $viewerProcess = $null
-  $codeA = Wait-Updater $updaterProcess
+  $codeA = Wait-Updater $updaterProcess $stage.State
   $updaterProcess = $null
   Assert-That ($codeA -eq 0) "updater exit code 0 (got $codeA)"
 
@@ -279,7 +442,7 @@ try {
   $stageS = Invoke-Stage $rootS $OldVersion
   Assert-That ($stageS.Code -eq 0) 'stageUpdate succeeded: exit 0'
   $updaterProcess = Start-Updater $stageS.State $rootS
-  $codeS = Wait-Updater $updaterProcess
+  $codeS = Wait-Updater $updaterProcess $stageS.State
   $updaterProcess = $null
   Assert-That ($codeS -eq 0) "updater exit code 0 (got $codeS)"
   $exeOk = $true
@@ -312,7 +475,7 @@ try {
   [System.IO.File]::WriteAllBytes($victim, $bytes)
   $beforeB = Get-TreeSnapshot $rootB
   $updaterProcess = Start-Updater $stageB.State $rootB
-  $codeB = Wait-Updater $updaterProcess
+  $codeB = Wait-Updater $updaterProcess $stageB.State
   $updaterProcess = $null
   Assert-That ($codeB -eq 3) "updater exit code 3 (got $codeB)"
   Assert-That (Test-SnapshotEqual $beforeB (Get-TreeSnapshot $rootB)) 'installation byte-identical'
@@ -334,7 +497,7 @@ try {
   Assert-That ($stageC.Code -eq 0) "stageUpdate succeeded with current=${OldVersion}: exit 0"
   $beforeC = Get-TreeSnapshot $rootC
   $updaterProcess = Start-Updater $stageC.State $rootC
-  $codeC = Wait-Updater $updaterProcess
+  $codeC = Wait-Updater $updaterProcess $stageC.State
   $updaterProcess = $null
   Assert-That ($codeC -eq 0) "updater exit code 0 (got $codeC)"
   $logC = Join-Path $stageC.State 'updater.log'
@@ -351,7 +514,14 @@ finally {
   # ===== cleanup (only what this script started or created) =====
   if ($viewerProcess -and -not $viewerProcess.HasExited) { Stop-Process -Id $viewerProcess.Id -Force }
   if ($updaterProcess -and -not $updaterProcess.HasExited) { $updaterProcess.Kill() }
+  Stop-OwnProcesses (@($work) + $script:stateDirs)
   Start-Sleep -Milliseconds 300
+  # The real viewer settings come back first, before anything else can fail.
+  if ($script:registryIsolated) {
+    Assert-That (Exit-RegistryIsolation) 'real viewer registry keys restored and byte-identical to the backup'
+  } elseif ($script:recoveryDirCreated -and (Test-Path -LiteralPath $RecoveryDir)) {
+    Remove-Item -LiteralPath $RecoveryDir -Recurse -Force   # nothing was changed yet
+  }
   foreach ($state in $script:stateDirs) {
     if ($state -and (Test-Path -LiteralPath $state)) { Remove-Item -LiteralPath $state -Recurse -Force -ErrorAction SilentlyContinue }
   }

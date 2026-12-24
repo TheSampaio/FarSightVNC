@@ -44,6 +44,7 @@ DesktopClientImpl::DesktopClientImpl(ClipboardListener *extClipListener,
   m_dispatcher(0),
   m_userInputClient(0),
   m_deskConf(0),
+  m_viewerLock(false),
   m_gateKicker(0),
   m_log(log)
 {
@@ -163,6 +164,10 @@ void DesktopClientImpl::onReconnect(Channel *newChannelTo, Channel *newChannelFr
     m_log->info(_T("try update remote configuration from the ")
               _T("DesktopClientImpl::onReconnect() function"));
     m_deskConf->updateByNewSettings(&gate);
+    // A new desktop server starts without the lock of the viewers.
+    if (m_viewerLock) {
+      m_deskConf->setViewerLock(&gate, true);
+    }
   }
   if (m_updateHandler) {
     m_log->info(_T("try update remote UpdateHandler from the ")
@@ -201,6 +206,12 @@ void DesktopClientImpl::execute()
 bool DesktopClientImpl::isRemoteInputTempBlocked()
 {
   return !m_deskConf->isRemoteInputAllowed();
+}
+
+void DesktopClientImpl::applyLocalInputLock(bool locked)
+{
+  m_viewerLock = locked;
+  m_deskConf->setViewerLock(m_clToSrvGate, locked);
 }
 
 void DesktopClientImpl::applyNewConfiguration()

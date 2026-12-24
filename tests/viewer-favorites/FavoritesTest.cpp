@@ -47,6 +47,7 @@ void testHomeLayout(void (*check)(bool, const char *));
 void testHomeCardGrid(void (*check)(bool, const char *));
 // TabModelTest.cpp.
 void testTabModel(void (*check)(bool, const char *));
+void testTabOrder(void (*check)(bool, const char *));
 // TabStripLayoutTest.cpp.
 void testTabStripLayout(void (*check)(bool, const char *));
 // FrameGeometryTest.cpp.
@@ -143,6 +144,35 @@ void testLimit()
   check(!f.add(_T("c")), "add beyond the limit fails");
   check(f.getCount() == 2, "count stays at the limit");
   check(f.remove(_T("a")) && f.add(_T("c")), "room after a removal");
+}
+
+// Modified for FarSightVNC on 2026-12-24: the star of Home and of the
+// session toolbar (ConnectionFavorites::toggle()) works on the computer, not
+// on the spelling of its address.
+void testToggle()
+{
+  ConnectionFavorites f(3);
+  check(f.toggle(_T("NDS-004")) == ConnectionFavorites::TOGGLE_ADDED, "toggle adds");
+  check(f.contains(_T("nds-004:0")) && f.contains(_T("nds-004::5900")),
+        "the session of nds-004:0 and of nds-004::5900 sees the favorite");
+  check(f.toggle(_T("nds-004::5900")) == ConnectionFavorites::TOGGLE_REMOVED && f.getCount() == 0,
+        "toggling another spelling of the same computer removes it");
+  check(f.toggle(_T("host:0")) == ConnectionFavorites::TOGGLE_ADDED, "add host:0");
+  check(f.toggle(_T("Host::5900")) == ConnectionFavorites::TOGGLE_REMOVED,
+        "host:0 and Host::5900 are the same favorite");
+  check(f.getCount() == 0, "no duplicate left behind");
+  check(f.toggle(_T("host:1")) == ConnectionFavorites::TOGGLE_ADDED &&
+        f.toggle(_T("host")) == ConnectionFavorites::TOGGLE_ADDED,
+        "host:1 (port 5901) and host (5900) are two computers");
+  check(f.getCount() == 2 && f.contains(_T("HOST::5901")), "both listed");
+  check(f.toggle(_T("third")) == ConnectionFavorites::TOGGLE_ADDED, "fill up to the limit");
+  check(f.toggle(_T("fourth")) == ConnectionFavorites::TOGGLE_FULL && !f.contains(_T("fourth")),
+        "a full list refuses a new favorite");
+  check(f.toggle(_T("THIRD")) == ConnectionFavorites::TOGGLE_REMOVED, "a full list still removes");
+  check(f.toggle(_T("")) == ConnectionFavorites::TOGGLE_INVALID &&
+        f.toggle(0) == ConnectionFavorites::TOGGLE_INVALID && f.getCount() == 2,
+        "a blank host changes nothing");
+  check(_tcscmp(f.getHost(0), _T("host:1")) == 0, "the spelling of the address is kept");
 }
 
 void testHostList()
@@ -318,6 +348,7 @@ int main()
   testAddRemove();
   testLimit();
   testHostList();
+  testToggle();
   testToolbarGeometry();
   testToolbarAutoHide();
   testToolbarPin();
@@ -328,6 +359,7 @@ int main()
   testHomeLayout(check);
   testHomeCardGrid(check);
   testTabModel(check);
+  testTabOrder(check);
   testTabStripLayout(check);
   testFrameGeometry(check);
   testHostKey(check);

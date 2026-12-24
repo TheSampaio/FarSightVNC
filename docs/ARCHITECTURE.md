@@ -23,7 +23,7 @@ libs/          bibliotecas estáticas (sem o sufixo -lib)
   desktop, desktop-ipc, fb-update-sender, rfb-sconn, win-event-log  (servidor)
 tests/         programas de teste nativos, um por pasta (sem o sufixo -test)
   viewer-keyboard, viewer-input-queue, viewer-favorites, viewer-clipboard-files,
-  viewer-security, viewer-keysym, server-identity, updater
+  viewer-security, viewer-keysym, server-identity, input-control, updater
 third_party/   código de terceiros sem modificação: zlib, libjpeg, lucide (ícones)
 packaging/     instaladores: inno/ (Setup do viewer), wix/ (fontes WiX herdados,
                com o LICENSE.txt que vai no shipping)
@@ -104,7 +104,7 @@ compilados, testados nem distribuídos.
 `ctest --preset x64-release` (ou `tools\build.ps1 -Test`) roda os testes
 registrados: viewer-keyboard-test, viewer-input-queue-test,
 viewer-favorites-test, viewer-clipboard-files-test, viewer-security-test,
-server-identity-test, server-identity-strings (varre os binários do servidor) e
-updater-test. `viewer-keysym-test` é um conversor de sequências de teclas e não
-entra no CTest. Os testes de integração (teclado, DPI, fuzzing, sessão longa)
+input-control-test, server-identity-test, server-identity-strings (varre os
+binários do servidor) e updater-test. `viewer-keysym-test` é um conversor de
+sequências de teclas e não entra no CTest. Os testes de integração (teclado, DPI, fuzzing, sessão longa)
 são scripts em `tools/`; os de release ficam em `tools/release/`.

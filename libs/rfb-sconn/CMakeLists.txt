@@ -8,6 +8,7 @@ add_library(rfb-sconn STATIC
   EncodeOptions.cpp
   Encoder.cpp
   EncoderStore.cpp
+  InputControlExchange.cpp
   HextileEncoder.cpp
   JpegCompressor.cpp
   JpegEncoder.cpp

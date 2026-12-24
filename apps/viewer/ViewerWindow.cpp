@@ -50,14 +50,20 @@
 // Modified for FarSightVNC on 2026-12-05: connecting and the reconnect prompt are a panel inside the tab that covers the session area (the dialog is the fallback).
 // Modified for FarSightVNC on 2026-12-05: a wrong password is shown in the password panel and other authentication errors in the status panel (the message box is the fallback).
 // Modified for FarSightVNC on 2026-12-05: a disconnection or an error that ends the session is shown in the status panel (the message box is the fallback).
+// Modified for FarSightVNC on 2026-12-24: the favorite star of the session toolbar, in step with Home (FavoritesSync).
+// Modified for FarSightVNC on 2026-12-24: the notice of the local user of a FarSight server (InputControlCapability).
+// Modified for FarSightVNC on 2026-12-24: the "Block user input" toggle for a FarSight server.
 //
 
+#include "client-config/ConnectionFavorites.h"
 #include "client-config/HostMetadata.h"
 #include "shell/HostDisplay.h"
+#include "shell/ProcessWindows.h"
 #include "config/IniFileSettingsManager.h"
 #include "gui/DpiUtils.h"
 #include "util/Exception.h"
 #include "util/ResourceLoader.h"
+#include "rfb/MsgDefs.h"
 #include "rfb/StandardPixelFormatFactory.h"
 
 #include <time.h>
@@ -110,6 +116,9 @@ ViewerWindow::ViewerWindow(WindowsApplication *application,
   m_ftDialog(0),
   m_askingFileTransfer(false),
   m_clipboardFiles(0),
+  m_inputControl(0),
+  m_localUserActive(false),
+  m_inputLocked(false),
   m_viewerCore(0),
   m_fileTransfer(0),
   m_conData(conData),
@@ -122,6 +131,7 @@ ViewerWindow::ViewerWindow(WindowsApplication *application,
   m_bToolBar(true),
   m_isPaused(false),
   m_keyboardReleased(false),
+  m_isFavorite(false),
   m_hooksEnabledFirstTime(true),
   m_requiresReconnect(false),
   m_stopped(false),
@@ -163,6 +173,9 @@ ViewerWindow::ViewerWindow(WindowsApplication *application,
 
 ViewerWindow::~ViewerWindow()
 {
+  if (m_inputControl != 0) {
+    m_inputControl->setListener(0);
+  }
   // Unregistration of keyboard hook.
   m_winHooks.unregisterKeyboardHook(this);
 
@@ -183,6 +196,69 @@ void ViewerWindow::setFileTransfer(FileTransferCapability *ft)
 void ViewerWindow::setClipboardFiles(ClipboardFilesCapability *clipboardFiles)
 {
   m_clipboardFiles = clipboardFiles;
+}
+
+void ViewerWindow::setInputControl(InputControlCapability *inputControl)
+{
+  m_inputControl = inputControl;
+}
+
+void ViewerWindow::onLocalActivityChanged(bool blocked)
+{
+  postMessage(WM_USER_INPUT_CONTROL, INPUT_CONTROL_LOCAL_ACTIVITY, blocked ? 1 : 0);
+}
+
+void ViewerWindow::onInputLockChanged(bool locked, unsigned char reason)
+{
+  postMessage(WM_USER_INPUT_CONTROL, INPUT_CONTROL_LOCK,
+              static_cast<LPARAM>((locked ? 1 : 0) | (static_cast<unsigned>(reason) << 8)));
+}
+
+bool ViewerWindow::onInputControl(WPARAM kind, LPARAM state)
+{
+  bool on = (state & 0xff) != 0;
+  if (kind == INPUT_CONTROL_LOCAL_ACTIVITY) {
+    m_logWriter.info(_T("The server says the local user %s"),
+                     on ? _T("is using the computer") : _T("stopped"));
+    m_localUserActive = on;
+    updateToolbar();
+  } else if (kind == INPUT_CONTROL_LOCK) {
+    unsigned char reason = static_cast<unsigned char>((state >> 8) & 0xff);
+    m_logWriter.info(_T("Block user input is %s (reason %d)"), on ? _T("on") : _T("off"),
+                     (int)reason);
+    if (!on) {
+      if (reason == InputControlDefs::LOCK_REFUSED) {
+        MessageBeep(MB_ICONWARNING);
+      }
+      clearInputLock();
+      return true;
+    }
+    m_inputLocked = true;
+    // The server releases a lock that is not renewed: so a viewer that hangs
+    // or vanishes never leaves the remote computer locked.
+    SetTimer(m_hWnd, TIMER_INPUT_LOCK_RENEW, InputControlDefs::INPUT_LOCK_RENEW_MS, (TIMERPROC)NULL);
+    updateToolbar();
+  }
+  return true;
+}
+
+void ViewerWindow::commandToggleInputLock()
+{
+  if (m_inputControl == 0 || !m_inputControl->isInputLockSupported() || !m_isConnected ||
+      m_conConf->isViewOnly()) {
+    return;
+  }
+  // The button changes when the server answers (onInputControl()).
+  m_inputControl->requestInputLock(!m_inputLocked);
+}
+
+void ViewerWindow::clearInputLock()
+{
+  KillTimer(m_hWnd, TIMER_INPUT_LOCK_RENEW);
+  if (m_inputLocked) {
+    m_inputLocked = false;
+    updateToolbar();
+  }
 }
 
 //
@@ -408,6 +484,11 @@ bool ViewerWindow::onSysCommand(WPARAM wParam, LPARAM lParam)
 
 bool ViewerWindow::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
 {
+  // Not a constant (RegisterWindowMessage), so it cannot be a case label.
+  if (message == FavoritesSync::changedMessage()) {
+    refreshFavorite();
+    return true;
+  }
   switch (message) {
   case WM_NCDESTROY:
     m_stopped = true;
@@ -421,6 +502,8 @@ bool ViewerWindow::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
     return onPasswordPrompt(wParam);
   case WM_USER_STATUS_ACTION:
     return onStatusAction(wParam);
+  case WM_USER_INPUT_CONTROL:
+    return onInputControl(wParam, lParam);
   case WM_CLOSE:
     return onClose();
   case WM_DESTROY:
@@ -566,6 +649,13 @@ bool ViewerWindow::onTimer(WPARAM idTimer)
   switch (idTimer) {
   case TIMER_DESKTOP_STATE:
     desktopStateUpdate();
+    return true;
+  case TIMER_INPUT_LOCK_RENEW:
+    if (m_inputLocked && m_isConnected && m_inputControl != 0) {
+      m_inputControl->requestInputLock(true);
+    } else {
+      KillTimer(m_hWnd, TIMER_INPUT_LOCK_RENEW);
+    }
     return true;
   default:
     _ASSERT(false);
@@ -937,6 +1027,12 @@ bool ViewerWindow::onCommand(WPARAM wParam, LPARAM lParam)
     case ID_SEND_WIN_KEY:
       commandWinKey();
       return true;
+    case ID_TOGGLE_FAVORITE:
+      commandToggleFavorite();
+      return true;
+    case ID_TOGGLE_INPUT_LOCK:
+      commandToggleInputLock();
+      return true;
     case IDS_TB_CTRL:
       commandCtrl();
       return true;
@@ -1147,6 +1243,7 @@ bool ViewerWindow::onDestroy()
   cancelPasswordPrompt();
   fsv::wipeText(&m_retryPassword);
   KillTimer(m_hWnd, TIMER_DESKTOP_STATE);
+  KillTimer(m_hWnd, TIMER_INPUT_LOCK_RENEW);
   // Stops the staging thread of a clipboard file paste while the file
   // transfer and the viewer core are still alive.
   m_clipboardPaste.reset();
@@ -1697,6 +1794,11 @@ bool ViewerWindow::offerReconnect(bool sessionWasEstablished, const StringStorag
 
 bool ViewerWindow::onDisconnect()
 {
+  // The notice and the lock of the server go with the connection (the server
+  // releases the lock of a session that ends).
+  m_localUserActive = false;
+  clearInputLock();
+  updateToolbar();
   if (offerReconnect(m_isConnected, &m_disconnectMessage)) {
     return true;
   }
@@ -1967,6 +2069,14 @@ void ViewerWindow::onConnected(RfbOutputGate *output)
     m_clipboardFiles->updateSupport(&clientMsgCodes, &serverMsgCodes);
   }
 
+  // The input control of a FarSight server; a TightVNC server announces
+  // none of it and gets nothing.
+  if (m_inputControl != 0) {
+    m_inputControl->setListener(this);
+    m_inputControl->setOutput(output);
+    m_inputControl->updateSupport(&clientMsgCodes, &serverMsgCodes);
+  }
+
   // This runs in the thread of the viewer core, which pumps no messages.
   // Full screen created the floating toolbar and the low level keyboard hook
   // in it, so the window thread blocked on the toolbar and the keyboard
@@ -1999,6 +2109,8 @@ bool ViewerWindow::onSessionShown()
   }
   SetForegroundWindow(m_host->rootHwnd());
   applySettings();
+  // The star of the toolbar.
+  refreshFavorite();
   return true;
 }
 
@@ -2122,7 +2234,59 @@ SessionToolbarState ViewerWindow::toolbarState() const
   state.enabled[SESSION_ACTION_PAUSE] = m_isConnected;
   state.enabled[SESSION_ACTION_REFRESH] = m_isConnected;
   state.checked[SESSION_ACTION_PAUSE] = m_isPaused;
+  state.hidden[SESSION_ACTION_FAVORITE] = !canBeFavorite();
+  state.localUserActive = m_isConnected && m_localUserActive;
+  // "Block user input" only exists with a FarSight server that offers it;
+  // with a TightVNC server there is no button at all.
+  state.hidden[SESSION_ACTION_INPUT_LOCK] =
+    m_inputControl == 0 || !m_inputControl->isInputLockSupported();
+  state.enabled[SESSION_ACTION_INPUT_LOCK] = canType;
+  state.checked[SESSION_ACTION_INPUT_LOCK] = m_isConnected && m_inputLocked;
+  state.checked[SESSION_ACTION_FAVORITE] = m_isFavorite;
   return state;
+}
+
+bool ViewerWindow::canBeFavorite() const
+{
+  return !m_conData->isIncoming() && !m_conData->getHost().isEmpty();
+}
+
+void ViewerWindow::refreshFavorite()
+{
+  bool favorite = false;
+  if (canBeFavorite()) {
+    ConnectionFavorites favorites;
+    favorites.load();
+    favorite = favorites.contains(m_conData->getHost().getString());
+  }
+  if (favorite != m_isFavorite) {
+    m_isFavorite = favorite;
+    updateToolbar();
+  }
+}
+
+void ViewerWindow::commandToggleFavorite()
+{
+  if (!canBeFavorite()) {
+    return;
+  }
+  // The same favorites and the same key of the computer as the Home page
+  // (ConnectionFavorites, config/HostKey.h).
+  ConnectionFavorites favorites;
+  favorites.load();
+  ConnectionFavorites::ToggleResult result = favorites.toggle(m_conData->getHost().getString());
+  if (result == ConnectionFavorites::TOGGLE_FULL) {
+    MessageBeep(MB_ICONWARNING);
+    return;
+  }
+  if (result != ConnectionFavorites::TOGGLE_ADDED && result != ConnectionFavorites::TOGGLE_REMOVED) {
+    return;
+  }
+  favorites.save();
+  m_isFavorite = result == ConnectionFavorites::TOGGLE_ADDED;
+  updateToolbar();
+  // Every Home page and every other session of the same computer.
+  FavoritesSync::notifyChanged();
 }
 
 void ViewerWindow::updateToolbar()

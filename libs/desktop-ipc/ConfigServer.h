@@ -41,6 +41,8 @@ protected:
 
   void reloadSettings(BlockingGate *backGate);
   void answerOnSoftInputEnablingReq(BlockingGate *backGate);
+  // Modified for FarSightVNC on 2026-12-24: lock of the viewers.
+  void setViewerLock(BlockingGate *backGate);
 
   DesktopConfigLocal m_deskConf;
 };

@@ -43,6 +43,9 @@
 // Modified for FarSightVNC on 2026-12-05: connecting and reconnect prompt as a panel inside the tab (SessionStatusPanel).
 // Modified for FarSightVNC on 2026-12-05: authentication errors inside the tab (wrong password in the password panel).
 // Modified for FarSightVNC on 2026-12-05: disconnection and connection errors inside the tab.
+// Modified for FarSightVNC on 2026-12-24: favorite star of the session toolbar, in step with Home.
+// Modified for FarSightVNC on 2026-12-24: notice of the local user of a FarSight server (InputControlCapability).
+// Modified for FarSightVNC on 2026-12-24: "Block user input" toggle for a FarSight server.
 //
 
 #ifndef _VIEWER_WINDOW_H_
@@ -68,6 +71,7 @@
 #include "log-writer/LogWriter.h"
 #include "viewer-core/ClipboardFilesCapability.h"
 #include "viewer-core/FileTransferCapability.h"
+#include "viewer-core/InputControlCapability.h"
 #include "viewer-core/RemoteViewerCore.h"
 #include "viewer-core/CoreEventsAdapter.h"
 #include "viewer-core/VncAuthentication.h"
@@ -83,7 +87,8 @@ class ViewerWindow : public BaseWindow,
                      private HookEventListener,
                      private DesktopPointerListener,
                      private DesktopFilePasteListener,
-                     private SessionToolbarListener
+                     private SessionToolbarListener,
+                     private InputControlListener
 {
 public:
   // Creates the session view as a child of host->hostHwnd().
@@ -95,6 +100,9 @@ public:
   void setFileTransfer(FileTransferCapability *ft);
   // Modified for FarSightVNC on 2026-11-16: clipboard file paste.
   void setClipboardFiles(ClipboardFilesCapability *clipboardFiles);
+  // Modified for FarSightVNC on 2026-12-24: input control of a FarSight
+  // server (nothing happens with a TightVNC server).
+  void setInputControl(InputControlCapability *inputControl);
   void setRemoteViewerCore(RemoteViewerCore *pCore);
 
   //
@@ -167,10 +175,19 @@ public:
   // wParam: a StatusAction chosen on the status panel, carried out from
   // its own message (never inside a handler of the panel it destroys).
   static const int WM_USER_STATUS_ACTION = WM_USER + 8;
+  // A state of the input control of the server (InputControlListener, posted
+  // from the thread of the core). wParam: INPUT_CONTROL_*; lParam: the state
+  // (0 or 1) and, for the lock, the reason in bits 8 to 15.
+  static const int WM_USER_INPUT_CONTROL = WM_USER + 9;
+  static const WPARAM INPUT_CONTROL_LOCAL_ACTIVITY = 0;
+  static const WPARAM INPUT_CONTROL_LOCK = 1;
 
 protected:
   static const int TIMER_DESKTOP_STATE = 1;
   static const int TIMER_DESKTOP_STATE_DELAY = 50;
+  // Renews the lock of "Block user input" while it is on
+  // (InputControlDefs::INPUT_LOCK_RENEW_MS).
+  static const int TIMER_INPUT_LOCK_RENEW = 2;
 
   bool onMessage(UINT message, WPARAM wParam, LPARAM lParam);
   bool onEraseBackground(HDC hdc);
@@ -280,6 +297,16 @@ protected:
   void onCheckForUpdates();
   void commandNewConnection();
   void commandSaveSession();
+  // Modified for FarSightVNC on 2026-12-24: the favorite star.
+  // The session has an address that can be a favorite (not incoming).
+  bool canBeFavorite() const;
+  // Reads the favorites again (FavoritesSync::changedMessage()).
+  void refreshFavorite();
+  void commandToggleFavorite();
+  // Asks the FarSight server to lock or release its physical input.
+  void commandToggleInputLock();
+  // The lock is gone (the server said so, or the connection ended).
+  void clearInputLock();
 
   //
   // It is implementation of CoreEventsAdapter functions.
@@ -303,6 +330,12 @@ protected:
   virtual bool isFileTransferBusy() const;
   virtual bool startFilePaste(const std::vector<StringStorage> *localFiles);
 
+  // InputControlListener (thread of the core): posted to the window.
+  virtual void onLocalActivityChanged(bool blocked);
+  virtual void onInputLockChanged(bool locked, unsigned char reason);
+  // WM_USER_INPUT_CONTROL in the window thread.
+  bool onInputControl(WPARAM kind, LPARAM state);
+
   int translateAccelToTB(int val);
   void applyScreenChanges(bool isFullScreen);
   
@@ -324,6 +357,16 @@ protected:
   // of the session, because it needs the remote desktop window.
   ClipboardFilesCapability *m_clipboardFiles;
   std::unique_ptr<ClipboardFilePaste> m_clipboardPaste;
+  // Input control of a FarSight server (the capability belongs to the
+  // viewer instance).
+  InputControlCapability *m_inputControl;
+  // The server said that the user of the remote computer is using it and
+  // the input of this session is ignored (local input priority).
+  bool m_localUserActive;
+  // The server confirmed that the physical keyboard and mouse of the remote
+  // computer are locked for this session ("Block user input"). Only the
+  // answer of the server sets it, so the button shows the real state.
+  bool m_inputLocked;
   DesktopWindow m_dsktWnd;
   SessionToolbar m_toolbar;
   ViewerMenu m_menu;
@@ -362,6 +405,9 @@ protected:
   // survives a focus change, a full screen switch and the Settings page,
   // because it is a deliberate choice of the user and not a focus artifact.
   bool m_keyboardReleased;
+
+  // The computer of the session is a favorite (the star of the toolbar).
+  bool m_isFavorite;
 
   // Flag is set after onConnected().
   bool m_isConnected;

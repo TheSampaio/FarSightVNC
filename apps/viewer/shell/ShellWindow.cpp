@@ -23,6 +23,7 @@
 // Modified for FarSightVNC on 2026-12-05: the tab shortcuts also work on a session tab whose password panel is up.
 // Modified for FarSightVNC on 2026-12-22: the framed window fills the work area of the monitor, not the whole monitor (taskbar stays visible).
 // Modified for FarSightVNC on 2026-12-23: the Home tab is titled "FarSightVNC"; each tab gets its icon in the title bar.
+// Modified for FarSightVNC on 2026-12-24: one Home tab, always first; sessions open after the last session (TabPlacement.h).
 //
 
 #include "ShellWindow.h"
@@ -851,7 +852,8 @@ void ShellWindow::insertTab(std::unique_ptr<ShellTab> tab, unsigned replaceId)
   }
   size_t index = replaceId != 0 ? indexOfId(replaceId) : TabModel::npos;
   if (index == TabModel::npos) {
-    // A new tab right after the active one, which is shown no more.
+    // A new tab in its place (Home first, a session after the last session,
+    // a page after the active tab); the active tab is shown no more.
     ShellTab *old = m_tabs.active();
     if (old != 0) {
       // A full screen session leaves full screen here.
@@ -861,7 +863,13 @@ void ShellWindow::insertTab(std::unique_ptr<ShellTab> tab, unsigned replaceId)
       }
     }
     tab->setId(m_nextTabId++);
-    m_tabs.add(std::move(tab));
+    std::vector<fsv::shell::TabKind> kinds;
+    for (size_t i = 0; i < m_tabs.size(); i++) {
+      kinds.push_back(tabKind(m_tabs.at(i)));
+    }
+    // The index first: the tab is moved into insert().
+    size_t at = fsv::shell::newTabIndex(kinds, tabKind(tab.get()), m_tabs.activeIndex());
+    m_tabs.insert(at, std::move(tab));
     presentActive(old, true);
     return;
   }
@@ -1030,6 +1038,16 @@ size_t ShellWindow::homeIndex() const
   return TabModel::npos;
 }
 
+fsv::shell::TabKind ShellWindow::tabKind(const ShellTab *tab) const
+{
+  if (tab->isHome()) {
+    return fsv::shell::TabKind::Home;
+  }
+  // Like sessionCount(): every tab but Home and Settings holds a session
+  // (a session tab, or a session waiting for its reconnection).
+  return tab == m_settings ? fsv::shell::TabKind::Page : fsv::shell::TabKind::Session;
+}
+
 size_t ShellWindow::sessionCount() const
 {
   size_t count = 0;
@@ -1050,7 +1068,14 @@ void ShellWindow::onAppStateChanged()
 
 void ShellWindow::newTab()
 {
-  showHome();
+  // There is exactly one Home tab: Ctrl+T and "+" show it, and add one only
+  // when the user closed it.
+  size_t home = homeIndex();
+  if (home == TabModel::npos) {
+    showHome();
+    return;
+  }
+  activateTab(home);
 }
 
 void ShellWindow::activateTab(size_t index)
@@ -1488,6 +1513,9 @@ void ShellWindow::frameSessionEnded(const ShellTab *tab, bool reconnecting)
   home->setTitles(StringStorage(WindowNames::TVN_WINDOW_TITLE_NAME), toWide(kHomeTitle));
   ShellTab *shown = home.get();
   retireTab(m_tabs.replace(index, std::move(home)));
+  // It is the only Home tab (a session leaves its tab when there is one), and
+  // Home is always the first tab.
+  m_tabs.move(index, 0);
   if (view != 0) {
     DestroyWindow(view);
   }

@@ -110,6 +110,11 @@ bool DesktopWinImpl::isRemoteInputTempBlocked()
   return !m_deskConf->isRemoteInputAllowed();
 }
 
+void DesktopWinImpl::applyLocalInputLock(bool locked)
+{
+  m_deskConf->setViewerLock(locked);
+}
+
 void DesktopWinImpl::applyNewConfiguration()
 {
   m_log->info(_T("reload DesktopWinImpl configuration"));

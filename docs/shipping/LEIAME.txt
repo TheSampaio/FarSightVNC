@@ -1,9 +1,9 @@
-FarSightVNC Viewer v1.10.0
+FarSightVNC Viewer v1.11.0
 =========================
 
 Cliente VNC para Windows baseado no TightVNC Viewer 2.8.90.
 Licença: GNU GPL versão 2 ou posterior (ver LICENSE.txt).
-Data: 2026-12-23 - branch develop.
+Data: 2026-12-24 - branch develop.
 
 
 Favoritos fixos na Home, captura de atalhos locais e botão para liberar o
@@ -14,7 +14,7 @@ Correções de segurança na transferência de arquivos e um interruptor
 para ela (v1.4.0a). Abas no estilo navegador e o visual novo em todas as
 janelas, inclusive a de senha (v1.5.0a). Janela única com a identidade do
 FarSightVNC, nova tela inicial e painéis dentro da janela (v1.6.0a). Tudo
-das versões anteriores continua aqui. Ver O QUE MUDOU NA v1.10.0 abaixo.
+das versões anteriores continua aqui. Ver O QUE MUDOU NA v1.11.0 abaixo.
 
 
 *** MUDANÇA INCOMPATÍVEL na v1.0.0a (continua valendo) ***
@@ -90,6 +90,33 @@ pode ignorá-lo e manter os arquivos onde estão.
   fsvncviewer.exe e o fsvncupdater.exe são trocados ou adicionados; nenhum
   documento (README.txt, ...) é gravado ali, então um README.txt seu continua
   como está.
+
+
+O QUE MUDOU NA v1.11.0
+----------------------
+- Abas em ordem. A aba FarSightVNC (Home) é sempre a primeira e existe uma
+  só; cada conexão abre uma aba nova depois das sessões que já estão
+  abertas. Ctrl+T e o botão "+" mostram a Home em vez de abrir outra. Antes
+  as abas podiam ficar Home, sessão, Home, sessão.
+- Estrela de favorito na barra da sessão: adiciona ou remove o computador
+  conectado dos favoritos. A Home e a estrela andam juntas, nos dois
+  sentidos, e o mesmo computador escrito de outro jeito (nds-004,
+  NDS-004:0, nds-004::5900) continua sendo um favorito só.
+- Com o servidor FarSightVNC (não com o TightVNC):
+  - aviso "O usuário local está usando a máquina" na barra da sessão
+    enquanto o servidor ignora o seu teclado e mouse porque a pessoa na
+    frente do computador remoto está usando a máquina (prioridade da
+    entrada local, agora ligada por padrão no servidor FarSightVNC, com 3
+    segundos);
+  - botão "Bloquear a entrada do usuário" (cadeado) que trava o teclado e o
+    mouse físicos do computador remoto enquanto você trabalha. O seu
+    próprio teclado e mouse continuam funcionando. O servidor solta o
+    bloqueio quando você clica de novo, quando a sessão termina e se o
+    viewer parar de responder por 15 segundos.
+- Com um servidor TightVNC nada disso aparece e a conexão é a mesma de
+  antes. Para que a pessoa na frente da máquina tenha prioridade também
+  num servidor TightVNC, ligue "Local input priority" nas configurações do
+  servidor TightVNC.
 
 
 O QUE MUDOU NA v1.10.0
