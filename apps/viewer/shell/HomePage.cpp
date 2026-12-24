@@ -25,6 +25,7 @@
 #include "ProcessWindows.h"
 #include "SettingsSections.h"
 
+#include "gui/d2d/MenuIcons.h"
 #include "gui/d2d/Theme.h"
 
 #include "client-config/ConnectionConfigSM.h"
@@ -212,6 +213,7 @@ enum MenuCommand
   MENU_EDIT_LABEL,
   MENU_CLEAR_LABEL,
   MENU_REMOVE_RECENT,
+  MENU_COPY_ADDRESS,
   MENU_FILTER_ALL,
   MENU_FILTER_ONLINE,
   MENU_FILTER_OFFLINE
@@ -2165,9 +2167,20 @@ void HomePage::showHostMenu(int item, const POINT *screenPoint)
       AppendMenuW(menu, MF_STRING, MENU_CLEAR_LABEL, tr(T::HomeMenuClearLabel));
     }
   }
+  AppendMenuW(menu, MF_SEPARATOR, 0, 0);
+  AppendMenuW(menu, MF_STRING, MENU_COPY_ADDRESS, tr(T::HomeMenuCopyAddress));
   if (row.inHistory) {
     AppendMenuW(menu, MF_STRING, MENU_REMOVE_RECENT, tr(T::HomeMenuRemoveRecent));
   }
+  // Modified for FarSightVNC on 2026-12-24: Lucide icons in the menu.
+  MenuIcons icons(m_chrome.getDpi());
+  icons.set(menu, MENU_CONNECT, IDR_LUCIDE_LOG_IN);
+  icons.set(menu, MENU_VIEW_ONLY, IDR_LUCIDE_EYE);
+  icons.set(menu, MENU_FAVORITE, row.favorite ? IDR_LUCIDE_STAR_OFF : IDR_LUCIDE_STAR);
+  icons.set(menu, MENU_EDIT_LABEL, IDR_LUCIDE_PENCIL);
+  icons.set(menu, MENU_CLEAR_LABEL, IDR_LUCIDE_ERASER);
+  icons.set(menu, MENU_COPY_ADDRESS, IDR_LUCIDE_COPY);
+  icons.set(menu, MENU_REMOVE_RECENT, IDR_LUCIDE_TRASH);
 
   std::shared_ptr<bool> alive = m_alive;
   int command = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY | align,
@@ -2193,6 +2206,9 @@ void HomePage::showHostMenu(int item, const POINT *screenPoint)
   case MENU_CLEAR_LABEL:
     saveLabel(row.key, std::wstring());
     return;
+  case MENU_COPY_ADDRESS:
+    copyText(row.address.empty() ? row.host : row.address);
+    return;
   case MENU_REMOVE_RECENT:
   {
     StringStorage hostName = toStorage(row.host);
@@ -2204,6 +2220,28 @@ void HomePage::showHostMenu(int item, const POINT *screenPoint)
     return;
   }
   }
+}
+
+void HomePage::copyText(const std::wstring &text)
+{
+  if (text.empty() || !OpenClipboard(m_hwnd)) {
+    return;
+  }
+  EmptyClipboard();
+  size_t bytes = (text.size() + 1) * sizeof(wchar_t);
+  HGLOBAL data = GlobalAlloc(GMEM_MOVEABLE, bytes);
+  void *target = data != 0 ? GlobalLock(data) : 0;
+  if (target != 0) {
+    memcpy(target, text.c_str(), bytes);
+    GlobalUnlock(data);
+    if (SetClipboardData(CF_UNICODETEXT, data) != 0) {
+      data = 0;
+    }
+  }
+  if (data != 0) {
+    GlobalFree(data);
+  }
+  CloseClipboard();
 }
 
 void HomePage::showFilterMenu()

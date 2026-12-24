@@ -61,6 +61,7 @@
 #include "shell/ProcessWindows.h"
 #include "config/IniFileSettingsManager.h"
 #include "gui/DpiUtils.h"
+#include "gui/d2d/MenuIcons.h"
 #include "util/Exception.h"
 #include "util/ResourceLoader.h"
 #include "rfb/MsgDefs.h"
@@ -2478,6 +2479,20 @@ void ViewerWindow::onToolbarMenu(SessionAction action, const RECT &anchor)
   if (menu == 0) {
     return;
   }
+  // Modified for FarSightVNC on 2026-12-24: Lucide icons on the commands
+  // (not on the check items, whose mark says their state).
+  MenuIcons icons(DpiUtils::getDpiForWindow(m_hWnd));
+  icons.set(menu, 0xA810, IDR_LUCIDE_MONITOR);
+  icons.set(menu, IDS_TB_CTRLESC, IDR_LUCIDE_KEYBOARD);
+  icons.set(menu, ID_SEND_WIN_KEY, IDR_LUCIDE_KEYBOARD);
+  icons.set(menu, IDS_TB_CTRLALTDEL, IDR_LUCIDE_KEYBOARD);
+  icons.set(menu, IDS_TB_NEWCONNECTION, IDR_LUCIDE_PLUS);
+  icons.set(menu, IDS_TB_SAVESESSION, IDR_LUCIDE_SAVE);
+  icons.set(menu, IDS_TB_CONNOPTIONS, IDR_LUCIDE_SLIDERS);
+  icons.set(menu, IDS_TB_CONNINFO, IDR_LUCIDE_MONITOR);
+  icons.set(menu, IDS_TB_CONFIGURATION, IDR_LUCIDE_SETTINGS);
+  icons.set(menu, IDS_CHECK_FOR_UPDATES, IDR_LUCIDE_REFRESH_CW);
+  icons.set(menu, IDS_ABOUT_VIEWER, IDR_LUCIDE_INFO);
   // The menu runs a modal loop in which this session may end: only locals
   // are used after it.
   HWND self = m_hWnd;

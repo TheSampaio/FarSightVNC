@@ -271,6 +271,9 @@ private:
   void showOptionsDialog();
   void showHostMenu(int item, const POINT *screenPoint);
   void showFilterMenu();
+  // Modified for FarSightVNC on 2026-12-24: puts text on the clipboard
+  // ("Copy address" of a card or row).
+  void copyText(const std::wstring &text);
   void toggleFavorite(const std::wstring &host);
   // In-place label editor of a card title or a row name (a native EDIT);
   // endLabelEdit() saves the text (save) or drops it.

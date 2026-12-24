@@ -2,11 +2,13 @@
 
 Icons of [Lucide](https://lucide.dev), embedded in the viewer as `RCDATA`
 resources (`apps/viewer/tvnviewer.rc`) and drawn with Direct2D
-(`libs/gui/d2d/SvgIcons.cpp`).
+(`libs/gui/d2d/SvgIcons.cpp`; in the native popup menus as 32-bit item
+bitmaps, `libs/gui/d2d/MenuIcons.cpp`).
 
 - Package: `lucide-static`, version **0.468.0** (pinned).
 - Source: `https://unpkg.com/lucide-static@0.468.0/icons/<name>.svg` and
-  `https://unpkg.com/lucide-static@0.468.0/LICENSE`, downloaded on 2026-11-12.
+  `https://unpkg.com/lucide-static@0.468.0/LICENSE`, downloaded on 2026-11-12
+  (later icons of the same version on the day they were added).
 - Files are unmodified. At run time the viewer replaces `stroke="currentColor"`
   with the theme color before parsing.
 - License: ISC, with portions from Feather (MIT); see `LICENSE`, which must
@@ -40,3 +42,10 @@ resources (`apps/viewer/tvnviewer.rc`) and drawn with Direct2D
 | `icons/search.svg` | `search` (search boxes of the Favorites and Recent lists) |
 | `icons/filter.svg` | `filter` (status filter button of the Favorites and Recent lists) |
 | `icons/chevrons-up-down.svg` | `chevrons-up-down` (sortable column that is not the sort key in the Recent table) |
+| `icons/copy.svg` | `copy` ("Copy address" of the menu of a card or a row) |
+| `icons/trash-2.svg` | `trash-2` ("Remove from history" of the menu of a card or a row) |
+| `icons/pencil.svg` | `pencil` ("Set nickname" and "Edit nickname" of the menu of a card or a row) |
+| `icons/star-off.svg` | `star-off` ("Remove from favorites" of the menu of a card or a row) |
+| `icons/save.svg` | `save` ("Save session" of the session "More" menu) |
+| `icons/eraser.svg` | `eraser` ("Remove nickname" of the menu of a card or a row) |
+| `icons/keyboard.svg` | `keyboard` (key combinations of the session "Special keys" menu) |
