@@ -1,4 +1,4 @@
-FarSightVNC Viewer v1.11.0
+FarSightVNC Viewer v1.12.0
 =========================
 
 Cliente VNC para Windows baseado no TightVNC Viewer 2.8.90.
@@ -14,7 +14,7 @@ Correções de segurança na transferência de arquivos e um interruptor
 para ela (v1.4.0a). Abas no estilo navegador e o visual novo em todas as
 janelas, inclusive a de senha (v1.5.0a). Janela única com a identidade do
 FarSightVNC, nova tela inicial e painéis dentro da janela (v1.6.0a). Tudo
-das versões anteriores continua aqui. Ver O QUE MUDOU NA v1.11.0 abaixo.
+das versões anteriores continua aqui. Ver O QUE MUDOU NA v1.12.0 abaixo.
 
 
 *** MUDANÇA INCOMPATÍVEL na v1.0.0a (continua valendo) ***
@@ -90,6 +90,32 @@ pode ignorá-lo e manter os arquivos onde estão.
   fsvncviewer.exe e o fsvncupdater.exe são trocados ou adicionados; nenhum
   documento (README.txt, ...) é gravado ali, então um README.txt seu continua
   como está.
+
+
+O QUE MUDOU NA v1.12.0
+----------------------
+- Abas fixadas, como no navegador. Clique com o botão direito numa aba de
+  sessão e escolha "Fixar aba". Ela fica pequena (só o ícone; o nome
+  aparece ao passar o mouse), vai para logo depois da Home e perde o "x".
+  O botão do meio não fecha uma aba fixada; "Fechar aba" no mesmo menu e
+  Ctrl+W fecham, como no Chrome. "Desafixar aba" devolve a aba ao normal.
+- As abas fixadas voltam na próxima vez que o FarSightVNC abrir, mas não
+  conectam sozinhas: cada uma conecta só quando você clica nela. Fechar a
+  janela mantém as abas fixadas; fechar a aba fixada a esquece.
+- Botão de tema (sol/lua) na barra de título, antes do minimizar: troca
+  entre claro e escuro na hora. Em Automático ele vai para o contrário do
+  tema que está na tela. Configurações > Aparência acompanha.
+- Personalizar. Com o botão direito no botão de tema (ou na parte vazia da
+  barra de título) dá para esconder o botão de tema; com o botão direito
+  na área de conexão da Home dá para esconder "Opções de conexão". Os dois
+  voltam em Configurações > Aparência > Personalizar.
+- Ícones nos menus de contexto: no menu de um cartão ou de uma linha da
+  Home (que ganhou "Copiar endereço") e nos menus da barra da sessão.
+- O contador "ms" da barra da sessão agora mostra o tempo de ida e volta
+  da conexão, medido pelo próprio Windows (Windows 10 1703 ou mais novo),
+  em verde, amarelo ou vermelho. Nada a mais é enviado ao servidor, então
+  funciona igual com um servidor TightVNC. No mesmo computador ou numa
+  rede local rápida aparece "<1 ms".
 
 
 O QUE MUDOU NA v1.11.0
