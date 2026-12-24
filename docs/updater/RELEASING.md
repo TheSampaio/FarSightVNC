@@ -125,6 +125,67 @@ Run it with `-ReleaseDir` (the folder holding the three assets) and
 viewer), a Standalone install (only the two executables are written; a user's
 `README.txt` in the folder stays untouched), the tamper test and the downgrade test.
 
+The script starts no server and connects nowhere, and it fails if the old viewer
+it starts opens any TCP connection. It also keeps the viewers it starts away from
+your own settings, saved computers and history:
+
+- It refuses to run (exit 2) while any `fsvncviewer.exe` or `tvnviewer.exe` is
+  running, because such a viewer reads and writes the same registry keys. Close
+  them first.
+- The viewer has no option for another settings location, so before any viewer
+  or updater starts the script exports `HKCU\Software\TightVNC\Viewer` and
+  `HKCU\Software\FarSightVNC\Viewer` with `reg export` to
+  `%TEMP%\FarSightVNC-e2e-registry-backup\` (it prints the path) and replaces
+  both with a minimal fixture: no history, no favorites, no saved hosts,
+  `ShowOnlineStatus=0`, `Updater\AutoCheck=0` and a `FarSightE2EFixture=1`
+  marker value. Nothing is left to probe, resolve by DNS or check for updates.
+- At the end, in a `finally` block that also runs after a failure, a timeout or
+  Ctrl+C, it stops the processes it started, deletes the fixture, imports the
+  backup, exports the keys again and compares that export byte for byte with
+  the backup (check "real viewer registry keys restored and byte-identical to
+  the backup"). A key that did not exist before is deleted. The backup folder
+  is removed only when the comparison passed; otherwise the script prints
+  "REGISTRY NOT RESTORED" and keeps it.
+- If the backup folder already exists, or a key still holds the
+  `FarSightE2EFixture` marker, the script refuses to start, so that it never
+  backs up the fixture in place of your settings.
+
+### Recovering the viewer settings after a crashed run
+
+If the run was killed (closed console, `Stop-Process`, power loss) the `finally`
+block did not run: the registry still holds the fixture and
+`%TEMP%\FarSightVNC-e2e-registry-backup\` holds your settings. Restore them by
+hand:
+
+1. Close every viewer, including the ones the test started (their path is under
+   `%TEMP%\fsv-e2e-*` or `%LOCALAPPDATA%\FarSightVNC\Updates\*\bin`). A viewer
+   that is still running would write the fixture back when it exits.
+2. Read `state.txt` in the backup folder. For each key with `existed=True`,
+   delete the key and import its file; for a key with `existed=False`, only
+   delete it:
+
+   ```powershell
+   $b = "$env:TEMP\FarSightVNC-e2e-registry-backup"
+   Get-Content "$b\state.txt"
+   reg delete HKCU\Software\TightVNC\Viewer /f
+   reg import "$b\TightVNC-Viewer.reg"
+   reg delete HKCU\Software\FarSightVNC\Viewer /f
+   reg import "$b\FarSightVNC-Viewer.reg"
+   ```
+
+3. Check the result: each new export must be identical to the backup
+   (`fc.exe /b` prints "no differences encountered"):
+
+   ```powershell
+   reg export HKCU\Software\TightVNC\Viewer "$b\check-TightVNC.reg" /y
+   fc.exe /b "$b\TightVNC-Viewer.reg" "$b\check-TightVNC.reg"
+   reg export HKCU\Software\FarSightVNC\Viewer "$b\check-FarSightVNC.reg" /y
+   fc.exe /b "$b\FarSightVNC-Viewer.reg" "$b\check-FarSightVNC.reg"
+   ```
+
+4. Only then delete the backup folder. `state.txt` also names the run's temp
+   folder (`%TEMP%\fsv-e2e-<id>`), which can be deleted as well.
+
 ## 7. Publish on GitHub
 
 1. Create the release with the tag exactly `v<version>`. Mark it **pre-release**
@@ -201,6 +262,6 @@ as an exploit recipe.
 - [ ] Shipping folder has exactly the five files of section 3
 - [ ] Zip made with `/` separators, the five entries at the root
 - [ ] Manifest and signature created with the offline key, script reports verified
-- [ ] `--stage-local` (and, if possible, the end-to-end script) accepted the real assets
+- [ ] `--stage-local` (and, if possible, the end-to-end script, with every viewer closed) accepted the real assets
 - [ ] GitHub release (pre-release for a/b) with the three assets and the notes
 - [ ] `Test-ReleaseAssets.ps1 -Tag v<version> -DownloadZip` passes against the published release
