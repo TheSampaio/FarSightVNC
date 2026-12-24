@@ -76,6 +76,19 @@ bool ConnectionFavorites::remove(const TCHAR *host)
   return removed;
 }
 
+// Modified for FarSightVNC on 2026-12-24: toggle(), the favorite star of Home
+// and of the session toolbar.
+ConnectionFavorites::ToggleResult ConnectionFavorites::toggle(const TCHAR *host)
+{
+  if (host == 0 || host[0] == _T('\0')) {
+    return TOGGLE_INVALID;
+  }
+  if (remove(host)) {
+    return TOGGLE_REMOVED;
+  }
+  return add(host) ? TOGGLE_ADDED : TOGGLE_FULL;
+}
+
 size_t ConnectionFavorites::getCount() const
 {
   return m_hosts.size();

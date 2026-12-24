@@ -49,6 +49,20 @@ public:
   bool add(const TCHAR *host);
   // Returns false if the host is not a favorite.
   bool remove(const TCHAR *host);
+
+  // Modified for FarSightVNC on 2026-12-24: the favorite star of Home and of
+  // the session toolbar. Removes the computer when it is a favorite (in any
+  // spelling of it), else adds host.
+  enum ToggleResult
+  {
+    TOGGLE_ADDED,
+    TOGGLE_REMOVED,
+    // Not a favorite and the limit is reached: nothing changes.
+    TOGGLE_FULL,
+    // A null or empty host: nothing changes.
+    TOGGLE_INVALID
+  };
+  ToggleResult toggle(const TCHAR *host);
   size_t getCount() const;
   const TCHAR *getHost(size_t i) const;
   size_t getLimit() const;
