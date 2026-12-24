@@ -19,6 +19,7 @@
 // Modified for FarSightVNC on 2026-11-12: "+" button (new connection, Lucide icon) right after the tab.
 // Modified for FarSightVNC on 2026-11-22: any number of tabs, each with a close button; hit tests return the tab index.
 // Modified for FarSightVNC on 2026-12-23: an icon in every tab (the logo on Home), every tab shows its close button, no logo at the left.
+// Modified for FarSightVNC on 2026-12-24: theme button (sun/moon) before the minimize button.
 //
 
 #ifndef _TITLE_BAR_H_
@@ -38,6 +39,7 @@ enum TitleBarPart
   TITLE_BAR_TAB,
   TITLE_BAR_TAB_CLOSE, // "x" button of a tab.
   TITLE_BAR_NEW_TAB,   // "+" button: a new Home tab.
+  TITLE_BAR_THEME,     // Sun/moon button: switches between light and dark.
   TITLE_BAR_MINIMIZE,
   TITLE_BAR_MAXIMIZE,
   TITLE_BAR_CLOSE
@@ -75,6 +77,13 @@ public:
   TitleBarPart hitTest(float x, float y, size_t *tab = 0) const;
   // Rectangle of the "+" button (DIPs), for its tooltip.
   const D2D1_RECT_F &newTabRect() const { return m_tabs.newTabSlot(); }
+  // The theme button: shown or not (it takes no room when hidden), and the
+  // effective theme, which picks its icon (the moon switches a light window
+  // to dark, the sun a dark one to light). Lays the bar out again.
+  void setThemeButton(bool visible, bool dark);
+  bool themeButtonVisible() const { return m_showTheme; }
+  // Rectangle of the theme button (DIPs; empty when hidden), for its tooltip.
+  const D2D1_RECT_F &themeRect() const { return m_theme; }
   // Rectangle of a tab (DIPs; empty when it is not laid out) and the width
   // available to its title.
   const D2D1_RECT_F &tabRect(size_t index) const { return m_tabs.tab(index); }
@@ -104,6 +113,7 @@ private:
   void paintCaptionButton(ChromeRenderer *renderer, TitleBarPart part, wchar_t icon,
                           const wchar_t *placeholder, bool active) const;
   void paintNewTabButton(ChromeRenderer *renderer, bool active) const;
+  void paintThemeButton(ChromeRenderer *renderer, bool active) const;
   void paintTab(ChromeRenderer *renderer, size_t index, bool active, float line) const;
   // The label of a tab ends before its close button.
   D2D1_RECT_F tabLabelRect(size_t index) const;
@@ -117,6 +127,9 @@ private:
   float m_stripLeft;
   float m_stripRight;
   TabStripLayout m_tabs;
+  D2D1_RECT_F m_theme;
+  bool m_showTheme;
+  bool m_dark;
   D2D1_RECT_F m_minimize;
   D2D1_RECT_F m_maximize;
   D2D1_RECT_F m_close;

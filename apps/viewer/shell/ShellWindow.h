@@ -197,6 +197,10 @@ private:
   TitleBarPart partAtClientPoint(LPARAM lParam, size_t *tab = 0) const;
   void trackMouseLeave(bool nonClient);
   void executeTitleBarPart(TitleBarPart part, size_t tab);
+  // Modified for FarSightVNC on 2026-12-24: the theme button switches light
+  // and dark (saved, applied to every window).
+  void toggleTheme();
+  void updateThemeTooltip();
   void focusActiveTab();
   // Frame rectangle for a client area of width x height on the work area of
   // the shell's monitor.

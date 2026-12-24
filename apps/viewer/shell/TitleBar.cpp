@@ -20,6 +20,7 @@
 // Modified for FarSightVNC on 2026-11-12: the application icon (IDI_APPICON) is the logo of the bar.
 // Modified for FarSightVNC on 2026-11-23: any number of tabs, each with a close button; hit tests return the tab index.
 // Modified for FarSightVNC on 2026-12-23: the logo moves into the Home tab; session and Settings tabs have a Lucide icon; every tab shows its close button.
+// Modified for FarSightVNC on 2026-12-24: theme button (Lucide sun/moon) before the minimize button.
 //
 
 #include "TitleBar.h"
@@ -32,6 +33,10 @@ namespace {
 
 // Sizes in DIPs. The window buttons follow the Windows 11 caption buttons.
 const float kCaptionButtonWidth = 46.0f;
+// The theme button is narrower than the window buttons: it belongs to the
+// application, not to the window.
+const float kThemeButtonWidth = 40.0f;
+const float kThemeIconSize = 16.0f;
 // Icon of a tab and the space after it.
 const float kTabIconSize = 16.0f;
 const float kTabIconGap = 8.0f;
@@ -57,6 +62,9 @@ const wchar_t kGlyphTabClose = 0xE8BB;
 // Fallbacks of the Lucide icons of the tabs.
 const wchar_t kGlyphMonitor = 0xE7F4;
 const wchar_t kGlyphSettings = 0xE713;
+// Fallbacks of the Lucide sun and moon (Brightness, QuietHours).
+const wchar_t kGlyphSun = 0xE706;
+const wchar_t kGlyphMoon = 0xE708;
 
 bool contains(const D2D1_RECT_F &rect, float x, float y)
 {
@@ -69,6 +77,9 @@ TitleBar::TitleBar()
 : m_width(0.0f),
   m_stripLeft(0.0f),
   m_stripRight(0.0f),
+  m_theme(D2D1::RectF()),
+  m_showTheme(true),
+  m_dark(false),
   m_minimize(D2D1::RectF()),
   m_maximize(D2D1::RectF()),
   m_close(D2D1::RectF()),
@@ -95,13 +106,33 @@ void TitleBar::layout(float width)
   m_close = D2D1::RectF(width - kCaptionButtonWidth, 0.0f, width, h);
   m_maximize = D2D1::RectF(m_close.left - kCaptionButtonWidth, 0.0f, m_close.left, h);
   m_minimize = D2D1::RectF(m_maximize.left - kCaptionButtonWidth, 0.0f, m_maximize.left, h);
+  float buttonsLeft = m_minimize.left;
+  m_theme = D2D1::RectF();
+  if (m_showTheme) {
+    m_theme = D2D1::RectF(m_minimize.left - kThemeButtonWidth, 0.0f, m_minimize.left, h);
+    buttonsLeft = m_theme.left;
+  }
 
   m_stripLeft = kStripInset;
-  m_stripRight = m_minimize.left - theme.spacing;
+  m_stripRight = buttonsLeft - theme.spacing;
   if (m_stripRight < m_stripLeft) {
     m_stripRight = m_stripLeft;
   }
   layoutTabs();
+}
+
+void TitleBar::setThemeButton(bool visible, bool dark)
+{
+  m_dark = dark;
+  if (visible == m_showTheme) {
+    return;
+  }
+  m_showTheme = visible;
+  if (!visible && (m_hover == TITLE_BAR_THEME || m_pressed == TITLE_BAR_THEME)) {
+    m_hover = TITLE_BAR_NONE;
+    m_pressed = TITLE_BAR_NONE;
+  }
+  layout(m_width);
 }
 
 void TitleBar::layoutTabs()
@@ -163,6 +194,9 @@ TitleBarPart TitleBar::hitTest(float x, float y, size_t *tab) const
   if (contains(m_minimize, x, y)) {
     return TITLE_BAR_MINIMIZE;
   }
+  if (m_showTheme && contains(m_theme, x, y)) {
+    return TITLE_BAR_THEME;
+  }
   size_t index = m_tabs.tabAt(x, y);
   if (index != TabStripLayout::npos) {
     if (tab != 0) {
@@ -222,6 +256,8 @@ const D2D1_RECT_F &TitleBar::partRect(TitleBarPart part) const
     return m_close;
   case TITLE_BAR_NEW_TAB:
     return m_tabs.newTabSlot();
+  case TITLE_BAR_THEME:
+    return m_theme;
   default:
     return m_empty;
   }
@@ -296,6 +332,30 @@ void TitleBar::paintNewTabButton(ChromeRenderer *renderer, bool active) const
   if (!renderer->drawSvgIcon(IDR_LUCIDE_PLUS, icon, glyph) &&
       !renderer->drawIconGlyph(kGlyphAdd, rect, glyph, kNewTabIconSize - 2.0f)) {
     renderer->drawGlyph(L"+", rect, glyph);
+  }
+}
+
+void TitleBar::paintThemeButton(ChromeRenderer *renderer, bool active) const
+{
+  if (!m_showTheme) {
+    return;
+  }
+  const ThemeTokens &theme = currentTheme();
+  ThemeColor background;
+  if (buttonBackground(TITLE_BAR_THEME, &background)) {
+    renderer->fillRect(m_theme, background);
+  }
+  ThemeColor glyph = active ? theme.text : theme.mutedText;
+  float cx = (m_theme.left + m_theme.right) / 2.0f;
+  float cy = (m_theme.top + m_theme.bottom) / 2.0f;
+  float half = kThemeIconSize / 2.0f;
+  D2D1_RECT_F icon = D2D1::RectF(cx - half, cy - half, cx + half, cy + half);
+  // The theme the click switches to: the sun in a dark window, the moon in
+  // a light one.
+  if (!renderer->drawSvgIcon(m_dark ? IDR_LUCIDE_SUN : IDR_LUCIDE_MOON, icon, glyph) &&
+      !renderer->drawIconGlyph(m_dark ? kGlyphSun : kGlyphMoon, m_theme, glyph,
+                               kThemeIconSize - 2.0f)) {
+    renderer->drawGlyph(m_dark ? L"\x263C" : L"\x263E", m_theme, glyph);
   }
 }
 
@@ -377,6 +437,7 @@ void TitleBar::paint(ChromeRenderer *renderer, bool active, bool maximized) cons
   }
 
   paintNewTabButton(renderer, active);
+  paintThemeButton(renderer, active);
   paintCaptionButton(renderer, TITLE_BAR_MINIMIZE, kGlyphMinimize, L"\x2014", active);
   paintCaptionButton(renderer, TITLE_BAR_MAXIMIZE, maximized ? kGlyphRestore : kGlyphMaximize,
                      maximized ? L"\x2750" : L"\x25A1", active);

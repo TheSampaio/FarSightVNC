@@ -197,6 +197,8 @@ enum class T : unsigned
   // Shell window (ShellWindow.cpp)
   ShellSettingsTab,
   ShellNewTabTooltip,
+  ShellThemeToDark,
+  ShellThemeToLight,
 
   // Connection options (ConnectionOptionRows.cpp)
   OptEncoding,
@@ -627,6 +629,8 @@ inline constexpr TextEntry kTexts[] = {
   { T::SettingsBack, L"Back", L"Voltar" },
   { T::ShellSettingsTab, L"Settings", L"Configurações" },
   { T::ShellNewTabTooltip, L"New tab (Ctrl+T)", L"Nova aba (Ctrl+T)" },
+  { T::ShellThemeToDark, L"Switch to the dark theme", L"Mudar para o tema escuro" },
+  { T::ShellThemeToLight, L"Switch to the light theme", L"Mudar para o tema claro" },
   { T::OptEncoding, L"Encoding", L"Codificação" },
   { T::OptPreferredEncoding, L"Preferred encoding", L"Codificação preferida" },
   { T::OptEightBit, L"256 colors (less traffic)", L"256 cores (menos tráfego)" },

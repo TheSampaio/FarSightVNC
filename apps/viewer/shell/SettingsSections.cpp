@@ -24,6 +24,7 @@
 // Modified for FarSightVNC on 2026-11-17: File transfer policy (ask, allow, never) in Input.
 // Modified for FarSightVNC on 2026-12-05: "Show online status of saved computers" (Home page) in General.
 // Modified for FarSightVNC on 2026-12-05: the connection option rows come from ConnectionOptionRows, shared with the in-window panels.
+// Modified for FarSightVNC on 2026-12-24: Appearance follows the theme button of the title bar (refresh()).
 //
 
 #include "SettingsSections.h"
@@ -231,6 +232,15 @@ public:
     saveViewerConfig();
     // Repaints every window of the viewer with the new palette.
     Theme::setMode(theme);
+  }
+
+  // The theme button of the title bar changed the stored theme.
+  virtual void refresh()
+  {
+    int theme = ViewerConfig::getInstance()->getTheme();
+    for (int id = CTL_THEME_AUTO; id <= CTL_THEME_DARK; id++) {
+      check(m_form->control(id), id == CTL_THEME_AUTO + theme);
+    }
   }
 
 private:

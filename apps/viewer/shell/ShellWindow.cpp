@@ -24,6 +24,7 @@
 // Modified for FarSightVNC on 2026-12-22: the framed window fills the work area of the monitor, not the whole monitor (taskbar stays visible).
 // Modified for FarSightVNC on 2026-12-23: the Home tab is titled "FarSightVNC"; each tab gets its icon in the title bar.
 // Modified for FarSightVNC on 2026-12-24: one Home tab, always first; sessions open after the last session (TabPlacement.h).
+// Modified for FarSightVNC on 2026-12-24: theme button of the title bar (toggleTheme()).
 //
 
 #include "ShellWindow.h"
@@ -42,6 +43,8 @@
 
 #include "Language.h"
 #include "UiText.h"
+#include "client-config/ViewerConfig.h"
+#include "client-config/ViewerSettingsManager.h"
 
 #include <CommCtrl.h>
 
@@ -76,6 +79,13 @@ const float kHomeHeight = 640.0f;
 // it is cut.
 const UINT_PTR kNewTabToolId = 1;
 const UINT_PTR kTabToolId = 2;
+const UINT_PTR kThemeToolId = 3;
+
+// Tooltip of the theme button: what a click does.
+const wchar_t *themeTooltip()
+{
+  return tr(Theme::isDark() ? T::ShellThemeToLight : T::ShellThemeToDark);
+}
 
 // MARGINS of uxtheme.h, declared here because util/winhdr.h hides the DWM
 // API (WINVER 0x0501); DwmExtendFrameIntoClientArea is loaded at run time.
@@ -169,7 +179,7 @@ bool isWindowButton(TitleBarPart part)
 bool isClientButton(TitleBarPart part)
 {
   return part == TITLE_BAR_NEW_TAB || part == TITLE_BAR_TAB ||
-         part == TITLE_BAR_TAB_CLOSE;
+         part == TITLE_BAR_TAB_CLOSE || part == TITLE_BAR_THEME;
 }
 
 // Appends the items of source to target (position -1) or inserts them from
@@ -254,6 +264,7 @@ ShellWindow::ShellWindow(const TCHAR *windowClassName, Logger *logger, HomeActio
   m_chrome.attach(m_hWnd, DpiUtils::getDpiForWindow(m_hWnd));
   // The border of the frame follows the theme (the caption is ours).
   Theme::applyWindowDarkMode(m_hWnd);
+  m_titleBar.setThemeButton(true, Theme::isDark());
   createTooltip();
   updateDwmFrame();
   // Recalculates the frame without the caption (WM_NCCALCSIZE).
@@ -330,6 +341,7 @@ bool ShellWindow::onFrameMessage(UINT message, WPARAM wParam, LPARAM lParam, LRE
       tool.lpszText = const_cast<wchar_t *>(tr(T::ShellNewTabTooltip));
       SendMessage(m_tooltip, TTM_UPDATETIPTEXTW, 0, reinterpret_cast<LPARAM>(&tool));
     }
+    updateThemeTooltip();
     refreshTabBar();
     applyWindowTitle();
     *result = 0;
@@ -338,6 +350,9 @@ bool ShellWindow::onFrameMessage(UINT message, WPARAM wParam, LPARAM lParam, LRE
   // Not a constant (RegisterWindowMessage), so it cannot be a case label.
   if (message == Theme::changedMessage()) {
     Theme::applyWindowDarkMode(m_hWnd);
+    // The theme button shows the other theme.
+    m_titleBar.setThemeButton(m_titleBar.themeButtonVisible(), Theme::isDark());
+    updateThemeTooltip();
     InvalidateRect(m_hWnd, 0, TRUE);
     *result = 0;
     return true;
@@ -605,6 +620,7 @@ LRESULT ShellWindow::hitTest(WPARAM wParam, LPARAM lParam)
   case TITLE_BAR_NEW_TAB:
   case TITLE_BAR_TAB:
   case TITLE_BAR_TAB_CLOSE:
+  case TITLE_BAR_THEME:
     return HTCLIENT;
   default:
     // Logo and empty space drag the window; a double click maximizes and a
@@ -677,9 +693,23 @@ void ShellWindow::executeTitleBarPart(TitleBarPart part, size_t tab)
   case TITLE_BAR_TAB_CLOSE:
     closeTab(tab);
     break;
+  case TITLE_BAR_THEME:
+    toggleTheme();
+    break;
   default:
     break;
   }
+}
+
+void ShellWindow::toggleTheme()
+{
+  // Light and dark swap; Auto becomes the opposite of the theme it shows
+  // now. Saved like the choice of Settings > Appearance, which follows
+  // (Theme::changedMessage()).
+  int mode = Theme::isDark() ? Theme::MODE_LIGHT : Theme::MODE_DARK;
+  ViewerConfig::getInstance()->setTheme(mode);
+  ViewerConfig::getInstance()->saveToStorage(ViewerSettingsManager::getInstance());
+  Theme::setMode(mode);
 }
 
 void ShellWindow::layoutTitleBar()
@@ -716,6 +746,26 @@ void ShellWindow::createTooltip()
   tool.uId = kTabToolId;
   tool.lpszText = const_cast<wchar_t *>(L"");
   SendMessage(m_tooltip, TTM_ADDTOOLW, 0, reinterpret_cast<LPARAM>(&tool));
+  ZeroMemory(&tool, sizeof(tool));
+  tool.cbSize = sizeof(tool);
+  tool.hwnd = m_hWnd;
+  tool.uId = kThemeToolId;
+  tool.lpszText = const_cast<wchar_t *>(themeTooltip());
+  SendMessage(m_tooltip, TTM_ADDTOOLW, 0, reinterpret_cast<LPARAM>(&tool));
+}
+
+void ShellWindow::updateThemeTooltip()
+{
+  if (m_tooltip == 0) {
+    return;
+  }
+  TOOLINFOW tool;
+  ZeroMemory(&tool, sizeof(tool));
+  tool.cbSize = sizeof(tool);
+  tool.hwnd = m_hWnd;
+  tool.uId = kThemeToolId;
+  tool.lpszText = const_cast<wchar_t *>(themeTooltip());
+  SendMessage(m_tooltip, TTM_UPDATETIPTEXTW, 0, reinterpret_cast<LPARAM>(&tool));
 }
 
 void ShellWindow::updateTabTooltip()
@@ -762,6 +812,14 @@ void ShellWindow::updateTooltipRect()
   tool.rect.top = m_chrome.dipsToPixels(button.top);
   tool.rect.right = m_chrome.dipsToPixels(button.right);
   tool.rect.bottom = m_chrome.dipsToPixels(button.bottom);
+  SendMessage(m_tooltip, TTM_NEWTOOLRECTW, 0, reinterpret_cast<LPARAM>(&tool));
+  // The theme button (an empty rectangle while it is hidden).
+  const D2D1_RECT_F &theme = m_titleBar.themeRect();
+  tool.uId = kThemeToolId;
+  tool.rect.left = m_chrome.dipsToPixels(theme.left);
+  tool.rect.top = m_chrome.dipsToPixels(theme.top);
+  tool.rect.right = m_chrome.dipsToPixels(theme.right);
+  tool.rect.bottom = m_chrome.dipsToPixels(theme.bottom);
   SendMessage(m_tooltip, TTM_NEWTOOLRECTW, 0, reinterpret_cast<LPARAM>(&tool));
 }
 

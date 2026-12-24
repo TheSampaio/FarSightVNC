@@ -49,3 +49,5 @@ bitmaps, `libs/gui/d2d/MenuIcons.cpp`).
 | `icons/save.svg` | `save` ("Save session" of the session "More" menu) |
 | `icons/eraser.svg` | `eraser` ("Remove nickname" of the menu of a card or a row) |
 | `icons/keyboard.svg` | `keyboard` (key combinations of the session "Special keys" menu) |
+| `icons/sun.svg` | `sun` (theme button of the title bar in the dark theme: switches to light) |
+| `icons/moon.svg` | `moon` (theme button of the title bar in the light theme: switches to dark) |

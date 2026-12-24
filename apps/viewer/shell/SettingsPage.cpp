@@ -224,6 +224,11 @@ LRESULT CALLBACK SettingsPage::windowProc(HWND hwnd, UINT message, WPARAM wParam
     page->onLanguageChanged();
     return 0;
   }
+  if (message == Theme::changedMessage() && page->m_section) {
+    // The theme button of the title bar changed the theme: Appearance shows
+    // the new choice. The page is repainted by Theme::broadcast().
+    page->m_section->refresh();
+  }
   if (message == WM_NCDESTROY) {
     SetWindowLongPtr(hwnd, GWLP_USERDATA, 0);
     page->m_hwnd = 0;
