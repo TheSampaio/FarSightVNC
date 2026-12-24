@@ -33,6 +33,13 @@
 //   * Mirror driver off by default: dfmirage is a single machine-wide resource
 //     that the TightVNC server may already be using.
 //
+// Modified for FarSightVNC on 2026-12-24: local input priority on by default,
+// with the 3 second timeout: while the user of this machine types or moves the
+// mouse, the input of the viewers is ignored, like AnyDesk does. A
+// configuration that stores LocalInputPriority keeps its value; only a new or
+// older one without the value gets the new default. The TightVNC server keeps
+// its own default (off) in its own key.
+//
 // The registry value names and the serialization format are untouched, so a
 // TightVNC configuration is still readable and importable.
 //
@@ -56,7 +63,7 @@ ServerConfig::ServerConfig()
   m_removeWallpaper(true), m_hasReadOnlyPassword(false),
   m_hasPrimaryPassword(false), m_alwaysShared(false), m_neverShared(false),
   m_disconnectClients(true), m_pollingInterval(1000), m_localInputPriorityTimeout(3),
-  m_blockLocalInput(false), m_blockRemoteInput(false), m_localInputPriority(false),
+  m_blockLocalInput(false), m_blockRemoteInput(false), m_localInputPriority(true),
   m_defaultActionAccept(false), m_queryTimeout(30),
   m_allowLoopbackConnections(false),
   m_videoRecognitionInterval(3000), m_grabTransparentWindows(true),
