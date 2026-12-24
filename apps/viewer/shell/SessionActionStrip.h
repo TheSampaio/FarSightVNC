@@ -33,6 +33,9 @@ const int ID_SEND_WIN_KEY = 0xA850;
 // Commands of the full screen pill, handled by the pill itself.
 const int ID_PILL_PIN = 0xA860;
 const int ID_PILL_DISCONNECT = 0xA870;
+// Modified for FarSightVNC on 2026-12-24: the favorite star of the session
+// toolbar (adds or removes the connected computer).
+const int ID_TOGGLE_FAVORITE = 0xA880;
 
 // Actions of the session toolbars, in their order on the bar. The table that
 // maps them to commands, glyphs and tooltips is in SessionActionStrip.cpp
@@ -54,6 +57,7 @@ enum SessionAction
   // Session.
   SESSION_ACTION_PAUSE,
   SESSION_ACTION_REFRESH,
+  SESSION_ACTION_FAVORITE,      // Windowed bar only. Toggle: the computer is a favorite.
   // Overflow ("..."): every other session command.
   SESSION_ACTION_MORE,
   // Full screen pill only.
@@ -77,6 +81,9 @@ struct SessionToolbarState
 {
   std::bitset<SESSION_ACTION_COUNT> enabled;
   std::bitset<SESSION_ACTION_COUNT> checked;
+  // Actions that are not offered in this session at all (not just disabled):
+  // no button, no room taken. Every action is shown by default.
+  std::bitset<SESSION_ACTION_COUNT> hidden;
   // The keyboard is released to the local machine: the keys of the user go to
   // their own computer, not to the server. It is the checked state of
   // SESSION_ACTION_KEYBOARD, kept apart because the bars also show it as a
@@ -139,8 +146,9 @@ public:
   // overflow menu and the system menu still have every command). Returns the
   // right edge of the last button shown, or left.
   float layout(float left, float right, float top, float bottom);
-  // Width of the strip when every button fits.
-  static float fullWidth(SessionActionPlacement placement);
+  // Width of the strip when every button that is not hidden fits.
+  static float fullWidth(SessionActionPlacement placement,
+                         const std::bitset<SESSION_ACTION_COUNT> &hidden);
 
   void paint();
 
@@ -158,6 +166,8 @@ private:
   bool isPlaced(int index) const;
   void paintButton(int index);
   void createTooltips();
+  // The tooltip of action index for its checked state.
+  void updateTooltipText(int index);
   void updateTooltipRects();
   // Index of the action under a client point in pixels, or -1.
   int hitTest(LPARAM lParam) const;

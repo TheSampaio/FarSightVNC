@@ -159,7 +159,12 @@ void SessionToolbar::setDpi(UINT dpi)
 
 void SessionToolbar::setState(const SessionToolbarState &state)
 {
+  bool hiddenChanged = state.hidden != m_strip.getState().hidden;
   m_strip.setState(state);
+  if (hiddenChanged) {
+    // A button that appears or goes takes or gives room.
+    layout();
+  }
   if (state.keyboardReleased != m_keyboardReleased) {
     // The badge takes room from the buttons, so the bar is laid out again
     // instead of only being redrawn.

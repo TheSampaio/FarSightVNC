@@ -73,6 +73,13 @@ struct ActionInfo
   const wchar_t *label;
   float width;            // DIPs, chevron of a drop-down not included.
   T tooltip;
+  // Modified for FarSightVNC on 2026-12-24: a Lucide icon (RCDATA resource of
+  // third_party/lucide/) drawn instead of glyph when it is not 0, filled
+  // while the action is checked when fillWhenChecked, and the tooltip of the
+  // checked state (T::Count: the same as tooltip).
+  int svgIcon = 0;
+  T tooltipChecked = T::Count;
+  bool fillWhenChecked = false;
 };
 
 const ActionInfo kActions[SESSION_ACTION_COUNT] = {
@@ -101,6 +108,8 @@ const ActionInfo kActions[SESSION_ACTION_COUNT] = {
     L"||", 28.0f, T::TipPause },
   { SESSION_ACTION_REFRESH, GROUP_SESSION, KIND_BUTTON, PLACE_BOTH, IDS_TB_REFRESH, 0xE72C,
     L"R", 28.0f, T::TipRefresh },
+  { SESSION_ACTION_FAVORITE, GROUP_SESSION, KIND_TOGGLE, PLACE_BAR, ID_TOGGLE_FAVORITE, 0,
+    L"Fav", 28.0f, T::TipFavoriteAdd, IDR_LUCIDE_STAR, T::TipFavoriteRemove, true },
 
   { SESSION_ACTION_MORE, GROUP_OVERFLOW, KIND_OVERFLOW, PLACE_BOTH, 0, 0xE712,
     L"...", 28.0f, T::TipMore },
@@ -128,6 +137,14 @@ const float kDividerHeight = 16.0f;
 const float kChevronWidth = 12.0f;
 const float kChevronSize = 8.0f;
 
+// The tooltip of an action in the given state.
+T tooltipOf(int index, const SessionToolbarState &state)
+{
+  const ActionInfo &info = kActions[index];
+  return state.checked.test(index) && info.tooltipChecked != T::Count ? info.tooltipChecked
+                                                                       : info.tooltip;
+}
+
 bool contains(const D2D1_RECT_F &rect, float x, float y)
 {
   return x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom;
@@ -138,10 +155,11 @@ bool isEmpty(const D2D1_RECT_F &rect)
   return rect.right <= rect.left;
 }
 
-// Places the buttons of placement from left (see SessionActionStrip::layout).
-// buttons and dividers may be 0 to measure only. Returns the right edge of the
-// last button that fits.
-float placeButtons(int placement, float left, float right, float top, float bottom,
+// Places the buttons of placement from left (see SessionActionStrip::layout),
+// without the hidden ones. buttons and dividers may be 0 to measure only.
+// Returns the right edge of the last button that fits.
+float placeButtons(int placement, const std::bitset<SESSION_ACTION_COUNT> &hidden,
+                   float left, float right, float top, float bottom,
                    D2D1_RECT_F *buttons, std::vector<D2D1_RECT_F> *dividers)
 {
   const ThemeTokens &theme = currentTheme();
@@ -153,7 +171,7 @@ float placeButtons(int placement, float left, float right, float top, float bott
   int previous = -1;
   for (int i = 0; i < SESSION_ACTION_COUNT; i++) {
     const ActionInfo &info = kActions[i];
-    if ((info.placement & placement) == 0) {
+    if ((info.placement & placement) == 0 || hidden.test(i)) {
       if (buttons != 0) {
         buttons[i] = D2D1::RectF();
       }
@@ -276,7 +294,13 @@ bool SessionActionStrip::setState(const SessionToolbarState &state)
   if (state == m_state) {
     return false;
   }
+  std::bitset<SESSION_ACTION_COUNT> toggled = state.checked ^ m_state.checked;
   m_state = state;
+  for (int i = 0; i < SESSION_ACTION_COUNT; i++) {
+    if (toggled.test(i) && kActions[i].tooltipChecked != T::Count) {
+      updateTooltipText(i);
+    }
+  }
   invalidate();
   return true;
 }
@@ -284,15 +308,17 @@ bool SessionActionStrip::setState(const SessionToolbarState &state)
 float SessionActionStrip::layout(float left, float right, float top, float bottom)
 {
   m_dividers.clear();
-  float end = placeButtons(m_placement, left, right, top, bottom, m_buttons, &m_dividers);
+  float end = placeButtons(m_placement, m_state.hidden, left, right, top, bottom, m_buttons,
+                           &m_dividers);
   updateTooltipRects();
   invalidate();
   return end;
 }
 
-float SessionActionStrip::fullWidth(SessionActionPlacement placement)
+float SessionActionStrip::fullWidth(SessionActionPlacement placement,
+                                    const std::bitset<SESSION_ACTION_COUNT> &hidden)
 {
-  return placeButtons(placement, 0.0f, 1.0e6f, 0.0f, currentTheme().toolbarHeight, 0, 0);
+  return placeButtons(placement, hidden, 0.0f, 1.0e6f, 0.0f, currentTheme().toolbarHeight, 0, 0);
 }
 
 void SessionActionStrip::invalidate()
@@ -369,6 +395,14 @@ void SessionActionStrip::paintButton(int index)
                          DWRITE_FONT_WEIGHT_NORMAL, DWRITE_TEXT_ALIGNMENT_CENTER);
     }
   }
+  if (info.svgIcon != 0) {
+    float x = (icon.left + icon.right - theme.glyphSize) / 2.0f;
+    float y = (icon.top + icon.bottom - theme.glyphSize) / 2.0f;
+    D2D1_RECT_F box = D2D1::RectF(x, y, x + theme.glyphSize, y + theme.glyphSize);
+    if (m_chrome->drawSvgIcon(info.svgIcon, box, glyph, info.fillWhenChecked && checked)) {
+      return;
+    }
+  }
   if (info.glyph == 0 || !m_chrome->drawIconGlyph(info.glyph, icon, glyph, theme.glyphSize)) {
     m_chrome->drawText(info.label, icon, glyph, theme.fontSizeSmall,
                        DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_TEXT_ALIGNMENT_CENTER);
@@ -394,28 +428,30 @@ void SessionActionStrip::createTooltips()
     tool.uFlags = TTF_SUBCLASS;
     tool.hwnd = m_hwnd;
     tool.uId = static_cast<UINT_PTR>(i);
-    tool.lpszText = const_cast<wchar_t *>(tr(kActions[i].tooltip));
+    tool.lpszText = const_cast<wchar_t *>(tr(tooltipOf(i, m_state)));
     SendMessage(m_tooltip, TTM_ADDTOOLW, 0, reinterpret_cast<LPARAM>(&tool));
   }
 }
 
 void SessionActionStrip::onLanguageChanged()
 {
-  if (m_tooltip == 0) {
+  for (int i = 0; i < SESSION_ACTION_COUNT; i++) {
+    updateTooltipText(i);
+  }
+}
+
+void SessionActionStrip::updateTooltipText(int index)
+{
+  if (m_tooltip == 0 || !isPlaced(index)) {
     return;
   }
-  for (int i = 0; i < SESSION_ACTION_COUNT; i++) {
-    if (!isPlaced(i)) {
-      continue;
-    }
-    TOOLINFOW tool;
-    ZeroMemory(&tool, sizeof(tool));
-    tool.cbSize = sizeof(tool);
-    tool.hwnd = m_hwnd;
-    tool.uId = static_cast<UINT_PTR>(i);
-    tool.lpszText = const_cast<wchar_t *>(tr(kActions[i].tooltip));
-    SendMessage(m_tooltip, TTM_UPDATETIPTEXTW, 0, reinterpret_cast<LPARAM>(&tool));
-  }
+  TOOLINFOW tool;
+  ZeroMemory(&tool, sizeof(tool));
+  tool.cbSize = sizeof(tool);
+  tool.hwnd = m_hwnd;
+  tool.uId = static_cast<UINT_PTR>(index);
+  tool.lpszText = const_cast<wchar_t *>(tr(tooltipOf(index, m_state)));
+  SendMessage(m_tooltip, TTM_UPDATETIPTEXTW, 0, reinterpret_cast<LPARAM>(&tool));
 }
 
 void SessionActionStrip::updateTooltipRects()

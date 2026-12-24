@@ -50,10 +50,13 @@
 // Modified for FarSightVNC on 2026-12-05: connecting and the reconnect prompt are a panel inside the tab that covers the session area (the dialog is the fallback).
 // Modified for FarSightVNC on 2026-12-05: a wrong password is shown in the password panel and other authentication errors in the status panel (the message box is the fallback).
 // Modified for FarSightVNC on 2026-12-05: a disconnection or an error that ends the session is shown in the status panel (the message box is the fallback).
+// Modified for FarSightVNC on 2026-12-24: the favorite star of the session toolbar, in step with Home (FavoritesSync).
 //
 
+#include "client-config/ConnectionFavorites.h"
 #include "client-config/HostMetadata.h"
 #include "shell/HostDisplay.h"
+#include "shell/ProcessWindows.h"
 #include "config/IniFileSettingsManager.h"
 #include "gui/DpiUtils.h"
 #include "util/Exception.h"
@@ -122,6 +125,7 @@ ViewerWindow::ViewerWindow(WindowsApplication *application,
   m_bToolBar(true),
   m_isPaused(false),
   m_keyboardReleased(false),
+  m_isFavorite(false),
   m_hooksEnabledFirstTime(true),
   m_requiresReconnect(false),
   m_stopped(false),
@@ -408,6 +412,11 @@ bool ViewerWindow::onSysCommand(WPARAM wParam, LPARAM lParam)
 
 bool ViewerWindow::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
 {
+  // Not a constant (RegisterWindowMessage), so it cannot be a case label.
+  if (message == FavoritesSync::changedMessage()) {
+    refreshFavorite();
+    return true;
+  }
   switch (message) {
   case WM_NCDESTROY:
     m_stopped = true;
@@ -936,6 +945,9 @@ bool ViewerWindow::onCommand(WPARAM wParam, LPARAM lParam)
       return true;
     case ID_SEND_WIN_KEY:
       commandWinKey();
+      return true;
+    case ID_TOGGLE_FAVORITE:
+      commandToggleFavorite();
       return true;
     case IDS_TB_CTRL:
       commandCtrl();
@@ -1999,6 +2011,8 @@ bool ViewerWindow::onSessionShown()
   }
   SetForegroundWindow(m_host->rootHwnd());
   applySettings();
+  // The star of the toolbar.
+  refreshFavorite();
   return true;
 }
 
@@ -2122,7 +2136,52 @@ SessionToolbarState ViewerWindow::toolbarState() const
   state.enabled[SESSION_ACTION_PAUSE] = m_isConnected;
   state.enabled[SESSION_ACTION_REFRESH] = m_isConnected;
   state.checked[SESSION_ACTION_PAUSE] = m_isPaused;
+  state.hidden[SESSION_ACTION_FAVORITE] = !canBeFavorite();
+  state.checked[SESSION_ACTION_FAVORITE] = m_isFavorite;
   return state;
+}
+
+bool ViewerWindow::canBeFavorite() const
+{
+  return !m_conData->isIncoming() && !m_conData->getHost().isEmpty();
+}
+
+void ViewerWindow::refreshFavorite()
+{
+  bool favorite = false;
+  if (canBeFavorite()) {
+    ConnectionFavorites favorites;
+    favorites.load();
+    favorite = favorites.contains(m_conData->getHost().getString());
+  }
+  if (favorite != m_isFavorite) {
+    m_isFavorite = favorite;
+    updateToolbar();
+  }
+}
+
+void ViewerWindow::commandToggleFavorite()
+{
+  if (!canBeFavorite()) {
+    return;
+  }
+  // The same favorites and the same key of the computer as the Home page
+  // (ConnectionFavorites, config/HostKey.h).
+  ConnectionFavorites favorites;
+  favorites.load();
+  ConnectionFavorites::ToggleResult result = favorites.toggle(m_conData->getHost().getString());
+  if (result == ConnectionFavorites::TOGGLE_FULL) {
+    MessageBeep(MB_ICONWARNING);
+    return;
+  }
+  if (result != ConnectionFavorites::TOGGLE_ADDED && result != ConnectionFavorites::TOGGLE_REMOVED) {
+    return;
+  }
+  favorites.save();
+  m_isFavorite = result == ConnectionFavorites::TOGGLE_ADDED;
+  updateToolbar();
+  // Every Home page and every other session of the same computer.
+  FavoritesSync::notifyChanged();
 }
 
 void ViewerWindow::updateToolbar()

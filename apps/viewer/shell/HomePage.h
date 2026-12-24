@@ -271,7 +271,7 @@ private:
   void showOptionsDialog();
   void showHostMenu(int item, const POINT *screenPoint);
   void showFilterMenu();
-  void toggleFavorite(const std::wstring &host, bool favorite);
+  void toggleFavorite(const std::wstring &host);
   // In-place label editor of a card title or a row name (a native EDIT);
   // endLabelEdit() saves the text (save) or drops it.
   void beginLabelEdit(int item);

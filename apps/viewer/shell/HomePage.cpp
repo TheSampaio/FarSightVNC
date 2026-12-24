@@ -22,6 +22,7 @@
 #include "HostAddress.h"
 #include "HostDisplay.h"
 #include "Language.h"
+#include "ProcessWindows.h"
 #include "SettingsSections.h"
 
 #include "gui/d2d/Theme.h"
@@ -596,6 +597,12 @@ LRESULT HomePage::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
     onLanguageChanged();
     return 0;
   }
+  // Modified for FarSightVNC on 2026-12-24: the star of a session toolbar or
+  // of another Home page changed the favorites.
+  if (message == FavoritesSync::changedMessage()) {
+    refresh();
+    return 0;
+  }
   switch (message) {
   case WM_SIZE:
     m_chrome.resize(LOWORD(lParam), HIWORD(lParam));
@@ -794,7 +801,7 @@ LRESULT HomePage::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
       if (pressedPart == PART_STAR) {
         const HostRow *row = hostOf(pressed);
         if (row != 0) {
-          toggleFavorite(row->host, row->favorite);
+          toggleFavorite(row->host);
         }
       } else if (pressedPart == PART_PLAY) {
         activate(pressed);
@@ -2100,14 +2107,18 @@ void HomePage::showOptionsDialog()
   }
 }
 
-void HomePage::toggleFavorite(const std::wstring &host, bool favorite)
+void HomePage::toggleFavorite(const std::wstring &host)
 {
+  // The stored favorites decide, not the card: a session toolbar may have
+  // changed them since the page was drawn.
   StringStorage hostName = toStorage(host);
   m_favorites.load();
-  if (favorite ? m_favorites.remove(hostName.getString()) : m_favorites.add(hostName.getString())) {
+  ConnectionFavorites::ToggleResult result = m_favorites.toggle(hostName.getString());
+  if (result == ConnectionFavorites::TOGGLE_ADDED || result == ConnectionFavorites::TOGGLE_REMOVED) {
     m_favorites.save();
-  } else if (!favorite) {
-    // The favorites are full.
+    // The other Home pages and the star of the sessions of this computer.
+    FavoritesSync::notifyChanged();
+  } else if (result == ConnectionFavorites::TOGGLE_FULL) {
     MessageBeep(MB_ICONWARNING);
   }
   refresh();
@@ -2174,7 +2185,7 @@ void HomePage::showHostMenu(int item, const POINT *screenPoint)
     connect(row.host, savedConfig(row.host), true);
     return;
   case MENU_FAVORITE:
-    toggleFavorite(row.host, row.favorite);
+    toggleFavorite(row.host);
     return;
   case MENU_EDIT_LABEL:
     beginLabelEdit(item);

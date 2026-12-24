@@ -43,6 +43,7 @@
 // Modified for FarSightVNC on 2026-12-05: connecting and reconnect prompt as a panel inside the tab (SessionStatusPanel).
 // Modified for FarSightVNC on 2026-12-05: authentication errors inside the tab (wrong password in the password panel).
 // Modified for FarSightVNC on 2026-12-05: disconnection and connection errors inside the tab.
+// Modified for FarSightVNC on 2026-12-24: favorite star of the session toolbar, in step with Home.
 //
 
 #ifndef _VIEWER_WINDOW_H_
@@ -280,6 +281,12 @@ protected:
   void onCheckForUpdates();
   void commandNewConnection();
   void commandSaveSession();
+  // Modified for FarSightVNC on 2026-12-24: the favorite star.
+  // The session has an address that can be a favorite (not incoming).
+  bool canBeFavorite() const;
+  // Reads the favorites again (FavoritesSync::changedMessage()).
+  void refreshFavorite();
+  void commandToggleFavorite();
 
   //
   // It is implementation of CoreEventsAdapter functions.
@@ -362,6 +369,9 @@ protected:
   // survives a focus change, a full screen switch and the Settings page,
   // because it is a deliberate choice of the user and not a focus artifact.
   bool m_keyboardReleased;
+
+  // The computer of the session is a favorite (the star of the toolbar).
+  bool m_isFavorite;
 
   // Flag is set after onConnected().
   bool m_isConnected;

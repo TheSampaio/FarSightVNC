@@ -196,7 +196,7 @@ void FullScreenToolbar::layout(HMONITOR monitor)
   if (m_expanded) {
     float monitorWidth = m_chrome.pixelsToDips(rcMon.right - rcMon.left);
     float maxPill = monitorWidth - 2.0f * (kScreenMargin + kShadow);
-    float stripWidth = SessionActionStrip::fullWidth(SESSION_PLACEMENT_PILL);
+    float stripWidth = SessionActionStrip::fullWidth(SESSION_PLACEMENT_PILL, m_sessionState.hidden);
     float badgeWidth = m_sessionState.keyboardReleased
                      ? sessionKeyboardBadgeWidth(&m_chrome) : 0.0f;
     float badgeBlock = badgeWidth > 0.0f ? badgeWidth + kLabelGap : 0.0f;
