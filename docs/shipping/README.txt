@@ -1,9 +1,9 @@
-FarSightVNC Viewer v1.10.0
+FarSightVNC Viewer v1.11.0
 =========================
 
 VNC client for Windows based on TightVNC Viewer 2.8.90.
 License: GNU GPL version 2 or later (see LICENSE.txt).
-Date: 2026-12-23 - branch develop.
+Date: 2026-12-24 - branch develop.
 
 
 Pinned favorites on Home, local shortcut capture and a button to release
@@ -14,7 +14,7 @@ Security fixes in file transfer, and a switch for it (v1.4.0a).
 Browser-style tabs and the new look in every window, the password prompt
 included (v1.5.0a). Single window with the FarSightVNC identity, a new
 start page and panels inside the window (v1.6.0a). Everything from earlier
-versions is retained. See CHANGES IN v1.10.0 below.
+versions is retained. See CHANGES IN v1.11.0 below.
 
 
 *** BREAKING CHANGE in v1.0.0a (still applies) ***
@@ -85,6 +85,33 @@ can ignore it and keep the files where they are.
   fsvncviewer.exe and fsvncupdater.exe are replaced or added; no document
   (README.txt, ...) is ever written there, so a README.txt of your own stays
   as it is.
+
+
+CHANGES IN v1.11.0
+------------------
+- Tabs in order. The FarSightVNC (Home) tab is always the first one and
+  there is only one; each connection opens a new tab after the sessions
+  that are already open. Ctrl+T and the "+" button show Home instead of
+  opening another one. Before, the tabs could read Home, session, Home,
+  session.
+- A favorite star in the session toolbar adds the connected computer to
+  the favorites or removes it. Home and the star follow each other both
+  ways, and the same computer written another way (nds-004, NDS-004:0,
+  nds-004::5900) stays one favorite.
+- With the FarSightVNC server (not with TightVNC):
+  - the notice "The local user is using this computer" in the session
+    toolbar while the server ignores your keyboard and mouse because the
+    person at the remote computer is using it (local input priority, now
+    on by default in the FarSightVNC server, 3 seconds);
+  - a "Block user input" button (padlock) that locks the physical keyboard
+    and mouse of the remote computer while you work. Your own keyboard and
+    mouse keep working. The server releases the lock when you click again,
+    when the session ends and when the viewer stops answering for 15
+    seconds.
+- With a TightVNC server none of this appears and the connection is the
+  same as before. To give the person at the machine priority on a TightVNC
+  server as well, turn on "Local input priority" in the TightVNC server
+  settings.
 
 
 CHANGES IN v1.10.0
