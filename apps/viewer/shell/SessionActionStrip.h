@@ -36,6 +36,9 @@ const int ID_PILL_DISCONNECT = 0xA870;
 // Modified for FarSightVNC on 2026-12-24: the favorite star of the session
 // toolbar (adds or removes the connected computer).
 const int ID_TOGGLE_FAVORITE = 0xA880;
+// Modified for FarSightVNC on 2026-12-24: "Block user input" (a FarSight
+// server locks its physical keyboard and mouse for this session).
+const int ID_TOGGLE_INPUT_LOCK = 0xA890;
 
 // Actions of the session toolbars, in their order on the bar. The table that
 // maps them to commands, glyphs and tooltips is in SessionActionStrip.cpp
@@ -52,6 +55,7 @@ enum SessionAction
   SESSION_ACTION_ALT_LATCH,
   SESSION_ACTION_KEYBOARD,      // Toggle: release the keyboard to this computer.
   SESSION_ACTION_SPECIAL_KEYS,  // Drop-down: key combinations.
+  SESSION_ACTION_INPUT_LOCK,    // Windowed bar only, FarSight server only. Toggle: block user input.
   // Transfer.
   SESSION_ACTION_FILE_TRANSFER,
   // Session.
@@ -90,6 +94,11 @@ struct SessionToolbarState
   // badge of their own (a toggle button alone is too quiet for a state in
   // which a keystroke goes somewhere unexpected).
   bool keyboardReleased = false;
+  // Modified for FarSightVNC on 2026-12-24: the FarSight server ignores the
+  // input of this session because the user of the remote computer is using
+  // it (local input priority). Shown as a badge, like the released keyboard,
+  // and never with a TightVNC server (it does not tell).
+  bool localUserActive = false;
 
   bool operator==(const SessionToolbarState &other) const = default;
 };
@@ -101,6 +110,9 @@ struct SessionToolbarState
 // tokens.
 float sessionKeyboardBadgeWidth(ChromeRenderer *chrome);
 void paintSessionKeyboardBadge(ChromeRenderer *chrome, const D2D1_RECT_F &rect);
+// The same badge with the notice of the local user (localUserActive).
+float sessionLocalUserBadgeWidth(ChromeRenderer *chrome);
+void paintSessionLocalUserBadge(ChromeRenderer *chrome, const D2D1_RECT_F &rect);
 
 // Receives the drop-down buttons of a toolbar. Plain buttons post their
 // WM_COMMAND to the command target instead, like a toolbar control.

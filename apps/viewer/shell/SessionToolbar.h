@@ -82,6 +82,11 @@ private:
   D2D1_RECT_F m_keyboardBadge;
   bool m_keyboardReleased;
   bool m_showKeyboardBadge;
+  // Modified for FarSightVNC on 2026-12-24: badge of the local user of the
+  // remote computer (FarSight server only), left of the keyboard badge.
+  D2D1_RECT_F m_localUserBadge;
+  bool m_localUserActive;
+  bool m_showLocalUserBadge;
 };
 
 #endif

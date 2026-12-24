@@ -32,6 +32,7 @@
 
 #include "ViewerVncAuthHandler.h"
 #include "viewer-core/ClipboardFilesCapability.h"
+#include "viewer-core/InputControlCapability.h"
 
 
 class ViewerInstance
@@ -71,6 +72,9 @@ protected:
   // before the window, because the paste object of the window keeps a
   // pointer to it and unregisters itself from it when it is destroyed.
   ClipboardFilesCapability m_clipboardFiles;
+  // Modified for FarSightVNC on 2026-12-24: input control of a FarSight
+  // server; declared before the window, which is its listener.
+  InputControlCapability m_inputControl;
   ViewerWindow m_viewerWnd;
   RemoteViewerCore m_viewerCore;
   ViewerVncAuthHandler m_vncAuthHandler;

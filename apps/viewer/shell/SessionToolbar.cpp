@@ -45,7 +45,10 @@ SessionToolbar::SessionToolbar()
   m_showConnection(false),
   m_keyboardBadge(D2D1::RectF()),
   m_keyboardReleased(false),
-  m_showKeyboardBadge(false)
+  m_showKeyboardBadge(false),
+  m_localUserBadge(D2D1::RectF()),
+  m_localUserActive(false),
+  m_showLocalUserBadge(false)
 {
 }
 
@@ -165,10 +168,11 @@ void SessionToolbar::setState(const SessionToolbarState &state)
     // A button that appears or goes takes or gives room.
     layout();
   }
-  if (state.keyboardReleased != m_keyboardReleased) {
-    // The badge takes room from the buttons, so the bar is laid out again
+  if (state.keyboardReleased != m_keyboardReleased || state.localUserActive != m_localUserActive) {
+    // A badge takes room from the buttons, so the bar is laid out again
     // instead of only being redrawn.
     m_keyboardReleased = state.keyboardReleased;
+    m_localUserActive = state.localUserActive;
     layout();
   }
 }
@@ -212,15 +216,26 @@ void SessionToolbar::layout()
 
   // Badge of the released keyboard, before the connection area. It replaces
   // the connection placeholders, which carry no state yet.
-  float badgeWidth = sessionKeyboardBadgeWidth(&m_chrome);
-  m_keyboardBadge = D2D1::RectF(width - theme.spacing - badgeWidth, top,
-                                width - theme.spacing, bottom);
+  float right = width - theme.spacing;
+  m_keyboardBadge = D2D1::RectF();
+  if (m_keyboardReleased) {
+    float badgeWidth = sessionKeyboardBadgeWidth(&m_chrome);
+    m_keyboardBadge = D2D1::RectF(right - badgeWidth, top, right, bottom);
+    right = m_keyboardBadge.left - theme.spacing;
+  }
+  // The notice of the local user, left of the keyboard badge.
+  m_localUserBadge = D2D1::RectF();
+  if (m_localUserActive) {
+    float badgeWidth = sessionLocalUserBadgeWidth(&m_chrome);
+    m_localUserBadge = D2D1::RectF(right - badgeWidth, top, right, bottom);
+    right = m_localUserBadge.left - theme.spacing;
+  }
 
-  float right = m_keyboardReleased ? m_keyboardBadge.left - theme.spacing
-                                   : width - theme.spacing;
   float end = m_strip.layout(theme.spacing, right, 0.0f, height);
   m_showKeyboardBadge = m_keyboardReleased && m_keyboardBadge.left > theme.spacing;
-  m_showConnection = !m_showKeyboardBadge && end + theme.spacingLarge <= m_latency.left;
+  m_showLocalUserBadge = m_localUserActive && m_localUserBadge.left > theme.spacing;
+  m_showConnection = !m_showKeyboardBadge && !m_showLocalUserBadge &&
+                     end + theme.spacingLarge <= m_latency.left;
   invalidate();
 }
 
@@ -250,6 +265,9 @@ void SessionToolbar::paint()
       m_strip.paint();
       if (m_showKeyboardBadge) {
         paintSessionKeyboardBadge(&m_chrome, m_keyboardBadge);
+      }
+      if (m_showLocalUserBadge) {
+        paintSessionLocalUserBadge(&m_chrome, m_localUserBadge);
       }
       if (m_showConnection) {
         // Placeholders until the connection metrics exist.

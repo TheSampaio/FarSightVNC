@@ -100,6 +100,8 @@ const ActionInfo kActions[SESSION_ACTION_COUNT] = {
     L"Kbd", 34.0f, T::TipKeyboard },
   { SESSION_ACTION_SPECIAL_KEYS, GROUP_INPUT, KIND_MENU, PLACE_BOTH, 0, 0xE765,
     L"Keys", 28.0f, T::TipSpecialKeys },
+  { SESSION_ACTION_INPUT_LOCK, GROUP_INPUT, KIND_ALERT, PLACE_BAR, ID_TOGGLE_INPUT_LOCK, 0,
+    L"Lock", 28.0f, T::TipInputLock, IDR_LUCIDE_LOCK, T::TipInputUnlock },
 
   { SESSION_ACTION_FILE_TRANSFER, GROUP_TRANSFER, KIND_BUTTON, PLACE_BOTH, IDS_TB_TRANSFER, 0xE8B7,
     L"Files", 28.0f, T::TipFiles },
@@ -207,10 +209,12 @@ float placeButtons(int placement, const std::bitset<SESSION_ACTION_COUNT> &hidde
 
 }
 
-float sessionKeyboardBadgeWidth(ChromeRenderer *chrome)
+namespace {
+
+float badgeWidth(ChromeRenderer *chrome, const wchar_t *label)
 {
   const ThemeTokens &theme = currentTheme();
-  float text = chrome != 0 ? chrome->measureText(tr(T::TipKeyboardBadge), theme.fontSizeSmall,
+  float text = chrome != 0 ? chrome->measureText(label, theme.fontSizeSmall,
                                                  DWRITE_FONT_WEIGHT_SEMI_BOLD)
                            : 0.0f;
   // Without DirectWrite the text cannot be measured: a width that fits it at
@@ -221,7 +225,7 @@ float sessionKeyboardBadgeWidth(ChromeRenderer *chrome)
   return text + 2.0f * kBadgePadding;
 }
 
-void paintSessionKeyboardBadge(ChromeRenderer *chrome, const D2D1_RECT_F &rect)
+void paintBadge(ChromeRenderer *chrome, const D2D1_RECT_F &rect, const wchar_t *text)
 {
   if (chrome == 0 || isEmpty(rect)) {
     return;
@@ -233,8 +237,30 @@ void paintSessionKeyboardBadge(ChromeRenderer *chrome, const D2D1_RECT_F &rect)
   chrome->fillRoundRect(pill, kBadgeHeight / 2.0f, theme.accent);
   D2D1_RECT_F label = D2D1::RectF(pill.left + kBadgePadding, pill.top,
                                   pill.right - kBadgePadding, pill.bottom);
-  chrome->drawText(tr(T::TipKeyboardBadge), label, theme.accentText, theme.fontSizeSmall,
+  chrome->drawText(text, label, theme.accentText, theme.fontSizeSmall,
                    DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_TEXT_ALIGNMENT_CENTER);
+}
+
+}
+
+float sessionKeyboardBadgeWidth(ChromeRenderer *chrome)
+{
+  return badgeWidth(chrome, tr(T::TipKeyboardBadge));
+}
+
+void paintSessionKeyboardBadge(ChromeRenderer *chrome, const D2D1_RECT_F &rect)
+{
+  paintBadge(chrome, rect, tr(T::TipKeyboardBadge));
+}
+
+float sessionLocalUserBadgeWidth(ChromeRenderer *chrome)
+{
+  return badgeWidth(chrome, tr(T::NoticeLocalUser));
+}
+
+void paintSessionLocalUserBadge(ChromeRenderer *chrome, const D2D1_RECT_F &rect)
+{
+  paintBadge(chrome, rect, tr(T::NoticeLocalUser));
 }
 
 SessionActionStrip::SessionActionStrip(SessionActionPlacement placement)

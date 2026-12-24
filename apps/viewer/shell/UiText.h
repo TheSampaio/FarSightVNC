@@ -285,6 +285,8 @@ enum class T : unsigned
   TipAlt,
   TipKeyboard,
   TipSpecialKeys,
+  TipInputLock,
+  TipInputUnlock,
   TipFiles,
   TipPause,
   TipRefresh,
@@ -295,6 +297,7 @@ enum class T : unsigned
   TipExitFullScreen,
   TipDisconnect,
   TipKeyboardBadge,
+  NoticeLocalUser,
 
   // Toolbar menus of a session (ViewerWindow.cpp), from the resource strings.
   MenuNewConnection,
@@ -733,6 +736,10 @@ inline constexpr TextEntry kTexts[] = {
     L"Devolver o teclado a este computador, para que os atalhos dele funcionem (Win+Shift+S, "
     L"Alt+Print Screen...). Clique de novo para digitar no servidor." },
   { T::TipSpecialKeys, L"Special keys", L"Teclas especiais" },
+  { T::TipInputLock, L"Block user input: lock the keyboard and mouse of the remote computer",
+    L"Bloquear a entrada do usuário: travar o teclado e o mouse do computador remoto" },
+  { T::TipInputUnlock, L"Allow user input: unlock the keyboard and mouse of the remote computer",
+    L"Permitir a entrada do usuário: destravar o teclado e o mouse do computador remoto" },
   { T::TipFiles, L"Transfer files (Ctrl+Alt+Shift+E)", L"Transferir arquivos (Ctrl+Alt+Shift+E)" },
   { T::TipPause, L"Pause screen updates", L"Pausar as atualizações da tela" },
   { T::TipRefresh,
@@ -746,6 +753,8 @@ inline constexpr TextEntry kTexts[] = {
   { T::TipExitFullScreen, L"Leave full screen (Ctrl+Alt+Shift+F)", L"Sair da tela cheia (Ctrl+Alt+Shift+F)" },
   { T::TipDisconnect, L"Disconnect", L"Desconectar" },
   { T::TipKeyboardBadge, L"Keyboard: this computer", L"Teclado: este computador" },
+  { T::NoticeLocalUser, L"The local user is using this computer",
+    L"O usuário local está usando a máquina" },
   { T::MenuNewConnection, L"New connection...",
     L"Nova conexão..." },
   { T::MenuSaveSession, L"Save session to a .vnc file...",
