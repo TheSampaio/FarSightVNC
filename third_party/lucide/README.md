@@ -16,12 +16,12 @@ resources (`apps/viewer/tvnviewer.rc`) and drawn with Direct2D
 |------|------|
 | `icons/plus.svg` | `plus` (new connection button of the title bar) |
 | `icons/monitor.svg` | `monitor` (host cards and empty state of the Home page) |
-| `icons/star.svg` | `star` (favorite toggle of a host card, empty Favorites) |
+| `icons/star.svg` | `star` (favorite toggle of a host card and of the session toolbar, empty Favorites) |
 | `icons/settings.svg` | `settings` (Settings entry of the Home brand panel) |
 | `icons/sliders-horizontal.svg` | `sliders-horizontal` ("Connection options" link of the Home page) |
 | `icons/radio.svg` | `radio` (listening mode of the Home brand panel) |
 | `icons/history.svg` | `history` (empty Recent list of the Home page) |
-| `icons/lock.svg` | `lock` (password panel of a session tab) |
+| `icons/lock.svg` | `lock` (password panel of a session tab, "Block user input" of the session toolbar) |
 | `icons/eye.svg` | `eye` ("Show password" toggle of the password panel) |
 | `icons/eye-off.svg` | `eye-off` ("Hide password" toggle of the password panel) |
 | `icons/house.svg` | `house` (Home entry of the Home brand panel) |
