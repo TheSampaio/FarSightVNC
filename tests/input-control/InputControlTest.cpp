@@ -42,10 +42,13 @@ void check(bool ok, const char *what)
 
 // ServerSessionTest.cpp.
 void testServerSession(void (*check)(bool, const char *));
+// ViewerSessionTest.cpp.
+void testViewerSession(void (*check)(bool, const char *));
 
 int main()
 {
   testServerSession(check);
+  testViewerSession(check);
   printf("input-control-test: %d passed, %d failed\n", g_passed, g_failed);
   return g_failed == 0 ? 0 : 1;
 }
