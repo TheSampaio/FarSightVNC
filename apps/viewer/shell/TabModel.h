@@ -58,6 +58,33 @@ public:
     return index;
   }
 
+  // Inserts tab at index (at the end when index is past it) and activates it.
+  // Returns its index.
+  size_t insert(size_t index, std::unique_ptr<Tab> tab)
+  {
+    if (index > m_tabs.size()) {
+      index = m_tabs.size();
+    }
+    m_tabs.insert(m_tabs.begin() + index, std::move(tab));
+    m_active = index;
+    return index;
+  }
+
+  // Moves the tab at from to index to; the active tab stays the same tab.
+  // False (nothing changes) when either index is out of range.
+  bool move(size_t from, size_t to)
+  {
+    if (from >= m_tabs.size() || to >= m_tabs.size()) {
+      return false;
+    }
+    Tab *active = this->active();
+    std::unique_ptr<Tab> moved = std::move(m_tabs[from]);
+    m_tabs.erase(m_tabs.begin() + from);
+    m_tabs.insert(m_tabs.begin() + to, std::move(moved));
+    m_active = indexOf(active);
+    return true;
+  }
+
   // Takes the tab at index out of the model; null when there is no such tab.
   // The active tab stays active unless it is the removed one: then the
   // neighbour to the right takes its place, else the one to the left.

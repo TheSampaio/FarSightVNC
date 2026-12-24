@@ -47,6 +47,7 @@ void testHomeLayout(void (*check)(bool, const char *));
 void testHomeCardGrid(void (*check)(bool, const char *));
 // TabModelTest.cpp.
 void testTabModel(void (*check)(bool, const char *));
+void testTabOrder(void (*check)(bool, const char *));
 // TabStripLayoutTest.cpp.
 void testTabStripLayout(void (*check)(bool, const char *));
 // FrameGeometryTest.cpp.
@@ -328,6 +329,7 @@ int main()
   testHomeLayout(check);
   testHomeCardGrid(check);
   testTabModel(check);
+  testTabOrder(check);
   testTabStripLayout(check);
   testFrameGeometry(check);
   testHostKey(check);

@@ -31,6 +31,7 @@
 #include "SessionTab.h"
 #include "ShellTab.h"
 #include "TabModel.h"
+#include "TabPlacement.h"
 #include "TitleBar.h"
 #include "gui/d2d/ChromeRenderer.h"
 #include "gui/BaseWindow.h"
@@ -148,7 +149,9 @@ private:
   size_t indexOfId(unsigned id) const;
   // Index of the Home tab, TabModel::npos without one.
   size_t homeIndex() const;
-  // Adds tab after the active one and shows it, or puts it in the place of
+  // Where tab goes in the order of the tabs (TabPlacement.h).
+  fsv::shell::TabKind tabKind(const ShellTab *tab) const;
+  // Adds tab in its place (newTabIndex()) and shows it, or puts it in the place of
   // the tab with replaceId (0: add). A new session is not "uncovered".
   void insertTab(std::unique_ptr<ShellTab> tab, unsigned replaceId);
   // The active tab changed from old (null: removed): shows the new one and

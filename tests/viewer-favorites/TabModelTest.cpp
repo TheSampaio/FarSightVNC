@@ -20,8 +20,12 @@
 // Deterministic test for the tabs of a shell window (viewer/shell/
 // TabModel.h): insertion after the active tab, removal and the choice of the
 // next active tab, replacement, activation and cycling. No window is created.
+// Modified for FarSightVNC on 2026-12-24: also the order of the tabs
+// (viewer/shell/TabPlacement.h): one Home tab, always first, and sessions in
+// the order in which they were opened.
 
 #include "viewer/shell/TabModel.h"
+#include "viewer/shell/TabPlacement.h"
 
 #include <memory>
 #include <string>
@@ -138,4 +142,165 @@ void testTabModel(void (*check)(bool, const char *))
 
   model.clear();
   check(model.empty() && model.activeIndex() == Model::npos, "clear empties the model");
+
+  // Insert at an index, and move.
+  model.add(tab(1));
+  model.add(tab(2));
+  check(model.insert(0, tab(3)) == 0 && order(model) == "[3] 1  2 ", "insert at the start activates the tab");
+  check(model.insert(9, tab(4)) == 3 && order(model) == " 3  1  2 [4]", "insert past the end appends");
+  check(model.move(3, 0) && order(model) == "[4] 3  1  2 ", "move keeps the moved tab active");
+  model.activate(2);
+  check(model.move(0, 3) && order(model) == " 3 [1] 2  4 ", "move keeps another active tab active");
+  check(!model.move(4, 0) && !model.move(0, 4) && order(model) == " 3 [1] 2  4 ",
+        "move out of range does nothing");
+}
+
+namespace {
+
+using fsv::shell::TabKind;
+
+// A tab of a shell for the order checks: H is Home, S Settings, digits are
+// sessions in the order they were opened.
+struct ShellTabStub
+{
+  ShellTabStub(char name, TabKind kind) : name(name), kind(kind) {}
+  char name;
+  TabKind kind;
+};
+
+typedef fsv::shell::TabModel<ShellTabStub> Shell;
+
+// What ShellWindow::insertTab() does with a new tab.
+void open(Shell *shell, char name, TabKind kind)
+{
+  std::vector<TabKind> kinds;
+  for (size_t i = 0; i < shell->size(); i++) {
+    kinds.push_back(shell->at(i)->kind);
+  }
+  shell->insert(fsv::shell::newTabIndex(kinds, kind, shell->activeIndex()),
+                std::unique_ptr<ShellTabStub>(new ShellTabStub(name, kind)));
+}
+
+size_t indexOf(const Shell &shell, char name)
+{
+  for (size_t i = 0; i < shell.size(); i++) {
+    if (shell.at(i)->name == name) {
+      return i;
+    }
+  }
+  return Shell::npos;
+}
+
+// What ShellWindow::newTab() (Ctrl+T, "+") does.
+void newTab(Shell *shell)
+{
+  size_t home = indexOf(*shell, 'H');
+  if (home == Shell::npos) {
+    open(shell, 'H', TabKind::Home);
+  } else {
+    shell->activate(home);
+  }
+}
+
+// A connection from the Home page: the Home tab is the active one.
+void connectFromHome(Shell *shell, char name)
+{
+  shell->activate(indexOf(*shell, 'H'));
+  open(shell, name, TabKind::Session);
+}
+
+std::string names(const Shell &shell)
+{
+  std::string text;
+  for (size_t i = 0; i < shell.size(); i++) {
+    bool active = i == shell.activeIndex();
+    text += active ? '[' : ' ';
+    text += shell.at(i)->name;
+    text += active ? ']' : ' ';
+  }
+  return text;
+}
+
+size_t homeCount(const Shell &shell)
+{
+  size_t count = 0;
+  for (size_t i = 0; i < shell.size(); i++) {
+    count += shell.at(i)->kind == TabKind::Home ? 1 : 0;
+  }
+  return count;
+}
+
+}
+
+// Called by main() of FavoritesTest.cpp with its check().
+void testTabOrder(void (*check)(bool, const char *))
+{
+  std::vector<TabKind> none;
+  check(fsv::shell::newTabIndex(none, TabKind::Home, 0) == 0, "Home in an empty shell is the first tab");
+  check(fsv::shell::newTabIndex(none, TabKind::Session, 0) == 0, "a session in an empty shell is the first tab");
+  check(fsv::shell::newTabIndex(none, TabKind::Page, 0) == 0, "a page in an empty shell is the first tab");
+
+  // The report: Home + client + Home + client. Each connection from Home (the
+  // address field, a card, a recent row) opens a tab after the sessions.
+  Shell shell;
+  open(&shell, 'H', TabKind::Home);
+  connectFromHome(&shell, '1');
+  check(names(shell) == " H [1]", "first connection after Home");
+  connectFromHome(&shell, '2');
+  connectFromHome(&shell, '3');
+  check(names(shell) == " H  1  2 [3]", "connections from Home open in order after the sessions");
+  // Ctrl+T or "+" on a session: the one Home tab, never a second one.
+  newTab(&shell);
+  check(names(shell) == "[H] 1  2  3 " && homeCount(shell) == 1, "Ctrl+T shows the existing Home tab");
+  connectFromHome(&shell, '4');
+  check(names(shell) == " H  1  2  3 [4]", "a connection after Ctrl+T goes after the last session");
+  // A connection that arrives while a session in the middle is active (an
+  // incoming connection, a .vnc opened in this window) also goes last.
+  shell.activate(1);
+  open(&shell, '5', TabKind::Session);
+  check(names(shell) == " H  1  2  3  4 [5]", "a session opened from another session goes last");
+
+  // Settings stays where it opens (after the active tab); sessions keep their
+  // order and never go after Home a second time.
+  shell.activate(2);
+  open(&shell, 'S', TabKind::Page);
+  check(names(shell) == " H  1  2 [S] 3  4  5 ", "Settings opens after the active tab");
+  connectFromHome(&shell, '6');
+  check(names(shell) == " H  1  2  S  3  4  5 [6]", "a connection with Settings open goes after the last session");
+  check(homeCount(shell) == 1 && shell.at(0)->kind == TabKind::Home, "one Home tab, first");
+
+  // A session that ends while Home is there leaves its tab (TabClosePolicy):
+  // the order of the others does not change.
+  shell.remove(indexOf(shell, '3'));
+  check(names(shell) == " H  1  2  S  4  5 [6]", "an ended session leaves its place");
+  // A reconnection keeps the place of the session (TabModel::replace).
+  shell.replace(indexOf(shell, '1'), std::unique_ptr<ShellTabStub>(new ShellTabStub('7', TabKind::Session)));
+  check(names(shell) == " H  7  2  S  4  5 [6]", "a reconnected session keeps its place");
+
+  // The user closed the Home tab: Ctrl+T brings it back first.
+  shell.remove(0);
+  check(homeCount(shell) == 0, "Home closed");
+  newTab(&shell);
+  check(names(shell) == "[H] 7  2  S  4  5  6 " && homeCount(shell) == 1, "Ctrl+T adds Home back as the first tab");
+
+  // A session opened from the command line or a .vnc file has a shell of its
+  // own without Home; Home comes first when the user asks for it.
+  Shell commandLine;
+  open(&commandLine, '1', TabKind::Session);
+  check(names(commandLine) == "[1]", "a command line session alone");
+  newTab(&commandLine);
+  check(names(commandLine) == "[H] 1 ", "Ctrl+T in a command line shell puts Home first");
+  connectFromHome(&commandLine, '2');
+  check(names(commandLine) == " H  1 [2]", "then sessions follow in order");
+
+  // The last session ends by itself in a shell without Home: the tab becomes
+  // the Home tab (ShellWindow::frameSessionEnded()) and moves to the front.
+  Shell lone;
+  open(&lone, '1', TabKind::Session);
+  open(&lone, 'S', TabKind::Page);
+  lone.move(1, 0);
+  check(names(lone) == "[S] 1 ", "Settings before the only session");
+  lone.replace(1, std::unique_ptr<ShellTabStub>(new ShellTabStub('H', TabKind::Home)));
+  lone.move(1, 0);
+  check(names(lone) == " H [S]" && homeCount(lone) == 1, "an ended session turns into the one Home tab, first");
 }
