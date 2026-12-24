@@ -202,9 +202,17 @@ function Start-Updater([string]$State, [string]$Root) {
   return $process
 }
 
-function Wait-Updater($Process, [int]$TimeoutSeconds = 60) {
+# On a timeout the updater.log is printed before the state directory is removed, so the
+# step the updater was stuck in (waiting for a viewer, elevation, a message box) is known.
+function Wait-Updater($Process, [string]$State, [int]$TimeoutSeconds = 60) {
   if (-not $Process.WaitForExit($TimeoutSeconds * 1000)) {
     $Process.Kill()   # only the updater started by this script
+    Write-Host "    updater did not finish within $TimeoutSeconds s; updater.log:" -ForegroundColor Yellow
+    $log = Join-Path $State 'updater.log'
+    if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log | ForEach-Object { Write-Host "      $_" } }
+    else { Write-Host '      (no updater.log)' }
+    $others = @(Get-Process -Name fsvncviewer, fsvncupdater -ErrorAction SilentlyContinue | Where-Object { $_.Id -ne $Process.Id })
+    foreach ($other in $others) { Write-Host "      still running: $($other.ProcessName) PID $($other.Id) $($other.Path)" }
     return -1
   }
   return $Process.ExitCode
@@ -398,7 +406,7 @@ try {
 
   Stop-Process -Id $viewerProcess.Id -Force
   $viewerProcess = $null
-  $codeA = Wait-Updater $updaterProcess
+  $codeA = Wait-Updater $updaterProcess $stage.State
   $updaterProcess = $null
   Assert-That ($codeA -eq 0) "updater exit code 0 (got $codeA)"
 
@@ -434,7 +442,7 @@ try {
   $stageS = Invoke-Stage $rootS $OldVersion
   Assert-That ($stageS.Code -eq 0) 'stageUpdate succeeded: exit 0'
   $updaterProcess = Start-Updater $stageS.State $rootS
-  $codeS = Wait-Updater $updaterProcess
+  $codeS = Wait-Updater $updaterProcess $stageS.State
   $updaterProcess = $null
   Assert-That ($codeS -eq 0) "updater exit code 0 (got $codeS)"
   $exeOk = $true
@@ -467,7 +475,7 @@ try {
   [System.IO.File]::WriteAllBytes($victim, $bytes)
   $beforeB = Get-TreeSnapshot $rootB
   $updaterProcess = Start-Updater $stageB.State $rootB
-  $codeB = Wait-Updater $updaterProcess
+  $codeB = Wait-Updater $updaterProcess $stageB.State
   $updaterProcess = $null
   Assert-That ($codeB -eq 3) "updater exit code 3 (got $codeB)"
   Assert-That (Test-SnapshotEqual $beforeB (Get-TreeSnapshot $rootB)) 'installation byte-identical'
@@ -489,7 +497,7 @@ try {
   Assert-That ($stageC.Code -eq 0) "stageUpdate succeeded with current=${OldVersion}: exit 0"
   $beforeC = Get-TreeSnapshot $rootC
   $updaterProcess = Start-Updater $stageC.State $rootC
-  $codeC = Wait-Updater $updaterProcess
+  $codeC = Wait-Updater $updaterProcess $stageC.State
   $updaterProcess = $null
   Assert-That ($codeC -eq 0) "updater exit code 0 (got $codeC)"
   $logC = Join-Path $stageC.State 'updater.log'
