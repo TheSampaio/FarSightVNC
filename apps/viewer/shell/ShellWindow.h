@@ -201,6 +201,8 @@ private:
   // and dark (saved, applied to every window).
   void toggleTheme();
   void updateThemeTooltip();
+  // The menu of the theme button (right click): "Show theme button".
+  void showThemeButtonMenu(POINT screenPoint);
   void focusActiveTab();
   // Frame rectangle for a client area of width x height on the work area of
   // the shell's monitor.

@@ -23,6 +23,7 @@
 #include "HostDisplay.h"
 #include "Language.h"
 #include "ProcessWindows.h"
+#include "ShellPreferences.h"
 #include "SettingsSections.h"
 
 #include "gui/d2d/MenuIcons.h"
@@ -214,6 +215,7 @@ enum MenuCommand
   MENU_CLEAR_LABEL,
   MENU_REMOVE_RECENT,
   MENU_COPY_ADDRESS,
+  MENU_SHOW_OPTIONS,
   MENU_FILTER_ALL,
   MENU_FILTER_ONLINE,
   MENU_FILTER_OFFLINE
@@ -375,6 +377,7 @@ HomePage::HomePage(HWND shell, HomeActions *actions)
   m_sort(fsv::shell::defaultSort()),
   m_optionsEdited(false),
   m_optionsExpanded(false),
+  m_showOptions(ShellPreferences::showConnectionOptions()),
   m_columns(1),
   m_cardWidth(0.0f),
   m_content(0.0f),
@@ -603,6 +606,10 @@ LRESULT HomePage::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
   // of another Home page changed the favorites.
   if (message == FavoritesSync::changedMessage()) {
     refresh();
+    return 0;
+  }
+  if (message == ShellPreferences::changedMessage()) {
+    applyPreferences();
     return 0;
   }
   switch (message) {
@@ -843,6 +850,8 @@ LRESULT HomePage::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
       // Menu key or Shift+F10.
       if (isCard(m_focus) || isRow(m_focus)) {
         showHostMenu(m_focus, 0);
+      } else if (m_focus == ITEM_CONNECT || m_focus == ITEM_OPTIONS) {
+        showConnectAreaMenu(0);
       }
       return 0;
     }
@@ -852,6 +861,8 @@ LRESULT HomePage::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
     int item = hitTest(MAKELPARAM(client.x, client.y));
     if (isCard(item) || isRow(item)) {
       showHostMenu(item, &point);
+    } else if (isInConnectArea(client.x, client.y)) {
+      showConnectAreaMenu(&point);
     }
     return 0;
   }
@@ -1258,10 +1269,13 @@ void HomePage::layout()
   if (m_view == VIEW_HOME) {
     m_connect = D2D1::RectF(right - kConnectWidth, y, right, y + kFieldHeight);
     m_field = D2D1::RectF(left, y, m_connect.left - kConnectGap, y + kFieldHeight);
-    y += kFieldHeight + kOptionsGap;
-    m_options = D2D1::RectF(left, y, right, y + kOptionsHeight);
-    y += kOptionsHeight;
-    if (m_optionsExpanded && m_optionsView) {
+    y += kFieldHeight;
+    if (m_showOptions) {
+      y += kOptionsGap;
+      m_options = D2D1::RectF(left, y, right, y + kOptionsHeight);
+      y += kOptionsHeight;
+    }
+    if (m_showOptions && m_optionsExpanded && m_optionsView) {
       float padding = kOptionsDivider + kFieldRadius;
       float panelHeight = fsv::shell::optionsPanelHeight(m_optionsView->contentHeight() + padding,
                                                          viewportHeight, 0.0f, 0.0f,
@@ -1608,7 +1622,7 @@ bool HomePage::isFocusable(int item) const
   case ITEM_ADDRESS:
   case ITEM_CONNECT:
   case ITEM_OPTIONS:
-    return m_view == VIEW_HOME;
+    return m_view == VIEW_HOME && m_showOptions;
   case ITEM_OPTIONS_FORM:
     return m_view == VIEW_HOME && m_optionsExpanded && m_optionsView &&
            m_optionsView->nextTabStop(0, false) != 0;
@@ -1736,7 +1750,9 @@ void HomePage::moveFocus(bool forward)
   if (m_view == VIEW_HOME) {
     stops.push_back(ITEM_ADDRESS);
     stops.push_back(ITEM_CONNECT);
-    stops.push_back(ITEM_OPTIONS);
+    if (isFocusable(ITEM_OPTIONS)) {
+      stops.push_back(ITEM_OPTIONS);
+    }
     if (isFocusable(ITEM_OPTIONS_FORM)) {
       stops.push_back(ITEM_OPTIONS_FORM);
     }
@@ -2038,6 +2054,68 @@ void HomePage::setOptionsExpanded(bool expanded)
     }
   }
   layout();
+}
+
+bool HomePage::isInConnectArea(int x, int y) const
+{
+  if (m_view != VIEW_HOME) {
+    return false;
+  }
+  float dx = m_chrome.pixelsToDips(x);
+  float dy = m_chrome.pixelsToDips(y);
+  D2D1_RECT_F top = scrolled(m_heading);
+  D2D1_RECT_F bottom = scrolled(isEmpty(m_options) ? m_connect : m_options);
+  D2D1_RECT_F area = D2D1::RectF(top.left, top.top, bottom.right, bottom.bottom);
+  return contains(m_viewport, dx, dy) && contains(area, dx, dy);
+}
+
+void HomePage::showConnectAreaMenu(const POINT *screenPoint)
+{
+  POINT point;
+  if (screenPoint != 0) {
+    point = *screenPoint;
+  } else {
+    // The keyboard: below the focused button.
+    D2D1_RECT_F anchor = itemRect(m_focus);
+    point.x = m_chrome.dipsToPixels(anchor.left);
+    point.y = m_chrome.dipsToPixels(anchor.bottom + 2.0f);
+    ClientToScreen(m_hwnd, &point);
+  }
+  HMENU menu = CreatePopupMenu();
+  if (menu == 0) {
+    return;
+  }
+  AppendMenuW(menu, MF_STRING | (m_showOptions ? MF_CHECKED : 0), MENU_SHOW_OPTIONS,
+              tr(T::HomeMenuShowOptions));
+  std::shared_ptr<bool> alive = m_alive;
+  int command = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY,
+                               point.x, point.y, 0, m_hwnd, 0);
+  DestroyMenu(menu);
+  if (!*alive || command != MENU_SHOW_OPTIONS) {
+    return;
+  }
+  // Every Home page follows (ShellPreferences::changedMessage()).
+  ShellPreferences::setShowConnectionOptions(!m_showOptions);
+}
+
+void HomePage::applyPreferences()
+{
+  bool show = ShellPreferences::showConnectionOptions();
+  if (show == m_showOptions) {
+    return;
+  }
+  if (!show) {
+    // The row and its panel go; the keyboard focus leaves them.
+    if (m_optionsExpanded) {
+      setOptionsExpanded(false);
+    }
+    if (m_focus == ITEM_OPTIONS || m_focus == ITEM_OPTIONS_FORM) {
+      m_focus = ITEM_CONNECT;
+    }
+  }
+  m_showOptions = show;
+  layout();
+  invalidate();
 }
 
 void HomePage::loadOptions()
@@ -2834,7 +2912,9 @@ void HomePage::paintHome()
   if (m_view == VIEW_HOME) {
     paintField();
     paintConnect();
-    paintOptionsRow();
+    if (m_showOptions) {
+      paintOptionsRow();
+    }
   }
   if (!isEmpty(m_favoritesHeader)) {
     paintSectionHeader(IDR_LUCIDE_STAR, kGlyphFavorite, true, tr(T::HomeFavoritesTitle), m_cards.size(),

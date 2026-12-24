@@ -25,6 +25,7 @@
 // Modified for FarSightVNC on 2026-12-23: the Home tab is titled "FarSightVNC"; each tab gets its icon in the title bar.
 // Modified for FarSightVNC on 2026-12-24: one Home tab, always first; sessions open after the last session (TabPlacement.h).
 // Modified for FarSightVNC on 2026-12-24: theme button of the title bar (toggleTheme()).
+// Modified for FarSightVNC on 2026-12-24: the theme button can be hidden (right click on it, the system menu, Settings).
 //
 
 #include "ShellWindow.h"
@@ -42,6 +43,7 @@
 #include "../resource.h"
 
 #include "Language.h"
+#include "ShellPreferences.h"
 #include "UiText.h"
 #include "client-config/ViewerConfig.h"
 #include "client-config/ViewerSettingsManager.h"
@@ -80,6 +82,9 @@ const float kHomeHeight = 640.0f;
 const UINT_PTR kNewTabToolId = 1;
 const UINT_PTR kTabToolId = 2;
 const UINT_PTR kThemeToolId = 3;
+// "Show theme button" of the system menu and of the menu of the theme
+// button (a multiple of 16, as system menu commands must be).
+const UINT kShowThemeButtonCommand = 0xA8C0;
 
 // Tooltip of the theme button: what a click does.
 const wchar_t *themeTooltip()
@@ -264,7 +269,7 @@ ShellWindow::ShellWindow(const TCHAR *windowClassName, Logger *logger, HomeActio
   m_chrome.attach(m_hWnd, DpiUtils::getDpiForWindow(m_hWnd));
   // The border of the frame follows the theme (the caption is ours).
   Theme::applyWindowDarkMode(m_hWnd);
-  m_titleBar.setThemeButton(true, Theme::isDark());
+  m_titleBar.setThemeButton(ShellPreferences::showThemeButton(), Theme::isDark());
   createTooltip();
   updateDwmFrame();
   // Recalculates the frame without the caption (WM_NCCALCSIZE).
@@ -344,6 +349,13 @@ bool ShellWindow::onFrameMessage(UINT message, WPARAM wParam, LPARAM lParam, LRE
     updateThemeTooltip();
     refreshTabBar();
     applyWindowTitle();
+    *result = 0;
+    return true;
+  }
+  if (message == ShellPreferences::changedMessage()) {
+    // The theme button was shown or hidden (here or in another window).
+    m_titleBar.setThemeButton(ShellPreferences::showThemeButton(), Theme::isDark());
+    refreshTabBar();
     *result = 0;
     return true;
   }
@@ -495,6 +507,22 @@ bool ShellWindow::onFrameMessage(UINT message, WPARAM wParam, LPARAM lParam, LRE
     if (partAtClientPoint(lParam, &tab) == pressed && tab == pressedTab) {
       executeTitleBarPart(pressed, tab);
     }
+    *result = 0;
+    return true;
+  }
+  case WM_RBUTTONUP:
+  {
+    // The menu of the theme button: it can be hidden from here. The empty
+    // part of the bar is the caption: its right click opens the system menu,
+    // which has the same item (refreshSystemMenu()).
+    size_t tab;
+    TitleBarPart part = partAtClientPoint(lParam, &tab);
+    if (part != TITLE_BAR_THEME) {
+      return false;
+    }
+    POINT point = { static_cast<short>(LOWORD(lParam)), static_cast<short>(HIWORD(lParam)) };
+    ClientToScreen(m_hWnd, &point);
+    showThemeButtonMenu(point);
     *result = 0;
     return true;
   }
@@ -698,6 +726,24 @@ void ShellWindow::executeTitleBarPart(TitleBarPart part, size_t tab)
     break;
   default:
     break;
+  }
+}
+
+void ShellWindow::showThemeButtonMenu(POINT screenPoint)
+{
+  HMENU menu = CreatePopupMenu();
+  if (menu == 0) {
+    return;
+  }
+  AppendMenuW(menu, MF_STRING | (ShellPreferences::showThemeButton() ? MF_CHECKED : 0),
+              kShowThemeButtonCommand, tr(T::ShellShowThemeButton));
+  m_titleBar.setHover(TITLE_BAR_NONE);
+  invalidateTitleBar();
+  UINT command = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY,
+                                screenPoint.x, screenPoint.y, 0, m_hWnd, 0);
+  DestroyMenu(menu);
+  if (command == kShowThemeButtonCommand) {
+    ShellPreferences::setShowThemeButton(!ShellPreferences::showThemeButton());
   }
 }
 
@@ -1292,6 +1338,25 @@ void ShellWindow::refreshSystemMenu()
       DeleteMenu(menu, i, MF_BYPOSITION);
     }
   }
+  // "Show theme button" first: the right click on the empty part of the
+  // title bar opens this menu.
+  MENUITEMINFOW item;
+  ZeroMemory(&item, sizeof(item));
+  item.cbSize = sizeof(item);
+  item.fMask = MIIM_FTYPE | MIIM_ID | MIIM_STATE | MIIM_STRING | MIIM_DATA;
+  item.fType = MFT_STRING;
+  item.wID = kShowThemeButtonCommand;
+  item.fState = ShellPreferences::showThemeButton() ? MFS_CHECKED : MFS_UNCHECKED;
+  item.dwTypeData = const_cast<wchar_t *>(tr(T::ShellShowThemeButton));
+  item.dwItemData = kSessionMenuTag;
+  InsertMenuItemW(menu, 0, TRUE, &item);
+  MENUITEMINFOW separator;
+  ZeroMemory(&separator, sizeof(separator));
+  separator.cbSize = sizeof(separator);
+  separator.fMask = MIIM_FTYPE | MIIM_DATA;
+  separator.fType = MFT_SEPARATOR;
+  separator.dwItemData = kSessionMenuTag;
+  InsertMenuItemW(menu, 1, TRUE, &separator);
   ShellTab *tab = m_tabs.active();
   HMENU source = tab != 0 ? tab->sessionMenu() : 0;
   if (source == 0) {
@@ -1607,6 +1672,10 @@ bool ShellWindow::onSysCommand(WPARAM wParam, LPARAM lParam)
   // does not know (move, size, close...) go to DefWindowProc.
   if (LOWORD(wParam) == IDS_TB_CONFIGURATION) {
     return onCommand(wParam, lParam);
+  }
+  if ((wParam & 0xFFF0) == kShowThemeButtonCommand) {
+    ShellPreferences::setShowThemeButton(!ShellPreferences::showThemeButton());
+    return true;
   }
   if (m_chromeFullscreen && !m_isFullscreen) {
     switch (wParam & 0xFFF0) {
