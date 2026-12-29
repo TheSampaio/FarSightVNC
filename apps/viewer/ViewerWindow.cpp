@@ -53,6 +53,7 @@
 // Modified for FarSightVNC on 2026-12-24: the favorite star of the session toolbar, in step with Home (FavoritesSync).
 // Modified for FarSightVNC on 2026-12-24: the notice of the local user of a FarSight server (InputControlCapability).
 // Modified for FarSightVNC on 2026-12-24: the "Block user input" toggle for a FarSight server.
+// Modified for FarSightVNC on 2026-12-28: a tab shown again sends the local clipboard it missed.
 //
 
 #include "client-config/ConnectionFavorites.h"
@@ -580,6 +581,9 @@ void ViewerWindow::onFrameUncovered()
 {
   // The shell sends WM_ACTIVATE again if it is active (onFrameActivate()).
   m_covered = false;
+  // The tab is visible again: a text copied while it was hidden reaches the
+  // server now, before the user pastes it there.
+  m_dsktWnd.syncClipboard();
 }
 
 void ViewerWindow::onFrameSizing()

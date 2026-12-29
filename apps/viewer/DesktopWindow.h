@@ -27,6 +27,7 @@
 // Modified for FarSightVNC on 2026-11-14: scan code of a dropped local key-down (its WM_CHAR is dropped too).
 // Modified for FarSightVNC on 2026-11-16: Ctrl+V over files on the local clipboard becomes a clipboard file paste.
 // Modified for FarSightVNC on 2026-11-16: releaseRemoteKeys() for the keyboard release toggle.
+// Modified for FarSightVNC on 2026-12-28: clipboard format listener; syncClipboard() for a tab shown again.
 //
 
 #ifndef _DESKTOP_WINDOW_H_
@@ -44,6 +45,7 @@
 #include "gui/drawing/Graphics.h"
 #include "rfb/RfbKeySym.h"
 #include "viewer-core/ClipboardFilesCapability.h"
+#include "viewer-core/ClipboardSyncGate.h"
 #include "viewer-core/RemoteViewerCore.h"
 #include "GpuPresenter.h"
 
@@ -154,6 +156,10 @@ public:
   // though the real Ctrl was held while the files were staged.
   void sendCtrlV();
 
+  // The tab of the session is shown again: sends the local clipboard if it
+  // changed while the tab was hidden (ClipboardSyncGate).
+  void syncClipboard();
+
 protected:
   //
   // Overrides RfbKeySymListener::onRfbKeySymEvent().
@@ -166,7 +172,11 @@ protected:
   bool onMessage(UINT message, WPARAM wParam, LPARAM lParam);
   void onPaint(DeviceContext *dc, PAINTSTRUCT *paintStruct);
   bool onCreate(LPCREATESTRUCT pcs);
-  bool onDrawClipboard();
+  // WM_CLIPBOARDUPDATE of the clipboard format listener.
+  void onClipboardUpdate();
+  // Reads the local clipboard and sends it to the server, unless it is the
+  // text the server itself put there.
+  void sendLocalClipboard();
   bool onEraseBackground(HDC hdc);
   bool onDeadChar(WPARAM wParam, LPARAM lParam);
   bool onHScroll(WPARAM wParam, LPARAM lParam);
@@ -227,7 +237,10 @@ protected:
   // clipboard
   WinClipboard m_clipboard;
   StringStorage m_strClipboard;
-  HWND m_hwndNextViewer;
+  ClipboardSyncGate m_clipboardGate;
+  // Last local text sent to the server (valid while m_clipboardSent).
+  StringStorage m_lastSentClipboard;
+  bool m_clipboardSent;
 
   bool m_ctrlDown;
   bool m_altDown;

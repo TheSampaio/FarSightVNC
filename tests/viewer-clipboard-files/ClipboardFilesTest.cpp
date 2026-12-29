@@ -26,6 +26,7 @@
 
 #include "rfb/ClipboardFilesMessage.h"
 #include "viewer-core/ClipboardFilesCapability.h"
+#include "viewer-core/ClipboardSyncGate.h"
 #include "win-system/DropFilesBuffer.h"
 
 #include "io/DataInputStream.h"
@@ -539,6 +540,33 @@ void testPasteDecision()
         "decision: a default context never intercepts");
 }
 
+// When a session sends the local clipboard to its server: a hidden tab sends
+// the change it missed when it is shown again (the text copied while another
+// tab was active, which Ctrl+V in this session pasted as an old text).
+void testClipboardSyncGate()
+{
+  ClipboardSyncGate gate(10);
+  check(!gate.onShown(10, true), "sync: nothing changed since the session started -> nothing sent");
+  check(gate.onChange(11, true, true), "sync: a change while shown is sent at once");
+  check(!gate.onShown(11, true), "sync: shown again without a new change -> nothing sent twice");
+
+  check(!gate.onChange(12, false, true), "sync: a change while hidden is not sent yet");
+  check(!gate.onChange(13, false, true), "sync: a second change while hidden is not sent yet");
+  check(gate.onShown(13, true), "sync: shown again after changes -> the clipboard is sent once");
+  check(!gate.onShown(13, true), "sync: shown a second time -> not sent again");
+
+  check(!gate.onChange(14, true, false), "sync: clipboard disabled -> a change is not sent");
+  check(!gate.onShown(14, true), "sync: a change dropped while disabled is not sent later");
+  check(!gate.onChange(15, false, true), "sync: hidden change before the clipboard is disabled");
+  check(!gate.onShown(15, false), "sync: shown with the clipboard disabled -> nothing sent");
+  check(!gate.onShown(15, true), "sync: the change seen while disabled is not sent once enabled");
+
+  ClipboardSyncGate fresh;
+  fresh.reset(40);
+  check(!fresh.onShown(40, true), "sync: reset() takes the clipboard of now as already handled");
+  check(fresh.onShown(41, true), "sync: a change after reset() is sent when shown");
+}
+
 } // namespace
 
 // ClipboardFilesSessionTest.cpp
@@ -558,6 +586,7 @@ int main()
   RUN_TEST(testDropFilesLayout);
   RUN_TEST(testDropFilesEmptyAndBroken);
   RUN_TEST(testPasteDecision);
+  RUN_TEST(testClipboardSyncGate);
 #undef RUN_TEST
   runClipboardFilesSessionTests(&g_passed, &g_failed);
   printf("viewer-clipboard-files-test: %d passed, %d failed\n",
