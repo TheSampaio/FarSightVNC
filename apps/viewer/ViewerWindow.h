@@ -141,6 +141,9 @@ public:
   // WM_DPICHANGED; frameMoved when the windowed frame takes the rectangle
   // suggested by the system.
   void onFrameDpiChanged(UINT dpi, bool frameMoved);
+  // The tab of the session moved to another frame (SessionHost::rootHwnd()
+  // is the new one): the popups follow it. The connection is not touched.
+  void onFrameChanged();
   // Window that takes the keyboard focus (the remote desktop).
   HWND getFocusHwnd() const;
   // Menu with the commands of the session (the frame copies it into its

@@ -28,6 +28,7 @@
 // Modified for FarSightVNC on 2026-12-24: the theme button can be hidden (right click on it, the system menu, Settings).
 // Modified for FarSightVNC on 2026-12-24: pinned tabs (tab menu, compact tabs after Home, kept for the next start as placeholders).
 // Modified for FarSightVNC on 2026-12-28: one pinned Home per window (pin icon, never closed); "+" and Ctrl+T open a new-tab Home that the session replaces.
+// Modified for FarSightVNC on 2026-12-29: tabs are dragged in the strip, out of it into a new window and onto another window; the tab menu moves them and merges windows.
 //
 
 #include "ShellWindow.h"
@@ -38,6 +39,7 @@
 #include "PinnedPlaceholderTab.h"
 #include "FrameGeometry.h"
 #include "TabClosePolicy.h"
+#include "TabGroups.h"
 #include "ShellShortcuts.h"
 #include "../ViewerInstance.h"
 
@@ -92,6 +94,12 @@ const UINT kShowThemeButtonCommand = 0xA8C0;
 // Commands of the menu of a tab.
 const UINT kTabMenuPin = 1;
 const UINT kTabMenuClose = 2;
+const UINT kTabMenuNewWindow = 3;
+// "Move to window" and "Merge this window into": the base plus the index of
+// the window in otherWindows().
+const UINT kTabMenuMoveBase = 100;
+const UINT kTabMenuMergeBase = 200;
+const UINT kTabMenuWindowMax = 90;
 
 // Tooltip of the theme button: what a click does.
 const wchar_t *themeTooltip()
@@ -238,9 +246,17 @@ void copyMenuItems(HMENU source, HMENU target, int position, bool tag)
 }
 
 ShellWindow::ShellWindow(const TCHAR *windowClassName, Logger *logger, HomeActions *home,
-                         SettingsActions *settings)
+                         SettingsActions *settings, ShellWindows *windows)
 : m_logWriter(logger),
   m_home(home),
+  m_windows(windows),
+  m_dragTabId(0),
+  m_dragStart{},
+  m_tabDragging(false),
+  m_dragTarget(0),
+  m_dragInsertion(TabModel::npos),
+  m_dragHovered(TabModel::npos),
+  m_releasingAll(false),
   m_settingsActions(settings),
   m_stagedReplaceId(0),
   m_nextTabId(1),
@@ -464,6 +480,22 @@ bool ShellWindow::onFrameMessage(UINT message, WPARAM wParam, LPARAM lParam, LRE
     return false;
   case WM_MOUSEMOVE:
   {
+    // A tab pressed and moved past the drag threshold is being dragged.
+    if (m_dragTabId != 0 && (wParam & MK_LBUTTON) != 0) {
+      POINT point = { static_cast<short>(LOWORD(lParam)), static_cast<short>(HIWORD(lParam)) };
+      int dx = point.x - m_dragStart.x;
+      int dy = point.y - m_dragStart.y;
+      UINT dpi = m_chrome.getDpi();
+      if (m_tabDragging || abs(dx) > DpiUtils::getSystemMetrics(SM_CXDRAG, dpi) ||
+          abs(dy) > DpiUtils::getSystemMetrics(SM_CYDRAG, dpi)) {
+        m_tabDragging = true;
+        POINT screen = point;
+        ClientToScreen(m_hWnd, &screen);
+        updateTabDrag(screen);
+        *result = 0;
+        return true;
+      }
+    }
     // The tab strip and its "+" button use client mouse messages.
     size_t tab;
     TitleBarPart part = partAtClientPoint(lParam, &tab);
@@ -495,6 +527,14 @@ bool ShellWindow::onFrameMessage(UINT message, WPARAM wParam, LPARAM lParam, LRE
     }
     m_titleBar.setPressed(part, tab);
     m_titleBar.setHover(part, tab);
+    // A tab can be dragged from here (in the strip, out of the window).
+    m_dragTabId = 0;
+    m_tabDragging = false;
+    if (message == WM_LBUTTONDOWN && part == TITLE_BAR_TAB && canDragTab(tab)) {
+      m_dragTabId = m_tabs.at(tab)->id();
+      m_dragStart.x = static_cast<short>(LOWORD(lParam));
+      m_dragStart.y = static_cast<short>(HIWORD(lParam));
+    }
     SetCapture(m_hWnd);
     invalidateTitleBar();
     *result = 0;
@@ -502,6 +542,14 @@ bool ShellWindow::onFrameMessage(UINT message, WPARAM wParam, LPARAM lParam, LRE
   }
   case WM_LBUTTONUP:
   {
+    if (m_tabDragging) {
+      POINT screen = { static_cast<short>(LOWORD(lParam)), static_cast<short>(HIWORD(lParam)) };
+      ClientToScreen(m_hWnd, &screen);
+      endTabDrag(true, screen);
+      *result = 0;
+      return true;
+    }
+    m_dragTabId = 0;
     TitleBarPart pressed = m_titleBar.pressed();
     size_t pressedTab = m_titleBar.pressedTab();
     if (!isClientButton(pressed)) {
@@ -568,12 +616,21 @@ bool ShellWindow::onFrameMessage(UINT message, WPARAM wParam, LPARAM lParam, LRE
     return true;
   }
   case WM_CAPTURECHANGED:
+    if (m_tabDragging && reinterpret_cast<HWND>(lParam) != m_hWnd) {
+      POINT none = { 0, 0 };
+      endTabDrag(false, none);
+    }
     if (isClientButton(m_titleBar.pressed())) {
       m_titleBar.setPressed(TITLE_BAR_NONE);
       invalidateTitleBar();
     }
     return false;
   case WM_SETCURSOR:
+    // A dragged tab sets its own cursor (updateTabDrag()).
+    if (m_tabDragging) {
+      *result = TRUE;
+      return true;
+    }
     // The remote cursor is set on the window class, shared with the remote
     // desktop: the title bar keeps the arrow.
     if (reinterpret_cast<HWND>(wParam) == m_hWnd && LOWORD(lParam) == HTCLIENT) {
@@ -763,6 +820,21 @@ void ShellWindow::showTabMenu(size_t index, POINT screenPoint)
   if (menu == 0) {
     return;
   }
+  std::vector<ShellWindow *> others = otherWindows();
+  if (others.size() > kTabMenuWindowMax) {
+    others.resize(kTabMenuWindowMax);
+  }
+  // The other windows, numbered, each named after its active tab.
+  auto windowsMenu = [&others](UINT base) {
+    HMENU submenu = CreatePopupMenu();
+    for (size_t i = 0; submenu != 0 && i < others.size(); i++) {
+      wchar_t label[300];
+      swprintf_s(label, tr(T::TabMenuWindowItem), static_cast<unsigned>(i + 1),
+                 others[i]->windowLabel().c_str());
+      AppendMenuW(submenu, MF_STRING, base + static_cast<UINT>(i), label);
+    }
+    return submenu;
+  };
   if (tab->isPinnedHome()) {
     // The Home of the window is pinned for good: its state, nothing to do.
     AppendMenuW(menu, MF_STRING | MF_GRAYED, kTabMenuPin, tr(T::TabMenuPinnedHome));
@@ -771,12 +843,28 @@ void ShellWindow::showTabMenu(size_t index, POINT screenPoint)
       AppendMenuW(menu, MF_STRING, kTabMenuPin, tr(pinned ? T::TabMenuUnpin : T::TabMenuPin));
       AppendMenuW(menu, MF_SEPARATOR, 0, 0);
     }
+    bool movable = canMoveTab(index);
+    AppendMenuW(menu, MF_STRING | (movable ? 0 : MF_GRAYED), kTabMenuNewWindow, tr(T::TabMenuMoveToNewWindow));
+    if (!others.empty()) {
+      HMENU move = windowsMenu(kTabMenuMoveBase);
+      AppendMenuW(menu, MF_POPUP | (movable ? 0 : MF_GRAYED), reinterpret_cast<UINT_PTR>(move),
+                  tr(T::TabMenuMoveToWindow));
+    }
+  }
+  if (!others.empty()) {
+    HMENU merge = windowsMenu(kTabMenuMergeBase);
+    AppendMenuW(menu, MF_POPUP | (canMergeInto() ? 0 : MF_GRAYED), reinterpret_cast<UINT_PTR>(merge),
+                tr(T::TabMenuMergeWindow));
+  }
+  if (!tab->isPinnedHome()) {
+    AppendMenuW(menu, MF_SEPARATOR, 0, 0);
     AppendMenuW(menu, MF_STRING, kTabMenuClose, tr(T::TabMenuClose));
   }
   MenuIcons icons(m_chrome.getDpi());
   // The pinned Home is never isPinned() (only sessions are): it shows the pin.
   icons.set(menu, kTabMenuPin, pinned ? IDR_LUCIDE_PIN_OFF : IDR_LUCIDE_PIN);
   icons.set(menu, kTabMenuClose, IDR_LUCIDE_X);
+  icons.set(menu, kTabMenuNewWindow, IDR_LUCIDE_APP_WINDOW);
   m_titleBar.setHover(TITLE_BAR_NONE);
   invalidateTitleBar();
   UINT command = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY,
@@ -787,10 +875,448 @@ void ShellWindow::showTabMenu(size_t index, POINT screenPoint)
   if (m_destroyed || now == TabModel::npos) {
     return;
   }
+  // A window may have closed while the menu was open, too.
+  std::vector<ShellWindow *> open = otherWindows();
+  auto stillOpen = [&open](ShellWindow *window) {
+    return std::find(open.begin(), open.end(), window) != open.end();
+  };
   if (command == kTabMenuPin) {
     togglePin(now);
   } else if (command == kTabMenuClose) {
     closeTab(now);
+  } else if (command == kTabMenuNewWindow) {
+    moveTabToNewWindow(now, 0);
+  } else if (command >= kTabMenuMoveBase && command < kTabMenuMoveBase + others.size()) {
+    ShellWindow *target = others[command - kTabMenuMoveBase];
+    if (stillOpen(target)) {
+      moveTabToWindow(now, target, TabModel::npos);
+    }
+  } else if (command >= kTabMenuMergeBase && command < kTabMenuMergeBase + others.size()) {
+    ShellWindow *target = others[command - kTabMenuMergeBase];
+    if (stillOpen(target)) {
+      mergeInto(target);
+    }
+  }
+}
+
+std::vector<ShellWindow *> ShellWindow::otherWindows() const
+{
+  std::vector<ShellWindow *> result;
+  if (m_windows == 0) {
+    return result;
+  }
+  for (ShellWindow *window : m_windows->openShellWindows()) {
+    if (window != this && !window->isDestroyed() && window->getHWnd() != 0 &&
+        IsWindowVisible(window->getHWnd())) {
+      result.push_back(window);
+    }
+  }
+  return result;
+}
+
+std::wstring ShellWindow::windowLabel() const
+{
+  const ShellTab *tab = m_tabs.active();
+  if (tab == 0) {
+    return toWide(kHomeTitle);
+  }
+  if (tab->isHome() && !tab->isPinnedHome()) {
+    return tr(T::TabNewTab);
+  }
+  return tab->tabTitle().empty() ? toWide(tab->windowTitle().getString()) : tab->tabTitle();
+}
+
+bool ShellWindow::canMoveTab(size_t index) const
+{
+  const ShellTab *tab = m_tabs.at(index);
+  if (tab == 0 || tab->isClosing() || tab->isPinnedHome() || tab == m_settings) {
+    return false;
+  }
+  // A session, the place of a pinned one, or a new-tab Home. A session that
+  // waits to reconnect (ReconnectTab) is none of them: its reconnection goes
+  // to this window.
+  return const_cast<ShellTab *>(tab)->asSession() != 0 || tab->isPlaceholder() || tab->isHome();
+}
+
+bool ShellWindow::canDragTab(size_t index) const
+{
+  const ShellTab *tab = m_tabs.at(index);
+  // Settings only moves inside the strip.
+  return tab != 0 && (canMoveTab(index) || (tab == m_settings && !tab->isClosing()));
+}
+
+bool ShellWindow::canMergeInto() const
+{
+  for (size_t i = 0; i < m_tabs.size(); i++) {
+    const ShellTab *tab = m_tabs.at(i);
+    if (tab->isClosing()) {
+      return false;
+    }
+    if (!tab->isPinnedHome() && tab != m_settings && !canMoveTab(i)) {
+      return false;
+    }
+  }
+  return !m_tabs.empty();
+}
+
+std::unique_ptr<ShellTab> ShellWindow::releaseTab(size_t index)
+{
+  ShellTab *tab = m_tabs.at(index);
+  if (tab == 0) {
+    return std::unique_ptr<ShellTab>();
+  }
+  bool active = index == m_tabs.activeIndex();
+  if (active) {
+    // As when another tab is opened: a full screen session leaves full
+    // screen and gives the keyboard back.
+    tab->onCovered();
+    if (m_isFullscreen) {
+      exitFullscreen();
+    }
+    m_lastFocus = 0;
+  }
+  HWND view = tab->viewHwnd();
+  std::unique_ptr<ShellTab> taken = m_tabs.remove(index);
+  if (view != 0) {
+    ShowWindow(view, SW_HIDE);
+  }
+  if (m_tabs.empty() || m_releasingAll) {
+    return taken;
+  }
+  if (active) {
+    presentActive(0, false);
+  } else {
+    refreshTabBar();
+  }
+  return taken;
+}
+
+void ShellWindow::adoptTab(std::unique_ptr<ShellTab> tab, size_t insertion, bool activate)
+{
+  if (!tab || m_hWnd == 0) {
+    return;
+  }
+  if (tab->isHome() && !tab->isPinnedHome()) {
+    // A new-tab Home starts again here: its page belongs to the window that
+    // created it.
+    bool wasPinned = tab->isPinned();
+    tab = makeHome(false);
+    tab->setPinned(wasPinned);
+  }
+  ShellTab *old = m_tabs.active();
+  if (activate && old != 0) {
+    old->onCovered();
+    if (m_isFullscreen) {
+      exitFullscreen();
+    }
+  }
+  // An id of this window, newer than every tab here (normalizePinnedHome()
+  // keeps the oldest pinned Home).
+  tab->setId(m_nextTabId++);
+  HWND view = tab->viewHwnd();
+  if (view != 0 && GetParent(view) != m_hWnd) {
+    SetParent(view, m_hWnd);
+  }
+  SessionTab *session = tab->asSession();
+  if (session != 0) {
+    session->moveTo(this);
+  }
+  std::vector<fsv::shell::TabSlot> slots;
+  std::vector<fsv::shell::TabKind> kinds;
+  for (size_t i = 0; i < m_tabs.size(); i++) {
+    kinds.push_back(tabKind(m_tabs.at(i)));
+    slots.push_back(fsv::shell::TabSlot{ kinds.back(), 0 });
+  }
+  fsv::shell::TabKind kind = tabKind(tab.get());
+  size_t at;
+  if (kind == fsv::shell::TabKind::PinnedHome) {
+    // The Home of a merged window: it joins after the sessions until
+    // normalizePinnedHome() below removes it.
+    at = fsv::shell::newTabIndex(kinds, fsv::shell::TabKind::Session, m_tabs.activeIndex());
+  } else if (insertion == TabModel::npos) {
+    at = fsv::shell::newTabIndex(kinds, kind, m_tabs.activeIndex());
+  } else {
+    at = fsv::shell::clampDropIndex(slots, TabModel::npos, kind, insertion);
+  }
+  ShellTab *shown = tab.get();
+  m_tabs.insert(at, std::move(tab));
+  if (!activate && old != 0) {
+    m_tabs.activate(m_tabs.indexOf(old));
+    if (view != 0) {
+      ShowWindow(view, SW_HIDE);
+    }
+  }
+  // One pinned Home per window, at index 0: when a merged window brought its
+  // own, there are two now and the most recent one goes.
+  std::vector<std::unique_ptr<ShellTab>> extra = fsv::shell::normalizePinnedHome(
+    m_tabs, [](const ShellTab &t) { return t.isPinnedHome(); }, [](const ShellTab &t) { return t.id(); });
+  bool removedShown = false;
+  for (const std::unique_ptr<ShellTab> &gone : extra) {
+    removedShown = removedShown || gone.get() == shown;
+  }
+  extra.clear();
+  addMissingPinnedHome();
+  if (session != 0 && !removedShown) {
+    shown->onDpiChanged(m_chrome.getDpi(), false);
+  }
+  if (activate && !removedShown) {
+    presentActive(old, false);
+  } else {
+    if (shown != m_tabs.active() && !removedShown && shown->viewHwnd() != 0) {
+      ShowWindow(shown->viewHwnd(), SW_HIDE);
+    }
+    refreshTabBar();
+  }
+}
+
+void ShellWindow::showAsDetached(POINT point, SIZE size)
+{
+  if (homeIndex() == TabModel::npos) {
+    insertTab(makeHome(true), 0);
+  }
+  // Windowed, under the point where the tab was dropped (its tab strip under
+  // the pointer), inside the work area of that monitor.
+  m_sessionWasShown = true;
+  m_chromeFullscreen = false;
+  MONITORINFO info = { sizeof(info) };
+  RECT work = { point.x - size.cx / 2, point.y, point.x + size.cx / 2, point.y + size.cy };
+  if (GetMonitorInfo(MonitorFromPoint(point, MONITOR_DEFAULTTONEAREST), &info)) {
+    work = info.rcWork;
+  }
+  int width = (std::min)(static_cast<int>(size.cx), static_cast<int>(work.right - work.left));
+  int height = (std::min)(static_cast<int>(size.cy), static_cast<int>(work.bottom - work.top));
+  int x = point.x - m_chrome.dipsToPixels(120.0f);
+  int y = point.y - m_chrome.dipsToPixels(m_titleBar.height() / 2.0f);
+  x = (std::max)(static_cast<int>(work.left), (std::min)(x, static_cast<int>(work.right) - width));
+  y = (std::max)(static_cast<int>(work.top), (std::min)(y, static_cast<int>(work.bottom) - height));
+  SetWindowPos(m_hWnd, HWND_TOP, x, y, width, height, SWP_SHOWWINDOW | SWP_FRAMECHANGED);
+  GetWindowPlacement(m_hWnd, &m_windowedPlacement);
+  m_rcNormal.fromWindowsRect(&work);
+  SetForegroundWindow(m_hWnd);
+}
+
+void ShellWindow::moveTabToNewWindow(size_t index, const POINT *screenPoint)
+{
+  if (!canMoveTab(index) || m_windows == 0) {
+    return;
+  }
+  ShellWindow *target = m_windows->newShellWindow();
+  if (target == 0 || target->getHWnd() == 0) {
+    return;
+  }
+  // As large as this window when it is windowed, else three quarters of the
+  // work area.
+  RECT frame;
+  GetWindowRect(m_hWnd, &frame);
+  SIZE size = { frame.right - frame.left, frame.bottom - frame.top };
+  MONITORINFO info = { sizeof(info) };
+  if ((m_chromeFullscreen || IsZoomed(m_hWnd) || m_isFullscreen) &&
+      GetMonitorInfo(MonitorFromWindow(m_hWnd, MONITOR_DEFAULTTONEAREST), &info)) {
+    size.cx = (info.rcWork.right - info.rcWork.left) * 3 / 4;
+    size.cy = (info.rcWork.bottom - info.rcWork.top) * 3 / 4;
+  }
+  POINT point = { frame.left + m_chrome.dipsToPixels(160.0f), frame.top + m_chrome.dipsToPixels(60.0f) };
+  if (screenPoint != 0) {
+    point = *screenPoint;
+  }
+  target->showAsDetached(point, size);
+  std::unique_ptr<ShellTab> tab = releaseTab(index);
+  target->adoptTab(std::move(tab), TabModel::npos, true);
+  SetForegroundWindow(target->getHWnd());
+  closeIfOnlyHome();
+  m_home->pinnedTabsChanged();
+}
+
+void ShellWindow::moveTabToWindow(size_t index, ShellWindow *target, size_t insertion)
+{
+  if (!canMoveTab(index) || target == 0 || target == this || target->isDestroyed()) {
+    return;
+  }
+  std::unique_ptr<ShellTab> tab = releaseTab(index);
+  target->adoptTab(std::move(tab), insertion, true);
+  HWND hwnd = target->getHWnd();
+  if (IsIconic(hwnd)) {
+    ShowWindow(hwnd, SW_RESTORE);
+  }
+  SetForegroundWindow(hwnd);
+  closeIfOnlyHome();
+  m_home->pinnedTabsChanged();
+}
+
+void ShellWindow::closeIfOnlyHome()
+{
+  // The last tab left (dragged or moved away, as the last tab of a browser
+  // window): the window goes with its pinned Home, as in a merge, unless it
+  // is the only window.
+  if (m_tabs.size() == 1 && m_tabs.at(0)->isPinnedHome() && !otherWindows().empty()) {
+    destroyWindow();
+  }
+}
+
+void ShellWindow::mergeInto(ShellWindow *target)
+{
+  if (!canMergeInto() || target == 0 || target == this || target->isDestroyed()) {
+    return;
+  }
+  // Settings is a page of this window: it closes (its changes are saved as
+  // they are made).
+  if (m_settings != 0) {
+    removeTab(m_tabs.indexOf(m_settings));
+  }
+  unsigned activeId = m_tabs.active() != 0 ? m_tabs.active()->id() : 0;
+  bool activeIsSession = m_tabs.active() != 0 && !m_tabs.active()->isHome();
+  m_releasingAll = true;
+  ShellTab *activeTab = 0;
+  // In order: the pinned Home (removed by the target, which keeps its own),
+  // the pinned tabs, then the others after the sessions of the target.
+  while (!m_tabs.empty()) {
+    bool wasActive = m_tabs.at(0)->id() == activeId;
+    std::unique_ptr<ShellTab> tab = releaseTab(0);
+    ShellTab *moved = tab.get();
+    target->adoptTab(std::move(tab), TabModel::npos, false);
+    if (wasActive && activeIsSession) {
+      activeTab = moved;
+    }
+  }
+  m_releasingAll = false;
+  // The tab that was open here stays open there.
+  if (activeTab != 0) {
+    target->activateTabObject(activeTab);
+  }
+  HWND hwnd = target->getHWnd();
+  if (IsIconic(hwnd)) {
+    ShowWindow(hwnd, SW_RESTORE);
+  }
+  SetForegroundWindow(hwnd);
+  // This window has no tab left.
+  destroyWindow();
+  m_home->pinnedTabsChanged();
+}
+
+bool ShellWindow::stripHit(POINT screen, size_t *insertion, size_t *hovered) const
+{
+  if (m_destroyed || m_hWnd == 0 || m_isFullscreen || !IsWindowVisible(m_hWnd)) {
+    return false;
+  }
+  POINT client = screen;
+  ScreenToClient(m_hWnd, &client);
+  RECT rect;
+  GetClientRect(m_hWnd, &rect);
+  // The bar and a little below it, so that a drop does not need precision.
+  int bottom = titleBarHeight() + m_chrome.dipsToPixels(12.0f);
+  if (client.x < 0 || client.x >= rect.right || client.y < -m_chrome.dipsToPixels(12.0f) || client.y >= bottom) {
+    return false;
+  }
+  float x = m_chrome.pixelsToDips(client.x);
+  if (x > m_titleBar.stripRight()) {
+    return false;
+  }
+  size_t over = TabModel::npos;
+  size_t at = m_titleBar.insertionIndex(x, &over);
+  if (insertion != 0) {
+    *insertion = at;
+  }
+  if (hovered != 0) {
+    *hovered = over;
+  }
+  return true;
+}
+
+void ShellWindow::showDropIndicator(size_t insertion)
+{
+  if (m_titleBar.setDropIndicator(insertion)) {
+    invalidateTitleBar();
+  }
+}
+
+void ShellWindow::clearDragTarget()
+{
+  if (m_dragTarget != 0) {
+    m_dragTarget->showDropIndicator(TabModel::npos);
+    m_dragTarget = 0;
+  }
+}
+
+void ShellWindow::updateTabDrag(POINT screen)
+{
+  size_t from = indexOfId(m_dragTabId);
+  if (from == TabModel::npos) {
+    POINT none = { 0, 0 };
+    endTabDrag(false, none);
+    return;
+  }
+  ShellWindow *target = 0;
+  size_t insertion = TabModel::npos;
+  size_t hovered = TabModel::npos;
+  if (stripHit(screen, &insertion, &hovered)) {
+    target = this;
+  } else if (canMoveTab(from)) {
+    // The strip of another window under the pointer.
+    HWND under = GetAncestor(WindowFromPoint(screen), GA_ROOT);
+    for (ShellWindow *window : otherWindows()) {
+      if (window->getHWnd() == under && window->stripHit(screen, &insertion, &hovered)) {
+        target = window;
+        break;
+      }
+    }
+  }
+  if (target != m_dragTarget) {
+    clearDragTarget();
+    m_dragTarget = target;
+  }
+  m_dragInsertion = insertion;
+  m_dragHovered = hovered;
+  if (target != 0) {
+    target->showDropIndicator(insertion);
+  }
+  // Out of every strip: the tab opens a window of its own where it is
+  // dropped (a session or a new-tab Home only).
+  LPCTSTR cursor = target != 0 ? IDC_ARROW : (canMoveTab(from) ? IDC_SIZEALL : IDC_NO);
+  SetCursor(LoadCursor(0, cursor));
+}
+
+void ShellWindow::endTabDrag(bool drop, POINT screen)
+{
+  unsigned id = m_dragTabId;
+  ShellWindow *target = m_dragTarget;
+  size_t insertion = m_dragInsertion;
+  m_dragTabId = 0;
+  m_tabDragging = false;
+  clearDragTarget();
+  m_titleBar.setPressed(TITLE_BAR_NONE);
+  if (GetCapture() == m_hWnd) {
+    ReleaseCapture();
+  }
+  invalidateTitleBar();
+  SetCursor(LoadCursor(0, IDC_ARROW));
+  size_t from = indexOfId(id);
+  if (!drop || from == TabModel::npos) {
+    return;
+  }
+  if (target == this) {
+    // A new place in this strip; insertion counts the dragged tab.
+    size_t at = insertion != TabModel::npos && insertion > from ? insertion - 1 : insertion;
+    std::vector<fsv::shell::TabSlot> slots;
+    for (size_t i = 0; i < m_tabs.size(); i++) {
+      slots.push_back(fsv::shell::TabSlot{ tabKind(m_tabs.at(i)), 0 });
+    }
+    fsv::shell::TabKind kind = tabKind(m_tabs.at(from));
+    at = fsv::shell::clampDropIndex(slots, from, kind, at == TabModel::npos ? m_tabs.size() : at);
+    if (at != from && m_tabs.move(from, at)) {
+      refreshTabBar();
+      if (m_tabs.at(at)->isPinned()) {
+        m_home->pinnedTabsChanged();
+      }
+    }
+    return;
+  }
+  if (target != 0) {
+    moveTabToWindow(from, target, insertion);
+    return;
+  }
+  // Dropped out of every tab strip: a window of its own.
+  if (canMoveTab(from)) {
+    moveTabToNewWindow(from, &screen);
   }
 }
 
@@ -1412,6 +1938,14 @@ void ShellWindow::activateTab(size_t index)
   presentActive(old, false);
   // A pinned tab that is not connected connects when the user opens it.
   connectPlaceholder(m_tabs.activeIndex());
+}
+
+void ShellWindow::activateTabObject(const ShellTab *tab)
+{
+  size_t index = m_tabs.indexOf(tab);
+  if (index != TabModel::npos) {
+    activateTab(index);
+  }
 }
 
 void ShellWindow::activateNextTab()

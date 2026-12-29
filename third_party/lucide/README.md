@@ -59,3 +59,4 @@ bitmaps, `libs/gui/d2d/MenuIcons.cpp`).
 | `icons/hard-drive.svg` | `hard-drive` ("This PC" pane and path bar of the file transfer window) |
 | `icons/folder-open.svg` | `folder-open` ("Open" in the menu of the file transfer lists) |
 | `icons/circle-check.svg` | `circle-check` (a finished transfer of the file transfer window) |
+| `icons/app-window.svg` | `app-window` ("Move to new window" of the menu of a tab) |

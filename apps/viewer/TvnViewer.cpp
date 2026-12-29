@@ -36,6 +36,7 @@
 // Modified for FarSightVNC on 2026-11-23: tab shortcuts on Home and Settings; an incoming connection is a tab of the most recently active shell.
 // Modified for FarSightVNC on 2026-12-24: pinned tabs: kept for the next start, restored in the first Home window, connected in their tab.
 // Modified for FarSightVNC on 2026-12-28: a connection from a new-tab Home replaces that tab.
+// Modified for FarSightVNC on 2026-12-29: ShellWindows, the windows tabs move between.
 //
 
 #include "TvnViewer.h"
@@ -258,6 +259,23 @@ void TvnViewer::pinnedTabsChanged()
   ShellPreferences::savePinnedTabs(tabs);
 }
 
+ShellWindow *TvnViewer::newShellWindow()
+{
+  return createShell();
+}
+
+std::vector<ShellWindow *> TvnViewer::openShellWindows()
+{
+  std::vector<ShellWindow *> result;
+  std::list<std::unique_ptr<ShellWindow> >::iterator iter;
+  for (iter = m_shells.begin(); iter != m_shells.end(); ++iter) {
+    if (!(*iter)->isDestroyed()) {
+      result.push_back(iter->get());
+    }
+  }
+  return result;
+}
+
 void TvnViewer::addDialogWindow(HWND window)
 {
   addModelessDialog(window);
@@ -427,7 +445,7 @@ ShellWindow *TvnViewer::createShell()
 {
   m_shells.push_back(std::unique_ptr<ShellWindow>(
     new ShellWindow(m_viewerWindowClassName.getString(),
-                    ViewerConfig::getInstance()->getLogger(), this, this)));
+                    ViewerConfig::getInstance()->getLogger(), this, this, this)));
   return m_shells.back().get();
 }
 

@@ -55,6 +55,7 @@
 // Modified for FarSightVNC on 2026-12-24: the "Block user input" toggle for a FarSight server.
 // Modified for FarSightVNC on 2026-12-28: a tab shown again sends the local clipboard it missed.
 // Modified for FarSightVNC on 2026-12-29: the file transfer window (FileTransferWindow) replaces the TightVNC dialog.
+// Modified for FarSightVNC on 2026-12-29: onFrameChanged(), the tab moves to another window.
 //
 
 #include "client-config/ConnectionFavorites.h"
@@ -611,6 +612,16 @@ void ViewerWindow::onFrameDpiChanged(UINT dpi, bool frameMoved)
   }
   m_dsktWnd.refreshLayout();
   doSize();
+}
+
+void ViewerWindow::onFrameChanged()
+{
+  HWND root = m_host->rootHwnd();
+  // Message boxes and the paste progress use m_control as their owner.
+  m_control.setWindow(root);
+  if (m_ftDialog != 0) {
+    m_ftDialog->setOwner(root);
+  }
 }
 
 bool ViewerWindow::isFrameShown() const

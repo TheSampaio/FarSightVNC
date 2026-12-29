@@ -21,6 +21,8 @@
 // Modified for FarSightVNC on 2026-11-23: browser-style tabs (title bar tab strip, per-tab activation, closing and reconnection).
 // Modified for FarSightVNC on 2026-11-23: tab keyboard shortcuts (onShortcutKey()).
 // Modified for FarSightVNC on 2026-12-28: one pinned Home per window, new-tab Home pages (newTab(), homeConnectTabId()).
+// Modified for FarSightVNC on 2026-12-29: tabs move between windows (drag out of the strip, onto another strip, the tab
+// menu) and a whole window merges into another one (ShellWindows, moveTabToNewWindow(), mergeInto()).
 //
 
 #ifndef _SHELL_WINDOW_H_
@@ -46,6 +48,19 @@
 
 class HomeTab;
 class ViewerInstance;
+class ShellWindow;
+
+// The shell windows of the application, for the tabs that move from one to
+// another. The application (TvnViewer) implements it and owns the windows.
+class ShellWindows
+{
+public:
+  virtual ~ShellWindows() {}
+  // A new shell window, not shown yet.
+  virtual ShellWindow *newShellWindow() = 0;
+  // The shell windows that are open, in the order they were created.
+  virtual std::vector<ShellWindow *> openShellWindows() = 0;
+};
 
 // Tabs of a shell window and the active one.
 typedef fsv::shell::TabModel<ShellTab> TabModel;
@@ -63,8 +78,9 @@ class ShellWindow : public BaseWindow
 public:
   // home receives the actions of the Home page.
   // settings receives the actions of the Settings page.
+  // windows lists the other shell windows (tabs move between them).
   ShellWindow(const TCHAR *windowClassName, Logger *logger, HomeActions *home,
-              SettingsActions *settings);
+              SettingsActions *settings, ShellWindows *windows);
   virtual ~ShellWindow();
 
   // Creates the tab of a session that is about to start, to be passed to its
@@ -116,6 +132,8 @@ public:
   // a Home tab its address field; else a new-tab Home after the sessions.
   void newTab();
   void activateTab(size_t index);
+  // Activates tab, a tab of this window (a merged tab stays the open one).
+  void activateTabObject(const ShellTab *tab);
   void activateNextTab();
   void activatePreviousTab();
   // Closes the tab: a Home tab at once, a session through its window (it may
@@ -141,6 +159,34 @@ public:
   // The pinned tabs with an address, in their order, to be kept.
   std::vector<fsv::shell::PinnedTab> pinnedTabs() const;
 
+  // Tabs that move between windows, browser style. A session moves with its
+  // view and its connection (nothing reconnects); a new-tab Home starts
+  // again empty in the other window. The pinned Home of a window never
+  // moves on its own, nor does the Settings tab or a session that is
+  // reconnecting.
+  bool canMoveTab(size_t index) const;
+  // The tab goes to a new window of its own, which gets its pinned Home at
+  // index 0; screenPoint (null: near this window) is where it was dropped.
+  void moveTabToNewWindow(size_t index, const POINT *screenPoint);
+  // The tab goes to target, at insertion (an index of the tab strip of
+  // target, TabModel::npos: after its sessions), and becomes its active tab.
+  void moveTabToWindow(size_t index, ShellWindow *target, size_t insertion);
+  // Every tab of this window, its pinned Home included, goes to target; the
+  // target then counts two pinned Home tabs and removes the most recent one
+  // (normalizePinnedHome()), keeping its own at index 0. This window closes.
+  bool canMergeInto() const;
+  void mergeInto(ShellWindow *target);
+  // Takes a tab from another window: at insertion (TabModel::npos: where a
+  // new tab of its kind goes), active or not.
+  void adoptTab(std::unique_ptr<ShellTab> tab, size_t insertion, bool activate);
+  // The tab strip of this window is under screen: insertion gets where a
+  // dragged tab would land, hovered the tab under the point (or npos).
+  bool stripHit(POINT screen, size_t *insertion, size_t *hovered) const;
+  // The drop line of a tab dragged from another window (npos: none).
+  void showDropIndicator(size_t insertion);
+  // The title of the active tab, to name the window in the menus.
+  std::wstring windowLabel() const;
+
 private:
   // Window procedure installed over the one of the window class: the title
   // bar needs message results (hit test codes) that BaseWindow cannot
@@ -161,6 +207,23 @@ private:
   // session may still call it.
   void retireTab(std::unique_ptr<ShellTab> tab);
   void retireAllTabs();
+  // Takes the tab at index out of the shell for another window: its view
+  // stays alive (hidden), the next tab is shown.
+  std::unique_ptr<ShellTab> releaseTab(size_t index);
+  // A new window of a detached tab: its pinned Home, windowed at point.
+  void showAsDetached(POINT point, SIZE size);
+  // The other open windows, for the tab menu.
+  std::vector<ShellWindow *> otherWindows() const;
+  // The tab at index can be dragged (in the strip, out of it).
+  bool canDragTab(size_t index) const;
+  // A tab being dragged with the mouse: where it is (screen coordinates),
+  // and its drop (or cancel).
+  void updateTabDrag(POINT screen);
+  void endTabDrag(bool drop, POINT screen);
+  void clearDragTarget();
+  // After a tab moved away: a window left with nothing but its pinned Home
+  // closes (when another window remains).
+  void closeIfOnlyHome();
   bool isCurrent(const ShellTab *tab) const;
   // The frame services of a tab are for the whole frame when the tab is the
   // active one, or the frame has no other tab, or was never shown.
@@ -241,6 +304,17 @@ private:
   LogWriter m_logWriter;
   SystemInformation m_sysinf;
   HomeActions *m_home;
+  ShellWindows *m_windows;
+  // The tab pressed in the strip (its id; 0: none), where, and whether it is
+  // being dragged; the window whose strip shows the drop line and where.
+  unsigned m_dragTabId;
+  POINT m_dragStart;
+  bool m_tabDragging;
+  ShellWindow *m_dragTarget;
+  size_t m_dragInsertion;
+  size_t m_dragHovered;
+  // Every tab is leaving (mergeInto()): the remaining ones are not shown.
+  bool m_releasingAll;
   SettingsActions *m_settingsActions;
   TabModel m_tabs;
   // Tab of the session that is being started, until attachSession(), and

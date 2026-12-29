@@ -22,6 +22,7 @@
 // Modified for FarSightVNC on 2026-12-24: theme button (sun/moon) before the minimize button.
 // Modified for FarSightVNC on 2026-12-24: pinned tabs are compact (icon only, no close button).
 // Modified for FarSightVNC on 2026-12-28: locked tabs (the pinned Home) show a pin instead of the close button.
+// Modified for FarSightVNC on 2026-12-29: the drop line of a dragged tab (insertionIndex(), setDropIndicator()).
 //
 
 #ifndef _TITLE_BAR_H_
@@ -105,6 +106,17 @@ public:
   // TITLE_BAR_TAB_CLOSE part); the setters return true when the state
   // changed (the bar must be repainted).
   bool setHover(TitleBarPart part, size_t tab = kNoTab);
+  // Where a tab dragged to x (DIPs) would land: the index of the first
+  // visible tab whose middle is right of x, else the count of tabs. hovered,
+  // when given, gets the tab under x (kNoTab in a gap or past the tabs).
+  size_t insertionIndex(float x, size_t *hovered = 0) const;
+  // The tab strip spans from stripLeft() to stripRight() (DIPs).
+  float stripLeft() const { return m_stripLeft; }
+  float stripRight() const { return m_stripRight; }
+  // A line in the strip shows where a dragged tab will land (kNoTab: none).
+  // Returns true when it changed.
+  bool setDropIndicator(size_t insertion);
+  size_t dropIndicator() const { return m_drop; }
   bool setPressed(TitleBarPart part, size_t tab = kNoTab);
   TitleBarPart hover() const { return m_hover; }
   TitleBarPart pressed() const { return m_pressed; }
@@ -149,6 +161,7 @@ private:
   size_t m_hoverTab;
   TitleBarPart m_pressed;
   size_t m_pressedTab;
+  size_t m_drop;
 };
 
 #endif

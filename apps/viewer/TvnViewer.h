@@ -62,6 +62,7 @@ class UpdateController;
 class TvnViewer : public WindowsApplication,
                   public HomeActions,
                   public SettingsActions,
+                  public ShellWindows,
                   public UpdateController::Host
 {
 public:
@@ -107,6 +108,10 @@ public:
   // Modified for FarSightVNC on 2026-12-24: pinned tabs.
   virtual void connectPinned(HWND shell, const StringStorage *host, unsigned tabId);
   virtual void pinnedTabsChanged();
+
+  // ShellWindows: tabs that move between the shell windows.
+  virtual ShellWindow *newShellWindow();
+  virtual std::vector<ShellWindow *> openShellWindows();
 
   // SettingsActions implementation.
   virtual void addDialogWindow(HWND window);

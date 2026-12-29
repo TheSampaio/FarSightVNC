@@ -92,7 +92,8 @@ TitleBar::TitleBar()
   m_hover(TITLE_BAR_NONE),
   m_hoverTab(kNoTab),
   m_pressed(TITLE_BAR_NONE),
-  m_pressedTab(kNoTab)
+  m_pressedTab(kNoTab),
+  m_drop(kNoTab)
 {
 }
 
@@ -241,6 +242,36 @@ bool TitleBar::setHover(TitleBarPart part, size_t tab)
   }
   m_hover = part;
   m_hoverTab = tab;
+  return true;
+}
+
+size_t TitleBar::insertionIndex(float x, size_t *hovered) const
+{
+  if (hovered != 0) {
+    *hovered = kNoTab;
+  }
+  size_t count = m_tabs.count();
+  for (size_t i = 0; i < count; i++) {
+    if (!m_tabs.isVisible(i)) {
+      continue;
+    }
+    const D2D1_RECT_F &rect = m_tabs.tab(i);
+    if (hovered != 0 && x >= rect.left && x < rect.right) {
+      *hovered = i;
+    }
+    if (x < (rect.left + rect.right) / 2.0f) {
+      return i;
+    }
+  }
+  return count;
+}
+
+bool TitleBar::setDropIndicator(size_t insertion)
+{
+  if (insertion == m_drop) {
+    return false;
+  }
+  m_drop = insertion;
   return true;
 }
 
@@ -460,6 +491,27 @@ void TitleBar::paint(ChromeRenderer *renderer, bool active, bool maximized) cons
 
   for (size_t i = 0; i < m_tabs.count(); i++) {
     paintTab(renderer, i, active, line);
+  }
+
+  // Where a dragged tab will land: an accent line in the gap.
+  if (m_drop != kNoTab) {
+    float x = -1.0f;
+    for (size_t i = m_drop; i < m_tabs.count() && x < 0.0f; i++) {
+      if (m_tabs.isVisible(i)) {
+        x = m_tabs.tab(i).left - TabStripLayout::kTabGap / 2.0f;
+      }
+    }
+    for (size_t i = m_tabs.count(); i > 0 && x < 0.0f; i--) {
+      if (m_tabs.isVisible(i - 1)) {
+        x = m_tabs.tab(i - 1).right + TabStripLayout::kTabGap / 2.0f;
+      }
+    }
+    if (x < 0.0f) {
+      x = m_stripLeft;
+    }
+    renderer->fillRoundRect(D2D1::RectF(x - 1.5f, kTabVerticalMargin - 1.0f, x + 1.5f,
+                                        h - kTabVerticalMargin + 1.0f),
+                            1.5f, theme.accent);
   }
 
   paintNewTabButton(renderer, active);

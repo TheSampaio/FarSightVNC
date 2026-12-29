@@ -495,6 +495,12 @@ enum class T : unsigned
   FtExistAppend,
   FtExistStop,
 
+  // Tabs between windows (ShellWindow.cpp)
+  TabMenuMoveToNewWindow,
+  TabMenuMoveToWindow,
+  TabMenuMergeWindow,
+  TabMenuWindowItem,
+
   Count
 };
 
@@ -1331,6 +1337,19 @@ inline constexpr TextEntry kTexts[] = {
   { T::FtExistStop,
     L"Stop",
     L"Parar" },
+  // Tabs between windows (ShellWindow.cpp)
+  { T::TabMenuMoveToNewWindow,
+    L"Move to new window",
+    L"Mover para nova janela" },
+  { T::TabMenuMoveToWindow,
+    L"Move to window",
+    L"Mover para a janela" },
+  { T::TabMenuMergeWindow,
+    L"Merge this window into",
+    L"Juntar esta janela com" },
+  { T::TabMenuWindowItem,
+    L"Window %u: %s",
+    L"Janela %u: %s" },
 };
 // clang-format on
 
