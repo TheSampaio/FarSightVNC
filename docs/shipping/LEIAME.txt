@@ -1,9 +1,9 @@
-FarSightVNC Viewer v1.12.0
+FarSightVNC Viewer v1.13.0
 =========================
 
 Cliente VNC para Windows baseado no TightVNC Viewer 2.8.90.
 Licença: GNU GPL versão 2 ou posterior (ver LICENSE.txt).
-Data: 2026-12-24 - branch develop.
+Data: 2026-12-29 - branch develop.
 
 
 Favoritos fixos na Home, captura de atalhos locais e botão para liberar o
@@ -14,7 +14,7 @@ Correções de segurança na transferência de arquivos e um interruptor
 para ela (v1.4.0a). Abas no estilo navegador e o visual novo em todas as
 janelas, inclusive a de senha (v1.5.0a). Janela única com a identidade do
 FarSightVNC, nova tela inicial e painéis dentro da janela (v1.6.0a). Tudo
-das versões anteriores continua aqui. Ver O QUE MUDOU NA v1.12.0 abaixo.
+das versões anteriores continua aqui. Ver O QUE MUDOU NA v1.13.0 abaixo.
 
 
 *** MUDANÇA INCOMPATÍVEL na v1.0.0a (continua valendo) ***
@@ -90,6 +90,62 @@ pode ignorá-lo e manter os arquivos onde estão.
   fsvncviewer.exe e o fsvncupdater.exe são trocados ou adicionados; nenhum
   documento (README.txt, ...) é gravado ali, então um README.txt seu continua
   como está.
+
+
+O QUE MUDOU NA v1.13.0
+----------------------
+- Ctrl+C e Ctrl+V voltaram a funcionar o tempo todo. A causa: a janela da
+  sessão entrava na cadeia antiga de visualizadores da área de
+  transferência do Windows (SetClipboardViewer) e nunca saía dela
+  (ChangeClipboardChain). Quando a aba mais nova fechava ou reconectava,
+  as outras abas paravam de receber as cópias. E uma aba escondida jogava
+  fora o que fosse copiado. Agora cada sessão ouve a área de transferência
+  por conta própria (AddClipboardFormatListener), e uma aba escondida
+  guarda a cópia e envia quando volta a aparecer. O que vai para o
+  servidor não mudou.
+- Uma Home fixada por janela, sempre a primeira aba, com um pino no lugar
+  do "x". Ela não fecha. "+" e Ctrl+T numa aba de sessão abrem uma "Nova
+  aba" (uma Home comum, que fecha) depois das sessões, e conectar a partir
+  dela transforma essa aba na sessão. Uma janela aberta pela linha de
+  comando ou por um arquivo .vnc também ganha a sua Home atrás da sessão.
+- Personalizar a Home: com o botão direito na Home, ou em Configurações >
+  Aparência > Personalizar, dá para esconder Favoritos, Conexões
+  recentes, a barra de status e as entradas Favoritos, Recentes e Modo de
+  escuta do painel lateral.
+- Os favoritos podem ser reordenados arrastando o cartão, com Alt+setas
+  ou pelo menu do cartão. O menu de filtro ordena por ordem personalizada,
+  por nome ou pela última conexão.
+- O campo de endereço da Home também procura: o que você digita filtra os
+  favoritos e as conexões recentes por apelido, nome ou endereço. Enter
+  continua conectando ao endereço digitado.
+- Transferência de arquivos nova. A janela antiga do TightVNC deu lugar a
+  um gerenciador de dois painéis no visual do FarSightVNC: "Este
+  computador" e "Computador remoto" lado a lado, barra de caminho com
+  pastas clicáveis (clique na parte vazia, ou Ctrl+L, para digitar um
+  caminho), botões voltar, subir, atualizar e nova pasta, colunas Nome,
+  Tamanho e Modificado em que ordenam, ícones do Windows, vários itens de
+  uma vez, arrastar de um lado para o outro (e do Explorer para o painel
+  remoto), menu de contexto com ícones e as setas Enviar e Receber no
+  meio. As transferências entram numa lista embaixo e rodam uma depois da
+  outra, cada uma com progresso, velocidade, tempo restante, botão de
+  cancelar e os erros do servidor. Teclado: Tab troca de lado, Enter
+  abre, Backspace sobe, F2 renomeia, F5 atualiza, Del exclui (pergunta
+  antes), Ctrl+Direita envia e Ctrl+Esquerda recebe. O protocolo é o
+  mesmo, então funciona com os servidores TightVNC de sempre.
+- Abas entre janelas, como no navegador. Arraste uma aba de sessão para
+  fora da barra (ou escolha "Mover para nova janela" no menu da aba) e ela
+  vira uma janela própria, com a sua Home. Arraste para a barra de outra
+  janela, ou use "Mover para a janela", para juntá-la àquela janela. A
+  sessão não reconecta: a conexão, a área de transferência e o teclado
+  continuam. "Juntar esta janela com" leva todas as abas para outra
+  janela; a Home que sobra é removida e a janela de destino mantém a sua.
+- Grupos de abas. No menu da aba: "Adicionar a um novo grupo",
+  "Adicionar ao grupo" e "Remover do grupo". O grupo tem nome e cor.
+  Clique no rótulo do grupo para recolher ou expandir; com o botão
+  direito nele dá para renomear, mudar a cor, mover o grupo para uma nova
+  janela, desagrupar ou fechar o grupo. A Home e as abas fixadas não
+  entram em grupos. Os grupos não são guardados para a próxima vez que o
+  programa abrir.
 
 
 O QUE MUDOU NA v1.12.0

@@ -1,9 +1,9 @@
-FarSightVNC Viewer v1.12.0
+FarSightVNC Viewer v1.13.0
 =========================
 
 VNC client for Windows based on TightVNC Viewer 2.8.90.
 License: GNU GPL version 2 or later (see LICENSE.txt).
-Date: 2026-12-24 - branch develop.
+Date: 2026-12-29 - branch develop.
 
 
 Pinned favorites on Home, local shortcut capture and a button to release
@@ -14,7 +14,7 @@ Security fixes in file transfer, and a switch for it (v1.4.0a).
 Browser-style tabs and the new look in every window, the password prompt
 included (v1.5.0a). Single window with the FarSightVNC identity, a new
 start page and panels inside the window (v1.6.0a). Everything from earlier
-versions is retained. See CHANGES IN v1.12.0 below.
+versions is retained. See CHANGES IN v1.13.0 below.
 
 
 *** BREAKING CHANGE in v1.0.0a (still applies) ***
@@ -85,6 +85,59 @@ can ignore it and keep the files where they are.
   fsvncviewer.exe and fsvncupdater.exe are replaced or added; no document
   (README.txt, ...) is ever written there, so a README.txt of your own stays
   as it is.
+
+
+CHANGES IN v1.13.0
+------------------
+- Ctrl+C and Ctrl+V work all the time again. The cause: the session
+  window joined the old Windows clipboard viewer chain
+  (SetClipboardViewer) and never left it (ChangeClipboardChain). When the
+  newest tab closed or reconnected, the other tabs stopped getting the
+  copies. A hidden tab also threw away whatever was copied. Each session
+  now listens to the clipboard on its own (AddClipboardFormatListener),
+  and a hidden tab keeps the copy and sends it when it is shown again.
+  What goes to the server has not changed.
+- One pinned Home per window, always the first tab, with a pin where the
+  "x" would be. It does not close. "+" and Ctrl+T on a session tab open a
+  "New tab" (an ordinary Home that closes) after the sessions, and
+  connecting from it turns that tab into the session. A window opened
+  from the command line or a .vnc file also gets its Home behind the
+  session.
+- Customize Home: right-click Home, or use Settings > Appearance >
+  Customize, to hide Favorites, Recent connections, the status bar and the
+  Favorites, Recent and Listening Mode entries of the side panel.
+- Favorites can be reordered by dragging a card, with Alt+arrows or from
+  the card menu. The filter menu sorts by custom order, name or last
+  connection.
+- The address field of Home also searches: what you type filters the
+  favorites and the recent connections by nickname, name or address.
+  Enter still connects to the typed address.
+- New file transfer. The old TightVNC window is replaced by a two-pane
+  file manager in the FarSightVNC style: "This PC" and "Remote PC" side by
+  side, a path bar with clickable folders (click its empty part, or
+  Ctrl+L, to type a path), back, up, refresh and new folder buttons, Name,
+  Size and Modified columns that sort, Windows icons, several items at a
+  time, dragging from one side to the other (and from Explorer to the
+  remote pane), a context menu with icons and the Send and Receive arrows
+  in the middle. Transfers go into a list below and run one after the
+  other, each with its progress, speed, time left, a cancel button and the
+  errors of the server. Keyboard: Tab switches sides, Enter opens,
+  Backspace goes up, F2 renames, F5 refreshes, Del deletes (it asks
+  first), Ctrl+Right sends and Ctrl+Left receives. The protocol is the
+  same, so it works with the TightVNC servers you already have.
+- Tabs between windows, as in a browser. Drag a session tab out of the
+  tab bar (or choose "Move to new window" in the tab menu) and it becomes
+  a window of its own, with its own Home. Drag it onto the tab bar of
+  another window, or use "Move to window", to join that window. The
+  session does not reconnect: the connection, the clipboard and the
+  keyboard carry on. "Merge this window into" moves every tab to another
+  window; the extra Home is removed and the target keeps its own.
+- Tab groups. In the tab menu: "Add to new group", "Add to group" and
+  "Remove from group". A group has a name and a color. Click the group
+  label to collapse or expand it; right-click it to rename it, change its
+  color, move the group to a new window, ungroup it or close it. Home and
+  pinned tabs are never grouped. Groups are not kept for the next time
+  the program starts.
 
 
 CHANGES IN v1.12.0
