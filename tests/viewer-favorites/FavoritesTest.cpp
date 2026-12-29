@@ -68,6 +68,8 @@ void testShellShortcuts(void (*check)(bool, const char *));
 void testHostAddress(void (*check)(bool, const char *));
 // HostMetadataTest.cpp.
 void testHostMetadata(void (*check)(bool, const char *));
+// TabGroupsTest.cpp.
+void testTabGroups(void (*check)(bool, const char *));
 // FileTransferTextTest.cpp.
 void testFileTransferText(void (*check)(bool, const char *));
 // OnlineProbeTest.cpp.
@@ -388,6 +390,7 @@ int main()
   testUiText(check);
   testLatencyDisplay(check);
   testFileTransferText(check);
+  testTabGroups(check);
   printf("viewer-favorites-test: %d passed, %d failed\n", g_passed, g_failed);
   return g_failed == 0 ? 0 : 1;
 }
