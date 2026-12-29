@@ -26,6 +26,8 @@
 // Modified for FarSightVNC on 2026-12-24: pinned tabs (Home, the pinned
 // sessions, the other sessions) and the stored list of pinned tabs
 // (viewer/shell/PinnedTabs.h).
+// Modified for FarSightVNC on 2026-12-28: the pinned Home and new-tab Home pages
+// (TabKind::PinnedHome, TabKind::NewTabHome) and normalizePinnedHome().
 
 #include "viewer/shell/TabModel.h"
 #include "viewer/shell/TabPlacement.h"
@@ -195,22 +197,41 @@ size_t indexOf(const Shell &shell, char name)
   return Shell::npos;
 }
 
-// What ShellWindow::newTab() (Ctrl+T, "+") does.
+bool isHomeKind(TabKind kind)
+{
+  return kind == TabKind::PinnedHome || kind == TabKind::NewTabHome;
+}
+
+// What ShellWindow::newTab() (Ctrl+T, "+") does: nothing more on a Home tab
+// (its address field takes the focus); else a new-tab Home 'N' after the
+// sessions, or the pinned Home when the window has none.
 void newTab(Shell *shell)
 {
-  size_t home = indexOf(*shell, 'H');
-  if (home == Shell::npos) {
-    open(shell, 'H', TabKind::Home);
+  ShellTabStub *active = shell->active();
+  if (active != 0 && isHomeKind(active->kind)) {
+    return;
+  }
+  if (indexOf(*shell, 'H') == Shell::npos) {
+    open(shell, 'H', TabKind::PinnedHome);
   } else {
-    shell->activate(home);
+    open(shell, 'N', TabKind::NewTabHome);
   }
 }
 
-// A connection from the Home page: the Home tab is the active one.
+// A connection from the pinned Home: the Home tab is the active one and the
+// session opens in a tab of its own.
 void connectFromHome(Shell *shell, char name)
 {
   shell->activate(indexOf(*shell, 'H'));
   open(shell, name, TabKind::Session);
+}
+
+// A connection from the active new-tab Home (ShellWindow::homeConnectTabId()):
+// the session takes its place.
+void connectInPlace(Shell *shell, char name)
+{
+  size_t index = shell->activeIndex();
+  shell->replace(index, std::unique_ptr<ShellTabStub>(new ShellTabStub(name, TabKind::Session)));
 }
 
 std::string names(const Shell &shell)
@@ -229,7 +250,7 @@ size_t homeCount(const Shell &shell)
 {
   size_t count = 0;
   for (size_t i = 0; i < shell.size(); i++) {
-    count += shell.at(i)->kind == TabKind::Home ? 1 : 0;
+    count += shell.at(i)->kind == TabKind::PinnedHome ? 1 : 0;
   }
   return count;
 }
@@ -240,75 +261,183 @@ size_t homeCount(const Shell &shell)
 void testTabOrder(void (*check)(bool, const char *))
 {
   std::vector<TabKind> none;
-  check(fsv::shell::newTabIndex(none, TabKind::Home, 0) == 0, "Home in an empty shell is the first tab");
+  check(fsv::shell::newTabIndex(none, TabKind::PinnedHome, 0) == 0, "Home in an empty shell is the first tab");
   check(fsv::shell::newTabIndex(none, TabKind::Session, 0) == 0, "a session in an empty shell is the first tab");
   check(fsv::shell::newTabIndex(none, TabKind::Page, 0) == 0, "a page in an empty shell is the first tab");
 
   // The report: Home + client + Home + client. Each connection from Home (the
   // address field, a card, a recent row) opens a tab after the sessions.
   Shell shell;
-  open(&shell, 'H', TabKind::Home);
+  open(&shell, 'H', TabKind::PinnedHome);
   connectFromHome(&shell, '1');
   check(names(shell) == " H [1]", "first connection after Home");
   connectFromHome(&shell, '2');
   connectFromHome(&shell, '3');
   check(names(shell) == " H  1  2 [3]", "connections from Home open in order after the sessions");
-  // Ctrl+T or "+" on a session: the one Home tab, never a second one.
+  // Ctrl+T or "+" on a session: a new-tab Home after the sessions, never a
+  // second pinned Home.
   newTab(&shell);
-  check(names(shell) == "[H] 1  2  3 " && homeCount(shell) == 1, "Ctrl+T shows the existing Home tab");
-  connectFromHome(&shell, '4');
-  check(names(shell) == " H  1  2  3 [4]", "a connection after Ctrl+T goes after the last session");
+  check(names(shell) == " H  1  2  3 [N]" && homeCount(shell) == 1, "Ctrl+T on a session opens a new-tab Home last");
+  newTab(&shell);
+  check(names(shell) == " H  1  2  3 [N]", "Ctrl+T on a new-tab Home only focuses its field");
+  // Connecting from the new-tab Home: the tab becomes the session.
+  connectInPlace(&shell, '4');
+  check(names(shell) == " H  1  2  3 [4]" && homeCount(shell) == 1, "a new-tab Home becomes its session");
+  // Ctrl+T on the pinned Home changes nothing; a connection from it goes last.
+  shell.activate(0);
+  newTab(&shell);
+  check(names(shell) == "[H] 1  2  3  4 ", "Ctrl+T on the pinned Home only focuses its field");
+  connectFromHome(&shell, '5');
+  check(names(shell) == " H  1  2  3  4 [5]", "a connection from the pinned Home goes after the last session");
   // A connection that arrives while a session in the middle is active (an
   // incoming connection, a .vnc opened in this window) also goes last.
   shell.activate(1);
-  open(&shell, '5', TabKind::Session);
-  check(names(shell) == " H  1  2  3  4 [5]", "a session opened from another session goes last");
+  open(&shell, '6', TabKind::Session);
+  check(names(shell) == " H  1  2  3  4  5 [6]", "a session opened from another session goes last");
 
   // Settings stays where it opens (after the active tab); sessions keep their
   // order and never go after Home a second time.
   shell.activate(2);
   open(&shell, 'S', TabKind::Page);
-  check(names(shell) == " H  1  2 [S] 3  4  5 ", "Settings opens after the active tab");
-  connectFromHome(&shell, '6');
-  check(names(shell) == " H  1  2  S  3  4  5 [6]", "a connection with Settings open goes after the last session");
-  check(homeCount(shell) == 1 && shell.at(0)->kind == TabKind::Home, "one Home tab, first");
+  check(names(shell) == " H  1  2 [S] 3  4  5  6 ", "Settings opens after the active tab");
+  connectFromHome(&shell, '7');
+  check(names(shell) == " H  1  2  S  3  4  5  6 [7]", "a connection with Settings open goes after the last session");
+  // A new-tab Home opened from Settings also goes after the sessions.
+  shell.activate(indexOf(shell, 'S'));
+  newTab(&shell);
+  check(names(shell) == " H  1  2  S  3  4  5  6  7 [N]", "a new-tab Home from Settings goes after the sessions");
+  shell.remove(shell.activeIndex());
+  check(homeCount(shell) == 1 && shell.at(0)->kind == TabKind::PinnedHome, "one pinned Home, first");
 
   // A session that ends while Home is there leaves its tab (TabClosePolicy):
   // the order of the others does not change.
+  shell.activate(indexOf(shell, '7'));
   shell.remove(indexOf(shell, '3'));
-  check(names(shell) == " H  1  2  S  4  5 [6]", "an ended session leaves its place");
+  check(names(shell) == " H  1  2  S  4  5  6 [7]", "an ended session leaves its place");
   // A reconnection keeps the place of the session (TabModel::replace).
-  shell.replace(indexOf(shell, '1'), std::unique_ptr<ShellTabStub>(new ShellTabStub('7', TabKind::Session)));
-  check(names(shell) == " H  7  2  S  4  5 [6]", "a reconnected session keeps its place");
+  shell.replace(indexOf(shell, '1'), std::unique_ptr<ShellTabStub>(new ShellTabStub('8', TabKind::Session)));
+  check(names(shell) == " H  8  2  S  4  5  6 [7]", "a reconnected session keeps its place");
 
-  // The user closed the Home tab: Ctrl+T brings it back first.
-  shell.remove(0);
-  check(homeCount(shell) == 0, "Home closed");
-  newTab(&shell);
-  check(names(shell) == "[H] 7  2  S  4  5  6 " && homeCount(shell) == 1, "Ctrl+T adds Home back as the first tab");
-
-  // A session opened from the command line or a .vnc file has a shell of its
-  // own without Home; Home comes first when the user asks for it.
+  // A session opened from the command line or a .vnc file: its window adds
+  // the pinned Home in front of it (ShellWindow::addMissingPinnedHome()).
   Shell commandLine;
   open(&commandLine, '1', TabKind::Session);
   check(names(commandLine) == "[1]", "a command line session alone");
-  newTab(&commandLine);
-  check(names(commandLine) == "[H] 1 ", "Ctrl+T in a command line shell puts Home first");
+  commandLine.insert(0, std::unique_ptr<ShellTabStub>(new ShellTabStub('H', TabKind::PinnedHome)));
+  commandLine.activate(1);
+  check(names(commandLine) == " H [1]", "the pinned Home goes first, the session stays active");
   connectFromHome(&commandLine, '2');
   check(names(commandLine) == " H  1 [2]", "then sessions follow in order");
 
   // The last session ends by itself in a shell without Home: the tab becomes
-  // the Home tab (ShellWindow::frameSessionEnded()) and moves to the front.
+  // the pinned Home (ShellWindow::frameSessionEnded()) and moves to the front.
   Shell lone;
   open(&lone, '1', TabKind::Session);
   open(&lone, 'S', TabKind::Page);
   lone.move(1, 0);
   check(names(lone) == "[S] 1 ", "Settings before the only session");
-  lone.replace(1, std::unique_ptr<ShellTabStub>(new ShellTabStub('H', TabKind::Home)));
+  lone.replace(1, std::unique_ptr<ShellTabStub>(new ShellTabStub('H', TabKind::PinnedHome)));
   lone.move(1, 0);
   check(names(lone) == " H [S]" && homeCount(lone) == 1, "an ended session turns into the one Home tab, first");
 }
 
+namespace {
+
+// A tab for normalizePinnedHome(): its kind and its age (the id its window
+// gave it; the smaller, the older).
+struct AgedTab
+{
+  AgedTab(char name, TabKind kind, unsigned age) : name(name), kind(kind), age(age) {}
+  char name;
+  TabKind kind;
+  unsigned age;
+};
+
+typedef fsv::shell::TabModel<AgedTab> AgedShell;
+
+std::string agedNames(const AgedShell &shell)
+{
+  std::string text;
+  for (size_t i = 0; i < shell.size(); i++) {
+    bool active = i == shell.activeIndex();
+    text += active ? '[' : ' ';
+    text += shell.at(i)->name;
+    text += active ? ']' : ' ';
+  }
+  return text;
+}
+
+std::vector<std::unique_ptr<AgedTab>> normalize(AgedShell *shell)
+{
+  return fsv::shell::normalizePinnedHome(
+    *shell, [](const AgedTab &tab) { return tab.kind == TabKind::PinnedHome; },
+    [](const AgedTab &tab) { return tab.age; });
+}
+
+void addAged(AgedShell *shell, char name, TabKind kind, unsigned age)
+{
+  shell->insert(shell->size(), std::unique_ptr<AgedTab>(new AgedTab(name, kind, age)));
+}
+
+}
+
+// Called by main() of FavoritesTest.cpp with its check().
+void testPinnedHomeInvariant(void (*check)(bool, const char *))
+{
+  // Nothing to do: one pinned Home, first.
+  AgedShell one;
+  addAged(&one, 'H', TabKind::PinnedHome, 1);
+  addAged(&one, '1', TabKind::Session, 2);
+  check(normalize(&one).empty() && agedNames(one) == " H [1]", "one pinned Home first: unchanged");
+
+  // No pinned Home: unchanged (the window adds one itself).
+  AgedShell none;
+  addAged(&none, '1', TabKind::Session, 1);
+  addAged(&none, 'N', TabKind::NewTabHome, 2);
+  check(normalize(&none).empty() && agedNames(none) == " 1 [N]", "no pinned Home: unchanged");
+
+  // One pinned Home that is not first moves to the front; the active tab stays.
+  AgedShell moved;
+  addAged(&moved, '1', TabKind::Session, 2);
+  addAged(&moved, 'H', TabKind::PinnedHome, 1);
+  addAged(&moved, '2', TabKind::Session, 3);
+  check(normalize(&moved).empty() && agedNames(moved) == " H  1 [2]", "the pinned Home moves to index 0");
+
+  // Two windows joined (part 2: a detached window coming back): the native,
+  // oldest Home stays first, the newer one goes; sessions keep their order.
+  AgedShell joined;
+  addAged(&joined, 'H', TabKind::PinnedHome, 1);
+  addAged(&joined, '1', TabKind::Session, 2);
+  addAged(&joined, 'J', TabKind::PinnedHome, 7);
+  addAged(&joined, '2', TabKind::Session, 8);
+  std::vector<std::unique_ptr<AgedTab>> gone = normalize(&joined);
+  check(gone.size() == 1 && gone[0]->name == 'J', "the newer pinned Home is removed and returned");
+  check(agedNames(joined) == " H  1 [2]", "the oldest pinned Home stays first, the active tab stays");
+
+  // The older Home came in second: it is the one kept, moved to the front.
+  AgedShell older;
+  addAged(&older, 'J', TabKind::PinnedHome, 9);
+  addAged(&older, '1', TabKind::Session, 10);
+  addAged(&older, 'H', TabKind::PinnedHome, 3);
+  addAged(&older, '2', TabKind::Session, 4);
+  older.activate(0);
+  gone = normalize(&older);
+  check(gone.size() == 1 && gone[0]->name == 'J', "the most recent Home goes even when it is first");
+  check(agedNames(older) == "[H] 1  2 ", "the removed Home was active: the kept Home becomes active");
+
+  // Three pinned Home pages: the two newer ones go, most recent first.
+  AgedShell three;
+  addAged(&three, 'A', TabKind::PinnedHome, 5);
+  addAged(&three, 'B', TabKind::PinnedHome, 2);
+  addAged(&three, 'N', TabKind::NewTabHome, 6);
+  addAged(&three, 'C', TabKind::PinnedHome, 8);
+  three.activate(1);
+  gone = normalize(&three);
+  check(gone.size() == 2 && gone[0]->name == 'C' && gone[1]->name == 'A',
+        "every extra pinned Home goes, the most recent first");
+  check(agedNames(three) == "[B] N " && three.at(0)->kind == TabKind::PinnedHome,
+        "exactly one pinned Home is left, first and active; a new-tab Home stays");
+}
 namespace {
 
 // What ShellWindow::togglePin() does: the kind changes, then the tab moves.
@@ -331,7 +460,7 @@ bool pinnedFirst(const Shell &shell)
   bool unpinnedSeen = false;
   for (size_t i = 0; i < shell.size(); i++) {
     TabKind kind = shell.at(i)->kind;
-    if (kind == TabKind::Home && i != 0) {
+    if (kind == TabKind::PinnedHome && i != 0) {
       return false;
     }
     if (kind == TabKind::PinnedSession && unpinnedSeen) {
@@ -353,7 +482,7 @@ void testTabPins(void (*check)(bool, const char *))
   check(fsv::shell::pinTargetIndex(empty, 0) == 0, "pinning nothing changes nothing");
 
   Shell shell;
-  open(&shell, 'H', TabKind::Home);
+  open(&shell, 'H', TabKind::PinnedHome);
   connectFromHome(&shell, '1');
   connectFromHome(&shell, '2');
   connectFromHome(&shell, '3');

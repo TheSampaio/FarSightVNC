@@ -81,6 +81,7 @@ void testReconnectPromptState(void (*check)(bool, const char *));
 void testUiText(void (*check)(bool, const char *));
 void testLatencyDisplay(void (*check)(bool, const char *));
 void testTabPins(void (*check)(bool, const char *));
+void testPinnedHomeInvariant(void (*check)(bool, const char *));
 
 namespace {
 
@@ -365,6 +366,7 @@ int main()
   testTabModel(check);
   testTabOrder(check);
   testTabPins(check);
+  testPinnedHomeInvariant(check);
   testTabStripLayout(check);
   testFrameGeometry(check);
   testHostKey(check);

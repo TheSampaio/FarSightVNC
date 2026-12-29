@@ -27,6 +27,7 @@
 // Modified for FarSightVNC on 2026-12-24: theme button of the title bar (toggleTheme()).
 // Modified for FarSightVNC on 2026-12-24: the theme button can be hidden (right click on it, the system menu, Settings).
 // Modified for FarSightVNC on 2026-12-24: pinned tabs (tab menu, compact tabs after Home, kept for the next start as placeholders).
+// Modified for FarSightVNC on 2026-12-28: one pinned Home per window (pin icon, never closed); "+" and Ctrl+T open a new-tab Home that the session replaces.
 //
 
 #include "ShellWindow.h"
@@ -762,12 +763,18 @@ void ShellWindow::showTabMenu(size_t index, POINT screenPoint)
   if (menu == 0) {
     return;
   }
-  if (canPin) {
-    AppendMenuW(menu, MF_STRING, kTabMenuPin, tr(pinned ? T::TabMenuUnpin : T::TabMenuPin));
-    AppendMenuW(menu, MF_SEPARATOR, 0, 0);
+  if (tab->isPinnedHome()) {
+    // The Home of the window is pinned for good: its state, nothing to do.
+    AppendMenuW(menu, MF_STRING | MF_GRAYED, kTabMenuPin, tr(T::TabMenuPinnedHome));
+  } else {
+    if (canPin) {
+      AppendMenuW(menu, MF_STRING, kTabMenuPin, tr(pinned ? T::TabMenuUnpin : T::TabMenuPin));
+      AppendMenuW(menu, MF_SEPARATOR, 0, 0);
+    }
+    AppendMenuW(menu, MF_STRING, kTabMenuClose, tr(T::TabMenuClose));
   }
-  AppendMenuW(menu, MF_STRING, kTabMenuClose, tr(T::TabMenuClose));
   MenuIcons icons(m_chrome.getDpi());
+  // The pinned Home is never isPinned() (only sessions are): it shows the pin.
   icons.set(menu, kTabMenuPin, pinned ? IDR_LUCIDE_PIN_OFF : IDR_LUCIDE_PIN);
   icons.set(menu, kTabMenuClose, IDR_LUCIDE_X);
   m_titleBar.setHover(TITLE_BAR_NONE);
@@ -1125,6 +1132,7 @@ void ShellWindow::insertTab(std::unique_ptr<ShellTab> tab, unsigned replaceId)
     // The index first: the tab is moved into insert().
     size_t at = fsv::shell::newTabIndex(kinds, tabKind(tab.get()), m_tabs.activeIndex());
     m_tabs.insert(at, std::move(tab));
+    addMissingPinnedHome();
     presentActive(old, true);
     return;
   }
@@ -1271,16 +1279,53 @@ bool ShellWindow::isFrameOwner(const ShellTab *tab) const
          (m_tabs.size() == 1 || !IsWindowVisible(m_hWnd));
 }
 
+std::unique_ptr<HomeTab> ShellWindow::makeHome(bool pinned)
+{
+  std::unique_ptr<HomeTab> home(new HomeTab(m_hWnd, m_home, pinned));
+  home->setTitles(StringStorage(WindowNames::TVN_WINDOW_TITLE_NAME),
+                  pinned ? toWide(kHomeTitle) : std::wstring(tr(T::TabNewTab)));
+  return home;
+}
+
 void ShellWindow::showHome()
 {
   if (m_hWnd == 0) {
     return;
   }
-  std::unique_ptr<HomeTab> home(new HomeTab(m_hWnd, m_home));
-  home->setTitles(StringStorage(WindowNames::TVN_WINDOW_TITLE_NAME), toWide(kHomeTitle));
-  insertTab(std::move(home), 0);
+  // One pinned Home per window: shown again when it is there.
+  size_t home = homeIndex();
+  if (home != TabModel::npos) {
+    activateTab(home);
+  } else {
+    insertTab(makeHome(true), 0);
+  }
   showFrame();
   InvalidateRect(m_hWnd, 0, FALSE);
+}
+
+void ShellWindow::addMissingPinnedHome()
+{
+  // A window that starts with a session (command line, .vnc file, incoming
+  // connection) gets its pinned Home too, behind the active tab.
+  if (m_hWnd == 0 || homeIndex() != TabModel::npos || m_tabs.empty()) {
+    return;
+  }
+  ShellTab *active = m_tabs.active();
+  std::unique_ptr<HomeTab> home = makeHome(true);
+  home->setId(m_nextTabId++);
+  HWND view = home->viewHwnd();
+  m_tabs.insert(0, std::move(home));
+  m_tabs.activate(m_tabs.indexOf(active));
+  if (view != 0) {
+    ShowWindow(view, SW_HIDE);
+  }
+}
+
+unsigned ShellWindow::homeConnectTabId() const
+{
+  // A new-tab Home becomes the session it connects to; the pinned Home stays.
+  const ShellTab *tab = m_tabs.active();
+  return tab != 0 && tab->isHome() && !tab->isPinnedHome() ? tab->id() : 0;
 }
 
 bool ShellWindow::hasTab(unsigned id) const
@@ -1291,7 +1336,7 @@ bool ShellWindow::hasTab(unsigned id) const
 size_t ShellWindow::homeIndex() const
 {
   for (size_t i = 0; i < m_tabs.size(); i++) {
-    if (m_tabs.at(i)->isHome()) {
+    if (m_tabs.at(i)->isPinnedHome()) {
       return i;
     }
   }
@@ -1301,7 +1346,7 @@ size_t ShellWindow::homeIndex() const
 fsv::shell::TabKind ShellWindow::tabKind(const ShellTab *tab) const
 {
   if (tab->isHome()) {
-    return fsv::shell::TabKind::Home;
+    return tab->isPinnedHome() ? fsv::shell::TabKind::PinnedHome : fsv::shell::TabKind::NewTabHome;
   }
   // Like sessionCount(): every tab but Home and Settings holds a session
   // (a session tab, or a session waiting for its reconnection), or the place
@@ -1333,14 +1378,22 @@ void ShellWindow::onAppStateChanged()
 
 void ShellWindow::newTab()
 {
-  // There is exactly one Home tab: Ctrl+T and "+" show it, and add one only
-  // when the user closed it.
-  size_t home = homeIndex();
-  if (home == TabModel::npos) {
-    showHome();
+  // "+" and Ctrl+T: on a Home tab (the pinned one or a new-tab Home) the
+  // address field takes the focus; elsewhere a new-tab Home opens after the
+  // sessions, ready for an address.
+  ShellTab *active = m_tabs.active();
+  if (active == 0 || m_hWnd == 0) {
     return;
   }
-  activateTab(home);
+  if (!active->isHome()) {
+    std::unique_ptr<HomeTab> home = makeHome(homeIndex() == TabModel::npos);
+    insertTab(std::move(home), 0);
+    showFrame();
+    active = m_tabs.active();
+  }
+  if (active != 0 && active->isHome()) {
+    static_cast<HomeTab *>(active)->focusAddress();
+  }
 }
 
 void ShellWindow::activateTab(size_t index)
@@ -1381,7 +1434,8 @@ void ShellWindow::closeTab(size_t index)
   if (tab == 0) {
     return;
   }
-  if (tab->isClosing()) {
+  // The pinned Home of the window never closes (Ctrl+W, the middle button).
+  if (tab->isClosing() || tab->isPinnedHome()) {
     return;
   }
   tab->setClosing(true);
@@ -1468,19 +1522,26 @@ void ShellWindow::refreshTabBar()
   std::vector<std::wstring> titles;
   std::vector<int> icons;
   std::vector<bool> pinned;
+  std::vector<bool> locked;
   for (size_t i = 0; i < m_tabs.size(); i++) {
     const ShellTab *tab = m_tabs.at(i);
     std::wstring title = tab->tabTitle();
     if (title.empty()) {
       title = toWide(tab->windowTitle().getString());
     }
+    // A new-tab Home follows the language of the interface.
+    if (tab->isHome() && !tab->isPinnedHome()) {
+      title = tr(T::TabNewTab);
+    }
     titles.push_back(title);
     icons.push_back(tab->isHome() ? TAB_ICON_APP
                     : tab == m_settings ? TAB_ICON_SETTINGS
                     : tab->isPlaceholder() ? TAB_ICON_IDLE : TAB_ICON_SESSION);
     pinned.push_back(tab->isPinned());
+    // The pinned Home: its pin instead of the close button.
+    locked.push_back(tab->isPinnedHome());
   }
-  m_titleBar.setTabs(titles, icons, pinned, m_tabs.empty() ? 0 : m_tabs.activeIndex());
+  m_titleBar.setTabs(titles, icons, pinned, locked, m_tabs.empty() ? 0 : m_tabs.activeIndex());
   updateTooltipRect();
   updateTabTooltip();
   invalidateTitleBar();
@@ -1832,9 +1893,10 @@ void ShellWindow::frameSessionEnded(const ShellTab *tab, bool reconnecting)
   if (active && m_isFullscreen) {
     exitFullscreen();
   }
-  std::unique_ptr<HomeTab> home(new HomeTab(m_hWnd, m_home));
+  // Only without a pinned Home (a session leaves its tab when there is one):
+  // this tab becomes it.
+  std::unique_ptr<HomeTab> home = makeHome(true);
   home->setId(ended->id());
-  home->setTitles(StringStorage(WindowNames::TVN_WINDOW_TITLE_NAME), toWide(kHomeTitle));
   ShellTab *shown = home.get();
   retireTab(m_tabs.replace(index, std::move(home)));
   // It is the only Home tab (a session leaves its tab when there is one), and

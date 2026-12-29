@@ -21,6 +21,7 @@
 // Modified for FarSightVNC on 2026-12-23: an icon in every tab (the logo on Home), every tab shows its close button, no logo at the left.
 // Modified for FarSightVNC on 2026-12-24: theme button (sun/moon) before the minimize button.
 // Modified for FarSightVNC on 2026-12-24: pinned tabs are compact (icon only, no close button).
+// Modified for FarSightVNC on 2026-12-28: locked tabs (the pinned Home) show a pin instead of the close button.
 //
 
 #ifndef _TITLE_BAR_H_
@@ -95,9 +96,11 @@ public:
 
   // The tabs (their titles and icons, one TitleBarTabIcon each), which ones
   // are pinned (compact: the icon only, no close button; the title is the
-  // tooltip) and the active one; lays the strip out again.
+  // tooltip), which ones are locked (the pinned Home: a pin in the place of
+  // the close button, which cannot close it) and the active one; lays the
+  // strip out again.
   void setTabs(const std::vector<std::wstring> &titles, const std::vector<int> &icons,
-               const std::vector<bool> &pinned, size_t active);
+               const std::vector<bool> &pinned, const std::vector<bool> &locked, size_t active);
   // Hover and pressed parts (tab: the tab of a TITLE_BAR_TAB or
   // TITLE_BAR_TAB_CLOSE part); the setters return true when the state
   // changed (the bar must be repainted).
@@ -140,6 +143,7 @@ private:
   std::vector<std::wstring> m_titles;
   std::vector<int> m_icons;
   std::vector<bool> m_pinned;
+  std::vector<bool> m_locked;
   size_t m_activeTab;
   TitleBarPart m_hover;
   size_t m_hoverTab;

@@ -1972,6 +1972,19 @@ void HomePage::activate(int item)
   }
 }
 
+void HomePage::focusAddress()
+{
+  if (m_hwnd == 0) {
+    return;
+  }
+  // The address field is on the Home view; showView() focuses it.
+  showView(VIEW_HOME, false);
+  if (m_edit != 0) {
+    SetFocus(m_edit);
+    SendMessage(m_edit, EM_SETSEL, 0, -1);
+  }
+}
+
 std::wstring HomePage::windowText(HWND hwnd)
 {
   if (hwnd == 0) {

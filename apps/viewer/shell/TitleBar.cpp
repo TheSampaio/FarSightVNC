@@ -22,6 +22,7 @@
 // Modified for FarSightVNC on 2026-12-23: the logo moves into the Home tab; session and Settings tabs have a Lucide icon; every tab shows its close button.
 // Modified for FarSightVNC on 2026-12-24: theme button (Lucide sun/moon) before the minimize button.
 // Modified for FarSightVNC on 2026-12-24: pinned tabs are compact (icon only, no close button).
+// Modified for FarSightVNC on 2026-12-28: locked tabs (the pinned Home) show a pin instead of the close button.
 //
 
 #include "TitleBar.h"
@@ -48,6 +49,8 @@ const float kTabVerticalMargin = 5.0f;
 const float kCaptionGlyphSize = 10.0f;
 const float kNewTabIconSize = 16.0f;
 const float kCloseIconSize = 12.0f;
+// The pin of the pinned Home, where the close button of other tabs is.
+const float kPinIconSize = 13.0f;
 
 // Codepoints of Segoe Fluent Icons / Segoe MDL2 Assets. The icon phase
 // replaces them with Lucide icons.
@@ -143,13 +146,16 @@ void TitleBar::layoutTabs()
 }
 
 void TitleBar::setTabs(const std::vector<std::wstring> &titles, const std::vector<int> &icons,
-                      const std::vector<bool> &pinned, size_t active)
+                      const std::vector<bool> &pinned, const std::vector<bool> &locked,
+                      size_t active)
 {
   m_titles = titles;
   m_icons = icons;
   m_icons.resize(m_titles.size(), TAB_ICON_SESSION);
   m_pinned = pinned;
   m_pinned.resize(m_titles.size(), false);
+  m_locked = locked;
+  m_locked.resize(m_titles.size(), false);
   m_activeTab = active;
   if (m_hoverTab != kNoTab && m_hoverTab >= m_titles.size()) {
     m_hoverTab = kNoTab;
@@ -206,7 +212,9 @@ TitleBarPart TitleBar::hitTest(float x, float y, size_t *tab) const
     if (tab != 0) {
       *tab = index;
     }
-    return m_tabs.isOnClose(index, x, y) ? TITLE_BAR_TAB_CLOSE : TITLE_BAR_TAB;
+    // The pin of a locked tab is no button: a click there opens the tab.
+    bool locked = index < m_locked.size() && m_locked[index];
+    return !locked && m_tabs.isOnClose(index, x, y) ? TITLE_BAR_TAB_CLOSE : TITLE_BAR_TAB;
   }
   if (contains(m_tabs.newTabSlot(), x, y)) {
     return TITLE_BAR_NEW_TAB;
@@ -415,8 +423,16 @@ void TitleBar::paintTab(ChromeRenderer *renderer, size_t index, bool active, flo
     renderer->drawText(m_titles[index].c_str(), label, text, theme.fontSizeSmall + 1.0f);
   }
   // Close button, on every tab: its background follows its own hover and
-  // pressed state.
+  // pressed state. A locked tab (the pinned Home) shows a small muted pin
+  // there instead, with no hover: it says the tab stays.
   D2D1_RECT_F close = m_tabs.closeButton(index);
+  if (index < m_locked.size() && m_locked[index]) {
+    float pinX = (close.left + close.right) / 2.0f;
+    float pinHalf = kPinIconSize / 2.0f;
+    D2D1_RECT_F pin = D2D1::RectF(pinX - pinHalf, cy - pinHalf, pinX + pinHalf, cy + pinHalf);
+    renderer->drawSvgIcon(IDR_LUCIDE_PIN, pin, theme.mutedText);
+    return;
+  }
   bool overClose = hovered && m_hover == TITLE_BAR_TAB_CLOSE;
   bool pressedClose = m_pressed == TITLE_BAR_TAB_CLOSE && m_pressedTab == index;
   if (pressedClose && overClose) {

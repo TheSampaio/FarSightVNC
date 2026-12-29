@@ -94,6 +94,9 @@ public:
   void setDpi(UINT dpi);
   // Reloads the hosts and repaints (listening mode, favorites, history).
   void refresh();
+  // Shows the Home view and gives the address field the focus, its text
+  // selected ("+" and Ctrl+T on a Home tab).
+  void focusAddress();
 
 private:
   HomePage(const HomePage &);

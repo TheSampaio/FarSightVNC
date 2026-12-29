@@ -396,6 +396,10 @@ enum class T : unsigned
   UpdCheckingMessage,
   UpdLatest,
 
+  // Home tabs (ShellWindow.cpp)
+  TabNewTab,
+  TabMenuPinnedHome,
+
   Count
 };
 
@@ -955,6 +959,13 @@ inline constexpr TextEntry kTexts[] = {
   { T::UpdLatest,
     L"FarSightVNC %s is the latest version for the %s channel.",
     L"O FarSightVNC %s é a versão mais recente do canal %s." },
+  // Home tabs (ShellWindow.cpp)
+  { T::TabNewTab,
+    L"New tab",
+    L"Nova aba" },
+  { T::TabMenuPinnedHome,
+    L"Pinned",
+    L"Fixada" },
 };
 // clang-format on
 

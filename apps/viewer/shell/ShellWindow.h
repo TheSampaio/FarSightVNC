@@ -20,6 +20,7 @@
 // Modified for FarSightVNC on 2026-11-22: the tabs are an fsv::shell::TabModel (any number of tabs, active index).
 // Modified for FarSightVNC on 2026-11-23: browser-style tabs (title bar tab strip, per-tab activation, closing and reconnection).
 // Modified for FarSightVNC on 2026-11-23: tab keyboard shortcuts (onShortcutKey()).
+// Modified for FarSightVNC on 2026-12-28: one pinned Home per window, new-tab Home pages (newTab(), homeConnectTabId()).
 //
 
 #ifndef _SHELL_WINDOW_H_
@@ -43,6 +44,7 @@
 #include <memory>
 #include <vector>
 
+class HomeTab;
 class ViewerInstance;
 
 // Tabs of a shell window and the active one.
@@ -73,8 +75,13 @@ public:
   SessionTab *beginSessionTab(unsigned replaceId = 0);
   // Shows the session of instance in tab, which beginSessionTab() returned.
   void attachSession(SessionTab *tab, ViewerInstance *instance);
-  // Adds and activates a Home tab, opening the frame if necessary.
+  // Shows the pinned Home of the window (adds it when there is none, as the
+  // first tab), opening the frame if necessary.
   void showHome();
+  // The id of the tab a connection from the Home page replaces: the active
+  // tab when it is a new-tab Home, else 0 (the pinned Home stays, the
+  // session opens in a tab of its own).
+  unsigned homeConnectTabId() const;
   // The shell has a tab with this id.
   bool hasTab(unsigned id) const;
   // Live sessions and sessions waiting to reconnect.
@@ -105,7 +112,8 @@ public:
   // Opens or activates the Settings tab and selects its section.
   void openSettings(SettingsSectionId section);
 
-  // Tab commands (title bar, keyboard shortcuts).
+  // Tab commands (title bar, keyboard shortcuts). newTab() ("+", Ctrl+T): on
+  // a Home tab its address field; else a new-tab Home after the sessions.
   void newTab();
   void activateTab(size_t index);
   void activateNextTab();
@@ -158,8 +166,12 @@ private:
   // active one, or the frame has no other tab, or was never shown.
   bool isFrameOwner(const ShellTab *tab) const;
   size_t indexOfId(unsigned id) const;
-  // Index of the Home tab, TabModel::npos without one.
+  // Index of the pinned Home, TabModel::npos without one.
   size_t homeIndex() const;
+  // A Home tab: the pinned Home of the window or a new-tab Home.
+  std::unique_ptr<HomeTab> makeHome(bool pinned);
+  // Adds the pinned Home, not active, when the window has tabs but no Home.
+  void addMissingPinnedHome();
   // Where tab goes in the order of the tabs (TabPlacement.h).
   fsv::shell::TabKind tabKind(const ShellTab *tab) const;
   // Adds tab in its place (newTabIndex()) and shows it, or puts it in the place of

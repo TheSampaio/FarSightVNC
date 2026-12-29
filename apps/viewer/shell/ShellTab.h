@@ -19,6 +19,7 @@
 // Modified for FarSightVNC on 2026-11-23: a tab keeps its titles and knows whether the user is closing it; isHome(), sessionMenu().
 // Modified for FarSightVNC on 2026-12-05: takesTabShortcuts().
 // Modified for FarSightVNC on 2026-12-24: pinned tabs (isPinned(), isPlaceholder(), connectionHost()).
+// Modified for FarSightVNC on 2026-12-28: isPinnedHome().
 //
 
 #ifndef _SHELL_TAB_H_
@@ -46,8 +47,11 @@ public:
   void setId(unsigned id) { m_id = id; }
   // The tab as a session tab, or 0 when it is not one.
   virtual SessionTab *asSession() { return 0; }
-  // The tab is the Home page.
+  // The tab is a Home page: the pinned Home of the window or a new-tab Home.
   virtual bool isHome() const { return false; }
+  // The tab is the pinned Home of the window (TabKind::PinnedHome): always
+  // the first tab, never closed.
+  virtual bool isPinnedHome() const { return false; }
 
   // Titles of the tab: windowTitle names the frame while the tab is the
   // active one (taskbar, Alt+Tab), tabTitle is the label in the title bar.

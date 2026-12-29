@@ -35,6 +35,7 @@
 // Modified for FarSightVNC on 2026-11-23: a reconnection or a connection from Home shows the session in the same tab; open sessions count the session tabs.
 // Modified for FarSightVNC on 2026-11-23: tab shortcuts on Home and Settings; an incoming connection is a tab of the most recently active shell.
 // Modified for FarSightVNC on 2026-12-24: pinned tabs: kept for the next start, restored in the first Home window, connected in their tab.
+// Modified for FarSightVNC on 2026-12-28: a connection from a new-tab Home replaces that tab.
 //
 
 #include "TvnViewer.h"
@@ -205,9 +206,12 @@ void TvnViewer::connectFromHome(HWND shell, const StringStorage *host,
 
   ConnectionData conData;
   conData.setHost(host);
-  // The session opens in a tab of its own, after the Home tab that asked.
+  // From the pinned Home the session opens in a tab of its own, after the
+  // sessions; a new-tab Home ("+", Ctrl+T) becomes the session.
+  ShellWindow *target = findShell(shell);
+  unsigned tabId = target != nullptr ? target->homeConnectTabId() : 0;
   postMessage(WM_USER_HOME_CONNECT, 0,
-              reinterpret_cast<LPARAM>(new ReconnectRequest(conData, conConfig, shell, 0)));
+              reinterpret_cast<LPARAM>(new ReconnectRequest(conData, conConfig, shell, tabId)));
 }
 
 void TvnViewer::openHome()

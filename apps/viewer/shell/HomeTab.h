@@ -27,16 +27,23 @@
 // Start tab of a shell: owns the Home page. The commands of the menus that
 // make sense without a session (new connection) go to the application; the
 // shell handles the settings button itself.
+// Modified for FarSightVNC on 2026-12-28: pinned is the one Home of the
+// window (first tab, never closed); otherwise it is a new-tab Home ("+",
+// Ctrl+T), which the session replaces when the user connects from it.
 class HomeTab : public ShellTab
 {
 public:
-  HomeTab(HWND shell, HomeActions *actions)
+  HomeTab(HWND shell, HomeActions *actions, bool pinned)
   : m_actions(actions),
+    m_pinnedHome(pinned),
     m_page(shell, actions)
   {
   }
 
   virtual bool isHome() const { return true; }
+  virtual bool isPinnedHome() const { return m_pinnedHome; }
+  // "+" or Ctrl+T on a Home tab: the address field of Home, its text selected.
+  void focusAddress() { m_page.focusAddress(); }
   virtual HWND viewHwnd() const { return m_page.getHWnd(); }
   virtual HWND focusHwnd() const { return m_page.focusHwnd(); }
 
@@ -65,6 +72,7 @@ public:
 
 private:
   HomeActions *m_actions;
+  bool m_pinnedHome;
   HomePage m_page;
 };
 
