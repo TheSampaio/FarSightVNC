@@ -26,6 +26,21 @@
 - Toda versão publicada no GitHub DEVE anexar, além do `.zip`, os assets `farsightvnc-update.manifest` e `farsightvnc-update.manifest.sig` gerados por `tools/release/New-UpdateManifest.ps1` a partir do zip exato que foi publicado; sem eles o atualizador do app não instala a versão e só oferece a página de releases. Depois do upload, `tools/release/Test-ReleaseAssets.ps1 -Tag v<versão>` tem de passar (procedimento em `docs/updater/RELEASING.md`).
 - Versão atual: `v1.13.0`.
 
+## Publicação no GitHub (padrão do dono)
+
+Quando o dono pedir para publicar ("publica a release"), siga estes passos sem pedir de novo o formato. Só publique com o pedido do dono.
+
+1. Antes de publicar: `develop` limpo, `ctest --preset x64-release` passando, o zip, `farsightvnc-update.manifest`, `.sig` e `release-notes-v<versão>.md` no Desktop, e os exes reportando a versão. Rode `tools/release/Test-EndToEndInstall.ps1` a partir da versão anterior; se ele recusar porque o viewer do dono está aberto, não feche o app do dono, publique e avise que o teste não rodou. Com teste falhando ou build quebrado, não publique.
+2. `git push origin develop`.
+3. PR de `develop` para `main` com título `chore(release): merge develop into main for FarSightVNC v<versão>`. Corpo em português com duas seções, `## Mudanças` (o que mudou, em linguagem de usuário, terminando com "Inclui a versão v<versão> e o texto da release.") e `## Verificação` (build e warnings, contagens dos testes, testes manuais, e o que falta testar), terminando com a linha de atribuição do Claude Code. Passe o corpo por `--body-file` gravado em UTF-8 sem BOM (no PowerShell 5.1, `--body` com aspas quebra os argumentos).
+4. `gh pr merge <n> --merge` (merge commit, sem squash).
+5. `git fetch origin` e pegue o SHA completo com `git rev-parse origin/main` (o `--target` abreviado dá HTTP 422).
+6. Corpo da release: `docs/updater/release-notes-v<versão>.md` sem a primeira linha (o título `# FarSightVNC v<versão>`), gravado em UTF-8 sem BOM.
+7. `gh release create v<versão> --target <SHA> --title "FarSightVNC v<versão>" --notes-file <corpo> --latest` com os três assets do Desktop: `FarSightVNC-v<versão>.zip`, `farsightvnc-update.manifest` e `farsightvnc-update.manifest.sig`.
+8. `tools/release/Test-ReleaseAssets.ps1 -Tag v<versão>` tem de terminar com "all checks passed".
+9. Sincronize: `git merge --ff-only origin/main` no `develop` e `git push origin develop`.
+10. Grave o checkpoint no Brain e responda ao dono com o link da release, o PR, o SHA do merge e o que não foi verificado.
+
 ## Commits (obrigatório)
 
 - **Commits atômicos**: cada commit contém uma única mudança lógica e coesa (uma correção, uma funcionalidade, um refactor, uma atualização de docs ou um bump de versão), que compila e passa nos testes sozinha. Não misture mudanças não relacionadas no mesmo commit; divida o trabalho em vários commits quando necessário.
