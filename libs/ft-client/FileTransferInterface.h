@@ -40,6 +40,10 @@ public:
                                    const TCHAR *pathToTargetFile) = 0;
   // Progress is in interval [0.0, 1.0].
   virtual void setProgress(double progress) = 0;
+  // Modified for FarSightVNC on 2026-12-29: the bytes behind setProgress(),
+  // called just before it (speed and time left of the file transfer
+  // window). Only the interface changes; nothing is sent to the server.
+  virtual void onFtBytesCopied(UINT64 totalBytesCopied, UINT64 totalBytesToCopy) {}
 
   //
   // This function inform user about error.
