@@ -53,3 +53,9 @@ bitmaps, `libs/gui/d2d/MenuIcons.cpp`).
 | `icons/moon.svg` | `moon` (theme button of the title bar in the light theme: switches to dark) |
 | `icons/pin.svg` | `pin` ("Pin tab" of the menu of a tab, the content of a pinned tab that is not connected) |
 | `icons/pin-off.svg` | `pin-off` ("Unpin tab" of the menu of a tab) |
+| `icons/arrow-left.svg` | `arrow-left` (back button of a file transfer pane, the Receive arrow and the receiving transfers) |
+| `icons/arrow-up.svg` | `arrow-up` (up one level button of a file transfer pane) |
+| `icons/folder-plus.svg` | `folder-plus` (new folder button and menu item of the file transfer window) |
+| `icons/hard-drive.svg` | `hard-drive` ("This PC" pane and path bar of the file transfer window) |
+| `icons/folder-open.svg` | `folder-open` ("Open" in the menu of the file transfer lists) |
+| `icons/circle-check.svg` | `circle-check` (a finished transfer of the file transfer window) |

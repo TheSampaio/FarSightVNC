@@ -54,6 +54,7 @@
 // Modified for FarSightVNC on 2026-12-24: the notice of the local user of a FarSight server (InputControlCapability).
 // Modified for FarSightVNC on 2026-12-24: the "Block user input" toggle for a FarSight server.
 // Modified for FarSightVNC on 2026-12-28: a tab shown again sends the local clipboard it missed.
+// Modified for FarSightVNC on 2026-12-29: the file transfer window (FileTransferWindow) replaces the TightVNC dialog.
 //
 
 #include "client-config/ConnectionFavorites.h"
@@ -1124,7 +1125,7 @@ void ViewerWindow::showFileTransferDialog()
     }
     if (m_ftDialog == 0) {
       _ASSERT(m_fileTransfer != 0);
-      m_ftDialog = new FileTransferMainDialog(m_fileTransfer->getCore(), m_host->rootHwnd(),
+      m_ftDialog = new FileTransferWindow(m_fileTransfer->getCore(), m_host->rootHwnd(),
                                                   formatSessionName().getString());
       m_fileTransfer->setInterface(m_ftDialog);
     }

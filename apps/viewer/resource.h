@@ -16,6 +16,7 @@
 // Modified for FarSightVNC on 2026-12-24: IDR_LUCIDE_COPY to IDR_LUCIDE_KEYBOARD, Lucide icons of the context menus (RCDATA).
 // Modified for FarSightVNC on 2026-12-24: IDR_LUCIDE_SUN and IDR_LUCIDE_MOON, the theme button of the title bar (RCDATA).
 // Modified for FarSightVNC on 2026-12-24: IDR_LUCIDE_PIN and IDR_LUCIDE_PIN_OFF, the menu of a tab and pinned tabs (RCDATA).
+// Modified for FarSightVNC on 2026-12-29: IDR_LUCIDE_ARROW_LEFT to IDR_LUCIDE_CIRCLE_CHECK, Lucide icons of the file transfer window (RCDATA); IDC_FE_HEADING to IDC_FE_EXISTING, labels of the file exists dialog.
 // Modified for FarSightVNC on 2026-11-20: IDs of the password dialog heading, host line and Show password (IDC_EHOST removed).
 // Modified for FarSightVNC on 2026-11-20: IDs of the themed reconnect dialog (the buttons keep the ids of the task dialog).
 //
@@ -124,6 +125,15 @@
 #define IDR_LUCIDE_MOON                273
 #define IDR_LUCIDE_PIN                 274
 #define IDR_LUCIDE_PIN_OFF             275
+#define IDR_LUCIDE_ARROW_LEFT             278
+#define IDR_LUCIDE_ARROW_UP               279
+#define IDR_LUCIDE_FOLDER_PLUS            280
+#define IDR_LUCIDE_HARD_DRIVE             281
+#define IDR_LUCIDE_FOLDER_OPEN            282
+#define IDR_LUCIDE_CIRCLE_CHECK           283
+#define IDC_FE_HEADING                  1151
+#define IDC_FE_NEW                      1152
+#define IDC_FE_EXISTING                 1153
 #define IDD_RECONNECT                   238
 #define IDC_LABEL                       1001
 #define IDC_FILENAME_EDIT               1002
@@ -244,7 +254,7 @@
 // 
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
-#define _APS_NEXT_RESOURCE_VALUE        276
+#define _APS_NEXT_RESOURCE_VALUE        284
 #define _APS_NEXT_COMMAND_VALUE         40010
 #define _APS_NEXT_CONTROL_VALUE         1138
 #define _APS_NEXT_SYMED_VALUE           101

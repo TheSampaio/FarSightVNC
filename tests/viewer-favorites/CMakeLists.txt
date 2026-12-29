@@ -19,7 +19,8 @@ add_executable(viewer-favorites-test
   ThemeContrastTest.cpp
   ReconnectPromptStateTest.cpp
   UiTextTest.cpp
-  LatencyDisplayTest.cpp)
+  LatencyDisplayTest.cpp
+  FileTransferTextTest.cpp)
 
 fsv_configure_executable(viewer-favorites-test)
 target_include_directories(viewer-favorites-test PRIVATE ${FSV_INCLUDE_ROOTS})

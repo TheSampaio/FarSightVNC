@@ -11,9 +11,8 @@ add_executable(tvnviewer WIN32
   DialogTheme.cpp
   GpuPresenter.cpp
   FileExistDialog.cpp
-  FileInfoListView.cpp
   FileRenameDialog.cpp
-  FileTransferMainDialog.cpp
+  FileTransferWindow.cpp
   FullScreenToolbar.cpp
   ReconnectDialog.cpp
   HelpDialog.cpp
