@@ -26,6 +26,7 @@
 #include "NameLookup.h"
 #include "OnlineProbe.h"
 #include "OnlineProbeSchedule.h"
+#include "ShellPreferences.h"
 #include "client-config/ConnectionConfig.h"
 #include "client-config/ConnectionFavorites.h"
 #include "gui/d2d/ChromeRenderer.h"
@@ -272,8 +273,20 @@ private:
   // The point (client pixels) is in the connect area of the Home view: the
   // heading, the address field, Connect and the options row.
   bool isInConnectArea(int x, int y) const;
-  // ShellPreferences changed: the options row comes or goes.
+  // ShellPreferences changed: the options row, the sections, the status bar
+  // and the entries of the side panel come or go.
   void applyPreferences();
+  // The point (client pixels) is on a part of Home whose right click shows
+  // the menu of what Home shows: a section header, the side panel or the
+  // status bar.
+  bool isInCustomizableArea(int x, int y) const;
+  // The parts of Home the user shows (ShellPreferences::HomePart).
+  void loadHomeParts();
+  bool shown(ShellPreferences::HomePart part) const;
+  // The view has the Favorites cards / the Recent table: their own pages
+  // always, Home unless the user hid the section.
+  bool showsFavorites() const;
+  bool showsRecent() const;
   // The options of the next connection, from the ones saved for the host in
   // the field until the user changes one.
   void loadOptions();
@@ -367,6 +380,10 @@ private:
   // Modified for FarSightVNC on 2026-12-24: the "Connection options" row is
   // shown (ShellPreferences; right click on the connect area hides it).
   bool m_showOptions;
+  // Modified for FarSightVNC on 2026-12-28: the parts of Home shown
+  // (ShellPreferences::HomePart), by index.
+  static constexpr size_t kHomePartCount = static_cast<size_t>(ShellPreferences::HomePart::Count);
+  bool m_showPart[kHomePartCount];
 
   // Chrome, page coordinates (DIPs). The panel rectangles are empty when the
   // panel is hidden.

@@ -17,6 +17,7 @@
 // 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 //
 // Added for FarSightVNC on 2026-12-24.
+// Modified for FarSightVNC on 2026-12-28: the parts of Home that can be hidden (HomePart).
 //
 
 #include "ShellPreferences.h"
@@ -28,7 +29,18 @@ const wchar_t kKeyPath[] = L"Software\\FarSightVNC\\Viewer";
 const wchar_t kShowThemeButton[] = L"ShowThemeButton";
 const wchar_t kShowConnectionOptions[] = L"ShowConnectionOptions";
 const wchar_t kPinnedTabs[] = L"PinnedTabs";
-// More than any list of kMaxPinnedTabs entries: a larger value is not read.
+// The values of ShellPreferences::HomePart, in its order.
+const wchar_t *const kHomePartValues[] = {
+  L"ShowHomeFavorites",
+  L"ShowHomeRecent",
+  L"ShowStatusBar",
+  L"ShowSideFavorites",
+  L"ShowSideRecent",
+  L"ShowSideListening"
+};
+static_assert(sizeof(kHomePartValues) / sizeof(kHomePartValues[0]) ==
+                static_cast<size_t>(ShellPreferences::HomePart::Count),
+              "every part of Home has a value");// More than any list of kMaxPinnedTabs entries: a larger value is not read.
 const DWORD kMaxPinnedBytes = 64 * 1024;
 
 // The value, or true when it is absent or not a DWORD.
@@ -92,6 +104,19 @@ void setShowConnectionOptions(bool show)
   writeShown(kShowConnectionOptions, show);
 }
 
+bool showHomePart(HomePart part)
+{
+  size_t index = static_cast<size_t>(part);
+  return index >= static_cast<size_t>(HomePart::Count) || readShown(kHomePartValues[index]);
+}
+
+void setShowHomePart(HomePart part, bool show)
+{
+  size_t index = static_cast<size_t>(part);
+  if (index < static_cast<size_t>(HomePart::Count)) {
+    writeShown(kHomePartValues[index], show);
+  }
+}
 std::vector<fsv::shell::PinnedTab> loadPinnedTabs()
 {
   std::vector<fsv::shell::PinnedTab> tabs;

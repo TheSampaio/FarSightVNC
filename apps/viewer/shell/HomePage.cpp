@@ -218,8 +218,40 @@ enum MenuCommand
   MENU_SHOW_OPTIONS,
   MENU_FILTER_ALL,
   MENU_FILTER_ONLINE,
-  MENU_FILTER_OFFLINE
+  MENU_FILTER_OFFLINE,
+  // "Show ..." of the parts of Home: this plus ShellPreferences::HomePart.
+  MENU_SHOW_PART_FIRST = 100
 };
+
+// The items of the menu that hides or shows the parts of Home, in its order
+// (a separator before the side panel).
+const ShellPreferences::HomePart kMenuParts[] = {
+  ShellPreferences::HomePart::Favorites,
+  ShellPreferences::HomePart::Recent,
+  ShellPreferences::HomePart::StatusBar,
+  ShellPreferences::HomePart::SideFavorites,
+  ShellPreferences::HomePart::SideRecent,
+  ShellPreferences::HomePart::SideListening
+};
+
+fsv::i18n::T menuText(ShellPreferences::HomePart part)
+{
+  using ShellPreferences::HomePart;
+  switch (part) {
+  case HomePart::Favorites:
+    return T::HomeMenuShowFavorites;
+  case HomePart::Recent:
+    return T::HomeMenuShowRecent;
+  case HomePart::StatusBar:
+    return T::HomeMenuShowStatusBar;
+  case HomePart::SideFavorites:
+    return T::HomeMenuShowSideFavorites;
+  case HomePart::SideRecent:
+    return T::HomeMenuShowSideRecent;
+  default:
+    return T::HomeMenuShowSideListening;
+  }
+}
 
 // Results of the online probes (OnlineProbe), and the timer that checks
 // whether a round is due (the rounds themselves are kProbeIntervalMs apart).
@@ -396,6 +428,7 @@ HomePage::HomePage(HWND shell, HomeActions *actions)
   m_alive(new bool(true)),
   m_showStatus(true)
 {
+  loadHomeParts();
   D2D1_RECT_F empty = D2D1::RectF();
   m_sidebar = m_logo = m_appName = m_appSubtitle = m_navHome = m_navFavorites = m_navRecent = empty;
   m_settings = m_listen = m_statusBar = m_version = m_viewport = empty;
@@ -867,7 +900,9 @@ LRESULT HomePage::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
     int item = hitTest(MAKELPARAM(client.x, client.y));
     if (isCard(item) || isRow(item)) {
       showHostMenu(item, &point);
-    } else if (isInConnectArea(client.x, client.y)) {
+    } else if (isInConnectArea(client.x, client.y) || isInCustomizableArea(client.x, client.y)) {
+      // The connect area, a section header, the side panel or the status
+      // bar: what Home shows.
       showConnectAreaMenu(&point);
     }
     return 0;
@@ -1157,7 +1192,7 @@ void HomePage::rebuildLists()
   StatusFilter recentFilter = m_showStatus ? m_recentFilter : StatusFilter::All;
   m_cards.clear();
   m_rows.clear();
-  if (m_view != VIEW_RECENT) {
+  if (showsFavorites()) {
     std::vector<HostListEntry> entries;
     for (size_t i = 0; i < m_favoriteHosts.size(); i++) {
       entries.push_back(listEntry(m_favoriteHosts[i]));
@@ -1165,7 +1200,7 @@ void HomePage::rebuildLists()
     // Home: the address field searches both lists (one field, no search box).
     m_cards = filterRows(entries, m_view == VIEW_HOME ? fieldText() : m_favoriteSearch, favoriteFilter);
   }
-  if (m_view != VIEW_FAVORITES) {
+  if (showsRecent()) {
     std::vector<HostListEntry> entries;
     for (size_t i = 0; i < m_recentHosts.size(); i++) {
       entries.push_back(listEntry(m_recentHosts[i]));
@@ -1221,12 +1256,17 @@ void HomePage::layoutChrome(float width, float height)
   D2D1_RECT_F empty = D2D1::RectF();
   m_sidebar = m_logo = m_appName = m_appSubtitle = m_navHome = m_navFavorites = m_navRecent =
     m_settings = m_listen = empty;
-  float statusTop = (std::max)(0.0f, height - kStatusHeight);
-  m_statusBar = D2D1::RectF(0.0f, statusTop, width, height);
-  float versionWidth = m_chrome.measureText(m_versionText.c_str(), kStatusTextSize);
-  m_version = D2D1::RectF(kStatusPadding - 8.0f, statusTop + 4.0f,
-                          kStatusPadding + kStatusIcon + 8.0f + versionWidth + 8.0f,
-                          height - 4.0f);
+  // Without the status bar the panel and the content reach the bottom.
+  m_statusBar = m_version = empty;
+  float statusTop = height;
+  if (shown(ShellPreferences::HomePart::StatusBar)) {
+    statusTop = (std::max)(0.0f, height - kStatusHeight);
+    m_statusBar = D2D1::RectF(0.0f, statusTop, width, height);
+    float versionWidth = m_chrome.measureText(m_versionText.c_str(), kStatusTextSize);
+    m_version = D2D1::RectF(kStatusPadding - 8.0f, statusTop + 4.0f,
+                            kStatusPadding + kStatusIcon + 8.0f + versionWidth + 8.0f,
+                            height - 4.0f);
+  }
   if (width < kSidebarMinWindow) {
     return;
   }
@@ -1236,18 +1276,26 @@ void HomePage::layoutChrome(float width, float height)
   m_appName = D2D1::RectF(textLeft, kSidebarTop - 1.0f, kSidebarWidth - 8.0f, kSidebarTop + 26.0f);
   m_appSubtitle = D2D1::RectF(textLeft, kSidebarTop + 26.0f, kSidebarWidth - 8.0f,
                               kSidebarTop + 46.0f);
+  // A hidden entry leaves no gap.
   D2D1_RECT_F *nav[3] = { &m_navHome, &m_navFavorites, &m_navRecent };
+  bool navShown[3] = { true, shown(ShellPreferences::HomePart::SideFavorites),
+                       shown(ShellPreferences::HomePart::SideRecent) };
   float y = kNavTop;
   for (int i = 0; i < 3; i++) {
+    if (!navShown[i]) {
+      continue;
+    }
     *nav[i] = D2D1::RectF(kNavInset, y, kSidebarWidth - kNavInset, y + kNavHeight);
     y += kNavHeight + kNavGap;
   }
   y += 2.0f * kNavDividerGap - kNavGap;
   m_settings = D2D1::RectF(kNavInset, y, kSidebarWidth - kNavInset, y + kNavHeight);
   // Listening Mode at the bottom; in a short window it stops below Settings.
-  float listenTop = (std::max)(statusTop - kListenHeight, m_settings.bottom + kNavDividerGap);
-  m_listen = D2D1::RectF(kListenInset, listenTop + 6.0f, kSidebarWidth - kListenInset,
-                         listenTop + kListenHeight - 6.0f);
+  if (shown(ShellPreferences::HomePart::SideListening)) {
+    float listenTop = (std::max)(statusTop - kListenHeight, m_settings.bottom + kNavDividerGap);
+    m_listen = D2D1::RectF(kListenInset, listenTop + 6.0f, kSidebarWidth - kListenInset,
+                           listenTop + kListenHeight - 6.0f);
+  }
 }
 
 void HomePage::layout()
@@ -1260,7 +1308,7 @@ void HomePage::layout()
   float width = m_chrome.pixelsToDips(client.right - client.left);
   float height = m_chrome.pixelsToDips(client.bottom - client.top);
   layoutChrome(width, height);
-  m_viewport = D2D1::RectF(m_sidebar.right, 0.0f, width, m_statusBar.top);
+  m_viewport = D2D1::RectF(m_sidebar.right, 0.0f, width, isEmpty(m_statusBar) ? height : m_statusBar.top);
 
   float left = m_viewport.left + kContentMargin;
   float right = (std::min)(m_viewport.right - kContentMargin, left + kContentMaxWidth);
@@ -1293,11 +1341,13 @@ void HomePage::layout()
       m_optionsPanel = D2D1::RectF(left, y, right, y + panelHeight);
       y += panelHeight;
     }
-    y += kSectionGap;
+    if (showsFavorites() || showsRecent()) {
+      y += kSectionGap;
+    }
   }
 
   // Favorites: the header with the search and the filter, then the cards.
-  if (m_view != VIEW_RECENT) {
+  if (showsFavorites()) {
     m_favoritesHeader = D2D1::RectF(left, y, right, y + kSectionHeight);
     m_filter = D2D1::RectF(right - kFilterWidth, y, right, y + kSectionHeight);
     // Home has no search box: its address field searches the lists.
@@ -1317,12 +1367,12 @@ void HomePage::layout()
                                                          m_columns, fsv::shell::kFavoriteCardHeight,
                                                          fsv::shell::kFavoriteCardGap);
     m_grid = D2D1::RectF(left, y, right, y + gridHeight);
-    y = m_grid.bottom + (m_view == VIEW_HOME ? kRecentGap : 0.0f);
+    y = m_grid.bottom + (showsRecent() ? kRecentGap : 0.0f);
   }
 
   // Recent Connections: the header (with See All on Home, the search and the
   // filter on the Recent view), then the table.
-  if (m_view != VIEW_FAVORITES) {
+  if (showsRecent()) {
     m_recentHeader = D2D1::RectF(left, y, right, y + kSectionHeight);
     if (m_view == VIEW_HOME) {
       float linkWidth = m_chrome.measureText(tr(T::HomeSeeAll), kSeeAllSize, DWRITE_FONT_WEIGHT_SEMI_BOLD) +
@@ -1654,10 +1704,10 @@ bool HomePage::isFocusable(int item) const
   case ITEM_NAV_RECENT:
   case ITEM_SETTINGS:
   case ITEM_LISTEN:
-    // Only with the panel shown.
-    return m_sidebar.right > 0.0f;
+    // Only with the panel shown, and an entry the user did not hide.
+    return m_sidebar.right > 0.0f && !isEmpty(itemRect(item));
   case ITEM_VERSION:
-    return true;
+    return !isEmpty(m_version);
   default:
     return isCard(item) || isRow(item);
   }
@@ -2124,21 +2174,83 @@ void HomePage::showConnectAreaMenu(const POINT *screenPoint)
   }
   AppendMenuW(menu, MF_STRING | (m_showOptions ? MF_CHECKED : 0), MENU_SHOW_OPTIONS,
               tr(T::HomeMenuShowOptions));
+  for (size_t i = 0; i < sizeof(kMenuParts) / sizeof(kMenuParts[0]); i++) {
+    if (kMenuParts[i] == ShellPreferences::HomePart::SideFavorites) {
+      AppendMenuW(menu, MF_SEPARATOR, 0, 0);
+    }
+    AppendMenuW(menu, MF_STRING | (shown(kMenuParts[i]) ? MF_CHECKED : 0),
+                MENU_SHOW_PART_FIRST + static_cast<int>(kMenuParts[i]), tr(menuText(kMenuParts[i])));
+  }
   std::shared_ptr<bool> alive = m_alive;
   int command = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY,
                                point.x, point.y, 0, m_hwnd, 0);
   DestroyMenu(menu);
-  if (!*alive || command != MENU_SHOW_OPTIONS) {
+  if (!*alive) {
     return;
   }
   // Every Home page follows (ShellPreferences::changedMessage()).
-  ShellPreferences::setShowConnectionOptions(!m_showOptions);
+  if (command == MENU_SHOW_OPTIONS) {
+    ShellPreferences::setShowConnectionOptions(!m_showOptions);
+  } else if (command >= MENU_SHOW_PART_FIRST &&
+             command < MENU_SHOW_PART_FIRST + static_cast<int>(ShellPreferences::HomePart::Count)) {
+    ShellPreferences::HomePart part = static_cast<ShellPreferences::HomePart>(command - MENU_SHOW_PART_FIRST);
+    ShellPreferences::setShowHomePart(part, !shown(part));
+  }
+}
+
+bool HomePage::isInCustomizableArea(int x, int y) const
+{
+  float dx = m_chrome.pixelsToDips(x);
+  float dy = m_chrome.pixelsToDips(y);
+  if (contains(m_sidebar, dx, dy) || contains(m_statusBar, dx, dy)) {
+    return true;
+  }
+  if (!contains(m_viewport, dx, dy)) {
+    return false;
+  }
+  return contains(scrolled(m_favoritesHeader), dx, dy) || contains(scrolled(m_recentHeader), dx, dy);
+}
+
+void HomePage::loadHomeParts()
+{
+  for (size_t i = 0; i < kHomePartCount; i++) {
+    m_showPart[i] = ShellPreferences::showHomePart(static_cast<ShellPreferences::HomePart>(i));
+  }
+}
+
+bool HomePage::shown(ShellPreferences::HomePart part) const
+{
+  size_t index = static_cast<size_t>(part);
+  return index >= kHomePartCount || m_showPart[index];
+}
+
+bool HomePage::showsFavorites() const
+{
+  return m_view == VIEW_FAVORITES || (m_view == VIEW_HOME && shown(ShellPreferences::HomePart::Favorites));
+}
+
+bool HomePage::showsRecent() const
+{
+  return m_view == VIEW_RECENT || (m_view == VIEW_HOME && shown(ShellPreferences::HomePart::Recent));
 }
 
 void HomePage::applyPreferences()
 {
+  // The parts of Home: the lists of the view follow, and a view whose entry
+  // left the side panel gives way to Home.
+  loadHomeParts();
+  if ((m_view == VIEW_FAVORITES && !shown(ShellPreferences::HomePart::SideFavorites)) ||
+      (m_view == VIEW_RECENT && !shown(ShellPreferences::HomePart::SideRecent))) {
+    showView(VIEW_HOME, false);
+  }
+  if (!isFocusable(m_focus) && !isCard(m_focus) && !isRow(m_focus)) {
+    m_focus = m_view == VIEW_HOME ? ITEM_ADDRESS : ITEM_SEARCH;
+  }
+  rebuildLists();
   bool show = ShellPreferences::showConnectionOptions();
   if (show == m_showOptions) {
+    layout();
+    invalidate();
     return;
   }
   if (!show) {
@@ -2836,6 +2948,9 @@ void HomePage::paintSidebar()
   const View views[3] = { VIEW_HOME, VIEW_FAVORITES, VIEW_RECENT };
   for (int i = 0; i < 4; i++) {
     D2D1_RECT_F rect = itemRect(items[i]);
+    if (isEmpty(rect)) {
+      continue;
+    }
     bool selected = i < 3 && views[i] == m_view;
     ThemeColor color = theme.text;
     if (selected) {
@@ -2864,6 +2979,9 @@ void HomePage::paintSidebar()
 
   // Listening Mode under a divider at the bottom: the radio icon, the name,
   // what it does and the switch.
+  if (isEmpty(m_listen)) {
+    return;
+  }
   float listenDivider = std::floor(m_listen.top - 6.0f) + 0.5f;
   m_chrome.drawLine(D2D1::Point2F(kNavInset, listenDivider),
                     D2D1::Point2F(m_sidebar.right - kNavInset, listenDivider), theme.sidebarBorder, 1.0f);
@@ -2900,6 +3018,9 @@ void HomePage::paintSidebar()
 
 void HomePage::paintStatusBar()
 {
+  if (isEmpty(m_statusBar)) {
+    return;
+  }
   const ThemeTokens &theme = currentTheme();
   m_chrome.fillRect(m_statusBar, theme.statusBar);
   float line = m_chrome.pixelsToDips(1);

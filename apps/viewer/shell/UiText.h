@@ -400,6 +400,14 @@ enum class T : unsigned
   TabNewTab,
   TabMenuPinnedHome,
 
+  // Parts of Home (HomePage.cpp, Settings > Appearance)
+  HomeMenuShowFavorites,
+  HomeMenuShowRecent,
+  HomeMenuShowStatusBar,
+  HomeMenuShowSideFavorites,
+  HomeMenuShowSideRecent,
+  HomeMenuShowSideListening,
+
   Count
 };
 
@@ -542,8 +550,8 @@ inline constexpr TextEntry kTexts[] = {
   { T::SetShowConnectionOptions, L"Show Connection options on Home",
     L"Mostrar Opções de conexão no Início" },
   { T::SetCustomizeNote,
-    L"You can also right-click the title bar or the connect area of Home.",
-    L"Você também pode clicar com o botão direito na barra de título ou na área de conexão do Início." },
+    L"You can also right-click the title bar, or the connect area, a section header, the side panel or the status bar of Home.",
+    L"Você também pode clicar com o botão direito na barra de título ou, no Início, na área de conexão, no título de uma seção, no painel lateral ou na barra de status." },
   { T::SetKeyName, L"Key %02X", L"Tecla %02X" },
   { T::SetLocalShortcuts, L"Local shortcuts", L"Atalhos locais" },
   { T::SetLocalKeysNote,
@@ -966,6 +974,25 @@ inline constexpr TextEntry kTexts[] = {
   { T::TabMenuPinnedHome,
     L"Pinned",
     L"Fixada" },
+  // Parts of Home (HomePage.cpp, Settings > Appearance)
+  { T::HomeMenuShowFavorites,
+    L"Show Favorites on Home",
+    L"Mostrar Favoritos no Início" },
+  { T::HomeMenuShowRecent,
+    L"Show Recent connections on Home",
+    L"Mostrar Conexões recentes no Início" },
+  { T::HomeMenuShowStatusBar,
+    L"Show the status bar",
+    L"Mostrar a barra de status" },
+  { T::HomeMenuShowSideFavorites,
+    L"Show Favorites in the side panel",
+    L"Mostrar Favoritos no painel lateral" },
+  { T::HomeMenuShowSideRecent,
+    L"Show Recent in the side panel",
+    L"Mostrar Recentes no painel lateral" },
+  { T::HomeMenuShowSideListening,
+    L"Show Listening Mode in the side panel",
+    L"Mostrar Modo de escuta no painel lateral" },
 };
 // clang-format on
 

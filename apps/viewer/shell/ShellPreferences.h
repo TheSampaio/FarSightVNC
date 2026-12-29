@@ -18,6 +18,7 @@
 //
 // Added for FarSightVNC on 2026-12-24: what the user chose to show in the
 // title bar and on the Home page.
+// Modified for FarSightVNC on 2026-12-28: the parts of Home that can be hidden (HomePart).
 //
 
 #ifndef _SHELL_PREFERENCES_H_
@@ -34,7 +35,13 @@
 // values (1 shown, 0 hidden; absent: shown) under
 // HKCU\Software\FarSightVNC\Viewer, never in the TightVNC key:
 //  - ShowThemeButton: the sun/moon button of the title bar;
-//  - ShowConnectionOptions: the "Connection options" row of Home.
+//  - ShowConnectionOptions: the "Connection options" row of Home;
+//  - the parts of the Home page of HomePart (right click on a section of
+//    Home): ShowHomeFavorites and ShowHomeRecent (the Favorites section and
+//    the Recent Connections table of the Home view; the Favorites and Recent
+//    pages stay), ShowStatusBar (the bar along the bottom of Home),
+//    ShowSideFavorites, ShowSideRecent and ShowSideListening (the Favorites
+//    and Recent entries and Listening Mode of the side panel).
 // The same key keeps the pinned tabs for the next start (REG_MULTI_SZ
 // PinnedTabs, PinnedTabs.h); no value when there is none.
 namespace ShellPreferences {
@@ -44,6 +51,20 @@ void setShowThemeButton(bool show);
 bool showConnectionOptions();
 void setShowConnectionOptions(bool show);
 
+// Parts of the Home page that can be hidden; all are shown by default.
+enum class HomePart
+{
+  Favorites,
+  Recent,
+  StatusBar,
+  SideFavorites,
+  SideRecent,
+  SideListening,
+  Count
+};
+
+bool showHomePart(HomePart part);
+void setShowHomePart(HomePart part, bool show);
 // The pinned tabs kept for the next start, in their order (at most
 // fsv::shell::kMaxPinnedTabs).
 std::vector<fsv::shell::PinnedTab> loadPinnedTabs();
