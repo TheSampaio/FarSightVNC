@@ -22,6 +22,7 @@
 // Modified for FarSightVNC on 2026-12-23: the logo moves into the Home tab; session and Settings tabs have a Lucide icon; every tab shows its close button.
 // Modified for FarSightVNC on 2026-12-24: theme button (Lucide sun/moon) before the minimize button.
 // Modified for FarSightVNC on 2026-12-24: pinned tabs are compact (icon only, no close button).
+// Modified for FarSightVNC on 2026-12-28: locked tabs (the pinned Home) show a pin instead of the close button.
 //
 
 #include "TitleBar.h"
@@ -48,6 +49,8 @@ const float kTabVerticalMargin = 5.0f;
 const float kCaptionGlyphSize = 10.0f;
 const float kNewTabIconSize = 16.0f;
 const float kCloseIconSize = 12.0f;
+// The pin of the pinned Home, where the close button of other tabs is.
+const float kPinIconSize = 13.0f;
 
 // Codepoints of Segoe Fluent Icons / Segoe MDL2 Assets. The icon phase
 // replaces them with Lucide icons.
@@ -89,7 +92,8 @@ TitleBar::TitleBar()
   m_hover(TITLE_BAR_NONE),
   m_hoverTab(kNoTab),
   m_pressed(TITLE_BAR_NONE),
-  m_pressedTab(kNoTab)
+  m_pressedTab(kNoTab),
+  m_drop(kNoTab)
 {
 }
 
@@ -138,18 +142,52 @@ void TitleBar::setThemeButton(bool visible, bool dark)
 
 void TitleBar::layoutTabs()
 {
+  // A chip before the first tab of each group; the tabs of a collapsed group
+  // are hidden.
+  size_t count = m_titles.size();
+  std::vector<float> chips(count, 0.0f);
+  std::vector<bool> hidden(count, false);
+  for (size_t i = 0; i < count && i < m_groupOf.size(); i++) {
+    int group = m_groupOf[i];
+    if (group < 0 || static_cast<size_t>(group) >= m_groups.size()) {
+      continue;
+    }
+    if (i == 0 || m_groupOf[i - 1] != group) {
+      chips[i] = m_groups[group].width;
+    }
+    hidden[i] = m_groups[group].collapsed;
+  }
   m_tabs.layout(m_stripLeft, m_stripRight, kTabVerticalMargin, height() - kTabVerticalMargin,
-                m_titles.size(), m_titles.empty() ? TabStripLayout::npos : m_activeTab, &m_pinned);
+                count, count == 0 ? TabStripLayout::npos : m_activeTab, &m_pinned, &chips, &hidden);
+}
+
+void TitleBar::setGroups(const std::vector<int> &groupOfTab, const std::vector<TitleBarGroup> &groups)
+{
+  m_groupOf = groupOfTab;
+  m_groups = groups;
+}
+
+D2D1_RECT_F TitleBar::groupChipRect(size_t group) const
+{
+  for (size_t i = 0; i < m_tabs.count() && i < m_groupOf.size(); i++) {
+    if (m_groupOf[i] == static_cast<int>(group) && m_tabs.hasChip(i)) {
+      return m_tabs.chip(i);
+    }
+  }
+  return D2D1::RectF();
 }
 
 void TitleBar::setTabs(const std::vector<std::wstring> &titles, const std::vector<int> &icons,
-                      const std::vector<bool> &pinned, size_t active)
+                      const std::vector<bool> &pinned, const std::vector<bool> &locked,
+                      size_t active)
 {
   m_titles = titles;
   m_icons = icons;
   m_icons.resize(m_titles.size(), TAB_ICON_SESSION);
   m_pinned = pinned;
   m_pinned.resize(m_titles.size(), false);
+  m_locked = locked;
+  m_locked.resize(m_titles.size(), false);
   m_activeTab = active;
   if (m_hoverTab != kNoTab && m_hoverTab >= m_titles.size()) {
     m_hoverTab = kNoTab;
@@ -201,12 +239,21 @@ TitleBarPart TitleBar::hitTest(float x, float y, size_t *tab) const
   if (m_showTheme && contains(m_theme, x, y)) {
     return TITLE_BAR_THEME;
   }
+  size_t chipTab = m_tabs.chipAt(x, y);
+  if (chipTab != TabStripLayout::npos && chipTab < m_groupOf.size() && m_groupOf[chipTab] >= 0) {
+    if (tab != 0) {
+      *tab = static_cast<size_t>(m_groupOf[chipTab]);
+    }
+    return TITLE_BAR_GROUP;
+  }
   size_t index = m_tabs.tabAt(x, y);
   if (index != TabStripLayout::npos) {
     if (tab != 0) {
       *tab = index;
     }
-    return m_tabs.isOnClose(index, x, y) ? TITLE_BAR_TAB_CLOSE : TITLE_BAR_TAB;
+    // The pin of a locked tab is no button: a click there opens the tab.
+    bool locked = index < m_locked.size() && m_locked[index];
+    return !locked && m_tabs.isOnClose(index, x, y) ? TITLE_BAR_TAB_CLOSE : TITLE_BAR_TAB;
   }
   if (contains(m_tabs.newTabSlot(), x, y)) {
     return TITLE_BAR_NEW_TAB;
@@ -218,7 +265,7 @@ namespace {
 
 bool isTabPart(TitleBarPart part)
 {
-  return part == TITLE_BAR_TAB || part == TITLE_BAR_TAB_CLOSE;
+  return part == TITLE_BAR_TAB || part == TITLE_BAR_TAB_CLOSE || part == TITLE_BAR_GROUP;
 }
 
 }
@@ -233,6 +280,36 @@ bool TitleBar::setHover(TitleBarPart part, size_t tab)
   }
   m_hover = part;
   m_hoverTab = tab;
+  return true;
+}
+
+size_t TitleBar::insertionIndex(float x, size_t *hovered) const
+{
+  if (hovered != 0) {
+    *hovered = kNoTab;
+  }
+  size_t count = m_tabs.count();
+  for (size_t i = 0; i < count; i++) {
+    if (!m_tabs.isVisible(i)) {
+      continue;
+    }
+    const D2D1_RECT_F &rect = m_tabs.tab(i);
+    if (hovered != 0 && x >= rect.left && x < rect.right) {
+      *hovered = i;
+    }
+    if (x < (rect.left + rect.right) / 2.0f) {
+      return i;
+    }
+  }
+  return count;
+}
+
+bool TitleBar::setDropIndicator(size_t insertion)
+{
+  if (insertion == m_drop) {
+    return false;
+  }
+  m_drop = insertion;
   return true;
 }
 
@@ -371,7 +448,7 @@ void TitleBar::paintTab(ChromeRenderer *renderer, size_t index, bool active, flo
   }
   const D2D1_RECT_F &tab = m_tabs.tab(index);
   bool selected = index == m_activeTab;
-  bool hovered = m_hoverTab == index && isTabPart(m_hover);
+  bool hovered = m_hoverTab == index && (m_hover == TITLE_BAR_TAB || m_hover == TITLE_BAR_TAB_CLOSE);
   if (selected) {
     renderer->fillRoundRect(tab, theme.cornerRadius, theme.background);
     renderer->drawRoundRect(tab, theme.cornerRadius, theme.border, line);
@@ -415,8 +492,16 @@ void TitleBar::paintTab(ChromeRenderer *renderer, size_t index, bool active, flo
     renderer->drawText(m_titles[index].c_str(), label, text, theme.fontSizeSmall + 1.0f);
   }
   // Close button, on every tab: its background follows its own hover and
-  // pressed state.
+  // pressed state. A locked tab (the pinned Home) shows a small muted pin
+  // there instead, with no hover: it says the tab stays.
   D2D1_RECT_F close = m_tabs.closeButton(index);
+  if (index < m_locked.size() && m_locked[index]) {
+    float pinX = (close.left + close.right) / 2.0f;
+    float pinHalf = kPinIconSize / 2.0f;
+    D2D1_RECT_F pin = D2D1::RectF(pinX - pinHalf, cy - pinHalf, pinX + pinHalf, cy + pinHalf);
+    renderer->drawSvgIcon(IDR_LUCIDE_PIN, pin, theme.mutedText);
+    return;
+  }
   bool overClose = hovered && m_hover == TITLE_BAR_TAB_CLOSE;
   bool pressedClose = m_pressed == TITLE_BAR_TAB_CLOSE && m_pressedTab == index;
   if (pressedClose && overClose) {
@@ -433,6 +518,43 @@ void TitleBar::paintTab(ChromeRenderer *renderer, size_t index, bool active, flo
   }
 }
 
+void TitleBar::paintGroups(ChromeRenderer *renderer) const
+{
+  const ThemeTokens &theme = currentTheme();
+  float bottom = height() - kTabVerticalMargin;
+  for (size_t i = 0; i < m_tabs.count() && i < m_groupOf.size(); i++) {
+    int group = m_groupOf[i];
+    if (group < 0 || static_cast<size_t>(group) >= m_groups.size() || !m_tabs.hasChip(i)) {
+      continue;
+    }
+    const TitleBarGroup &info = m_groups[group];
+    D2D1_RECT_F chip = m_tabs.chip(i);
+    bool hot = m_hover == TITLE_BAR_GROUP && m_hoverTab == static_cast<size_t>(group);
+    D2D1_RECT_F pill = D2D1::RectF(chip.left, chip.top + 3.0f, chip.right, chip.bottom - 3.0f);
+    renderer->fillRoundRect(pill, (pill.bottom - pill.top) / 2.0f, info.fill, hot ? 0.85f : 1.0f);
+    if (info.label.empty()) {
+      renderer->fillEllipse(D2D1::Point2F((pill.left + pill.right) / 2.0f, (pill.top + pill.bottom) / 2.0f),
+                            3.0f, 3.0f, info.text);
+    } else {
+      renderer->drawText(info.label.c_str(), D2D1::RectF(pill.left + 8.0f, pill.top, pill.right - 8.0f, pill.bottom),
+                         info.text, theme.fontSizeSmall, DWRITE_FONT_WEIGHT_SEMI_BOLD,
+                         DWRITE_TEXT_ALIGNMENT_CENTER);
+    }
+    if (info.collapsed) {
+      continue;
+    }
+    // The line of the group, from its chip to its last visible tab.
+    float right = chip.right;
+    for (size_t j = i; j < m_tabs.count() && j < m_groupOf.size() && m_groupOf[j] == group; j++) {
+      if (m_tabs.isVisible(j)) {
+        right = m_tabs.tab(j).right;
+      }
+    }
+    renderer->fillRoundRect(D2D1::RectF(chip.left + 4.0f, bottom - 1.0f, right - 4.0f, bottom + 1.0f), 1.0f,
+                            info.fill);
+  }
+}
+
 void TitleBar::paint(ChromeRenderer *renderer, bool active, bool maximized) const
 {
   const ThemeTokens &theme = currentTheme();
@@ -444,6 +566,28 @@ void TitleBar::paint(ChromeRenderer *renderer, bool active, bool maximized) cons
 
   for (size_t i = 0; i < m_tabs.count(); i++) {
     paintTab(renderer, i, active, line);
+  }
+  paintGroups(renderer);
+
+  // Where a dragged tab will land: an accent line in the gap.
+  if (m_drop != kNoTab) {
+    float x = -1.0f;
+    for (size_t i = m_drop; i < m_tabs.count() && x < 0.0f; i++) {
+      if (m_tabs.isVisible(i)) {
+        x = m_tabs.tab(i).left - TabStripLayout::kTabGap / 2.0f;
+      }
+    }
+    for (size_t i = m_tabs.count(); i > 0 && x < 0.0f; i--) {
+      if (m_tabs.isVisible(i - 1)) {
+        x = m_tabs.tab(i - 1).right + TabStripLayout::kTabGap / 2.0f;
+      }
+    }
+    if (x < 0.0f) {
+      x = m_stripLeft;
+    }
+    renderer->fillRoundRect(D2D1::RectF(x - 1.5f, kTabVerticalMargin - 1.0f, x + 1.5f,
+                                        h - kTabVerticalMargin + 1.0f),
+                            1.5f, theme.accent);
   }
 
   paintNewTabButton(renderer, active);

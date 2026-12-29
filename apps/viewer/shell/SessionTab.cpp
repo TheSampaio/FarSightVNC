@@ -19,6 +19,7 @@
 // Modified for FarSightVNC on 2026-12-05: the tab shortcuts work while the password panel asks.
 // Modified for FarSightVNC on 2026-12-05: and while the options drawer has the keyboard.
 // Modified for FarSightVNC on 2026-12-24: connectionHost() (pinned tabs).
+// Modified for FarSightVNC on 2026-12-29: moveTo() (tabs moved between windows).
 //
 
 #include "SessionTab.h"
@@ -42,6 +43,20 @@ void SessionTab::detach()
 {
   m_shell = 0;
   m_window = 0;
+}
+
+void SessionTab::moveTo(ShellWindow *shell)
+{
+  if (m_shell == 0 || shell == 0) {
+    return;
+  }
+  m_shell = shell;
+  m_frame = shell->getHWnd();
+  // The popups of the session (message boxes, the file transfer window)
+  // belong to the new frame from now on.
+  if (m_window != 0) {
+    m_window->onFrameChanged();
+  }
 }
 
 HWND SessionTab::viewHwnd() const

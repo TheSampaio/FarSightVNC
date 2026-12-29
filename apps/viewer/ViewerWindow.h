@@ -46,6 +46,7 @@
 // Modified for FarSightVNC on 2026-12-24: favorite star of the session toolbar, in step with Home.
 // Modified for FarSightVNC on 2026-12-24: notice of the local user of a FarSight server (InputControlCapability).
 // Modified for FarSightVNC on 2026-12-24: "Block user input" toggle for a FarSight server.
+// Modified for FarSightVNC on 2026-12-29: the file transfer window (FileTransferWindow) replaces the TightVNC dialog.
 //
 
 #ifndef _VIEWER_WINDOW_H_
@@ -54,7 +55,7 @@
 #include "ClipboardFilePaste.h"
 #include "ConnectionData.h"
 #include "DesktopWindow.h"
-#include "FileTransferMainDialog.h"
+#include "FileTransferWindow.h"
 #include "FullScreenToolbar.h"
 #include "NamingDefs.h"
 #include "OptionsDialog.h"
@@ -140,6 +141,9 @@ public:
   // WM_DPICHANGED; frameMoved when the windowed frame takes the rectangle
   // suggested by the system.
   void onFrameDpiChanged(UINT dpi, bool frameMoved);
+  // The tab of the session moved to another frame (SessionHost::rootHwnd()
+  // is the new one): the popups follow it. The connection is not touched.
+  void onFrameChanged();
   // Window that takes the keyboard focus (the remote desktop).
   HWND getFocusHwnd() const;
   // Menu with the commands of the session (the frame copies it into its
@@ -364,7 +368,7 @@ protected:
   WindowsApplication *m_application;
   RemoteViewerCore *m_viewerCore;
   FileTransferCapability *m_fileTransfer;
-  FileTransferMainDialog *m_ftDialog;
+  FileTransferWindow *m_ftDialog;
   // The file transfer question is on the screen (it is modal and pumps
   // messages, so it must not be asked a second time meanwhile).
   bool m_askingFileTransfer;

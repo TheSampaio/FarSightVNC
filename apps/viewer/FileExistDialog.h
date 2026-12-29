@@ -80,6 +80,8 @@ protected:
 
 private:
 
+  // The texts in the language of the interface (UiText.h).
+  void localizeTexts();
   void updateGui(FileInfo *fileInfo, Control *sizeLabel, Control *modTimeLabel);
   void initControls();
 

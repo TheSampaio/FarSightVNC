@@ -22,11 +22,14 @@
 //-------------------------------------------------------------------------
 //
 // Modified for FarSightVNC on 2026-11-22: themed with DialogTheme (new UI, Light/Dark).
+// Modified for FarSightVNC on 2026-12-29: texts in the language of the interface, sizes as the file transfer window shows them.
 //
 
 #include "FileExistDialog.h"
 #include "util/DateTime.h"
 #include "resource.h"
+#include "FileTransferText.h"
+#include "shell/UiText.h"
 #include <crtdbg.h>
 #include <stdio.h>
 
@@ -83,6 +86,7 @@ void FileExistDialog::resetDialogResultValue()
 BOOL FileExistDialog::onInitDialog()
 {
   initControls();
+  localizeTexts();
   m_theme.attach(m_ctrlThis.getWindow());
 
   _ASSERT(m_newFileInfo != NULL);
@@ -197,10 +201,29 @@ void FileExistDialog::onCancelButtonClick()
   kill(CANCEL_RESULT);
 }
 
+void FileExistDialog::localizeTexts()
+{
+  using fsv::i18n::T;
+  using fsv::i18n::tr;
+  HWND hwnd = m_ctrlThis.getWindow();
+  SetWindowTextW(hwnd, tr(T::FtExistTitle));
+  SetDlgItemTextW(hwnd, IDC_FE_HEADING, tr(T::FtExistHeading));
+  SetDlgItemTextW(hwnd, IDC_FE_NEW, tr(T::FtExistNew));
+  SetDlgItemTextW(hwnd, IDC_FE_EXISTING, tr(T::FtExistExisting));
+  SetDlgItemTextW(hwnd, IDC_OVERWRITE_BUTTON, tr(T::FtExistOverwrite));
+  SetDlgItemTextW(hwnd, IDC_OVERWRITE_ALL_BUTTON, tr(T::FtExistOverwriteAll));
+  SetDlgItemTextW(hwnd, IDC_SKIP_BUTTON, tr(T::FtExistSkip));
+  SetDlgItemTextW(hwnd, IDC_SKIP_ALL_BUTTON, tr(T::FtExistSkipAll));
+  SetDlgItemTextW(hwnd, IDC_APPEND_BUTTON, tr(T::FtExistAppend));
+  SetDlgItemTextW(hwnd, IDC_CANCEL_BUTTON, tr(T::FtExistStop));
+}
+
 void FileExistDialog::updateGui(FileInfo *fileInfo, Control *sizeLabel, Control *modTimeLabel)
 {
+  bool comma = fsv::i18n::language() == fsv::i18n::Language::Portuguese;
+  std::wstring size = fsv::ft::formatSize(fileInfo->getSize(), comma);
   TCHAR buffer[255];
-  _stprintf_s(&buffer[0], 255, _T("%lld bytes"), fileInfo->getSize());
+  _stprintf_s(&buffer[0], 255, _T("%s (%llu bytes)"), size.c_str(), fileInfo->getSize());
   sizeLabel->setText(&buffer[0]);
 
   DateTime dateTime(fileInfo->lastModified());

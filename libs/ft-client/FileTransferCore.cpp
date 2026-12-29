@@ -63,6 +63,9 @@ void FileTransferCore::dataChunkCopied(UINT64 totalBytesCopied, UINT64 totalByte
   if (totalBytesToCopy != 0) {
     double progress = 1.0 * totalBytesCopied / totalBytesToCopy;
 
+    // Modified for FarSightVNC on 2026-12-29: the bytes too (speed and time
+    // left); the protocol is unchanged.
+    m_ftInterface->onFtBytesCopied(totalBytesCopied, totalBytesToCopy);
     // event set pos to progress bar
     m_ftInterface->setProgress(progress);
   }

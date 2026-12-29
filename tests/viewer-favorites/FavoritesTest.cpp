@@ -68,6 +68,10 @@ void testShellShortcuts(void (*check)(bool, const char *));
 void testHostAddress(void (*check)(bool, const char *));
 // HostMetadataTest.cpp.
 void testHostMetadata(void (*check)(bool, const char *));
+// TabGroupsTest.cpp.
+void testTabGroups(void (*check)(bool, const char *));
+// FileTransferTextTest.cpp.
+void testFileTransferText(void (*check)(bool, const char *));
 // OnlineProbeTest.cpp.
 void testOnlineProbeSchedule(void (*check)(bool, const char *));
 // HomeCardTextTest.cpp.
@@ -81,6 +85,8 @@ void testReconnectPromptState(void (*check)(bool, const char *));
 void testUiText(void (*check)(bool, const char *));
 void testLatencyDisplay(void (*check)(bool, const char *));
 void testTabPins(void (*check)(bool, const char *));
+void testPinnedHomeInvariant(void (*check)(bool, const char *));
+void testFavoriteOrder(void (*check)(bool, const char *));
 
 namespace {
 
@@ -365,6 +371,8 @@ int main()
   testTabModel(check);
   testTabOrder(check);
   testTabPins(check);
+  testPinnedHomeInvariant(check);
+  testFavoriteOrder(check);
   testTabStripLayout(check);
   testFrameGeometry(check);
   testHostKey(check);
@@ -381,6 +389,8 @@ int main()
   testReconnectPromptState(check);
   testUiText(check);
   testLatencyDisplay(check);
+  testFileTransferText(check);
+  testTabGroups(check);
   printf("viewer-favorites-test: %d passed, %d failed\n", g_passed, g_failed);
   return g_failed == 0 ? 0 : 1;
 }

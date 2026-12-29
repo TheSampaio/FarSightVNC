@@ -31,8 +31,10 @@ class HomeActions
 public:
   virtual ~HomeActions() {}
 
-  // Connects to host with config in the shell window shell, whose Home tab
-  // becomes the session. Like the former login dialog, the host goes to the
+  // Connects to host with config in the shell window shell: in a tab of its
+  // own after the sessions when the pinned Home asks, in the place of a
+  // new-tab Home that asks (ShellWindow::homeConnectTabId()). Like the
+  // former login dialog, the host goes to the
   // top of the history and config is saved for it. The session starts
   // later (posted): the Home page that asks for it is destroyed then.
   virtual void connectFromHome(HWND shell, const StringStorage *host,

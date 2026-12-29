@@ -26,6 +26,7 @@
 // Modified for FarSightVNC on 2026-12-05: the connection option rows come from ConnectionOptionRows, shared with the in-window panels.
 // Modified for FarSightVNC on 2026-12-24: Appearance follows the theme button of the title bar (refresh()).
 // Modified for FarSightVNC on 2026-12-24: Customize in Appearance (show the theme button, show Connection options).
+// Modified for FarSightVNC on 2026-12-28: Customize also shows or hides the parts of Home (ShellPreferences::HomePart).
 //
 
 #include "SettingsSections.h"
@@ -139,8 +140,18 @@ enum ControlId
   CTL_LANGUAGE,
   CTL_RELEASES,
   CTL_SHOW_THEME_BUTTON,
-  CTL_SHOW_CONNECTION_OPTIONS
+  CTL_SHOW_CONNECTION_OPTIONS,
+  // One per ShellPreferences::HomePart, in its order.
+  CTL_SHOW_HOME_PART_FIRST
 };
+
+const size_t kHomePartCount = static_cast<size_t>(ShellPreferences::HomePart::Count);
+// The check boxes of the parts of Home (Customize), in the order of HomePart.
+const T kHomePartTexts[] = { T::HomeMenuShowFavorites, T::HomeMenuShowRecent, T::HomeMenuShowStatusBar,
+                             T::HomeMenuShowSideFavorites, T::HomeMenuShowSideRecent,
+                             T::HomeMenuShowSideListening };
+static_assert(sizeof(kHomePartTexts) / sizeof(kHomePartTexts[0]) == kHomePartCount,
+              "every part of Home has a check box");
 
 std::wstring toWide(const TCHAR *text)
 {
@@ -230,6 +241,10 @@ public:
           ShellPreferences::showThemeButton());
     check(form->checkBox(CTL_SHOW_CONNECTION_OPTIONS, tr(T::SetShowConnectionOptions)),
           ShellPreferences::showConnectionOptions());
+    for (size_t i = 0; i < kHomePartCount; i++) {
+      check(form->checkBox(CTL_SHOW_HOME_PART_FIRST + static_cast<UINT>(i), tr(kHomePartTexts[i])),
+            ShellPreferences::showHomePart(static_cast<ShellPreferences::HomePart>(i)));
+    }
     form->note(tr(T::SetCustomizeNote));
   }
 
@@ -241,6 +256,13 @@ public:
     }
     if (notification == BN_CLICKED && controlId == CTL_SHOW_CONNECTION_OPTIONS) {
       ShellPreferences::setShowConnectionOptions(isChecked(m_form->control(controlId)));
+      return;
+    }
+    if (notification == BN_CLICKED && controlId >= CTL_SHOW_HOME_PART_FIRST &&
+        controlId < CTL_SHOW_HOME_PART_FIRST + kHomePartCount) {
+      ShellPreferences::setShowHomePart(
+        static_cast<ShellPreferences::HomePart>(controlId - CTL_SHOW_HOME_PART_FIRST),
+        isChecked(m_form->control(controlId)));
       return;
     }
     if (notification != BN_CLICKED || controlId < CTL_THEME_AUTO || controlId > CTL_THEME_DARK ||
@@ -264,6 +286,10 @@ public:
     }
     check(m_form->control(CTL_SHOW_THEME_BUTTON), ShellPreferences::showThemeButton());
     check(m_form->control(CTL_SHOW_CONNECTION_OPTIONS), ShellPreferences::showConnectionOptions());
+    for (size_t i = 0; i < kHomePartCount; i++) {
+      check(m_form->control(CTL_SHOW_HOME_PART_FIRST + static_cast<UINT>(i)),
+            ShellPreferences::showHomePart(static_cast<ShellPreferences::HomePart>(i)));
+    }
   }
 
 private:

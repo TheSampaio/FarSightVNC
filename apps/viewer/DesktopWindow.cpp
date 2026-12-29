@@ -30,12 +30,21 @@
 // Modified for FarSightVNC on 2026-11-14: the WM_CHAR of a dropped local key-down is dropped too.
 // Modified for FarSightVNC on 2026-11-16: Ctrl+V over files on the local clipboard becomes a clipboard file paste.
 // Modified for FarSightVNC on 2026-11-16: releaseRemoteKeys() for the keyboard release toggle.
+// Modified for FarSightVNC on 2026-12-28: clipboard format listener instead of the clipboard viewer chain; a hidden tab sends the clipboard it missed when shown (syncClipboard()).
 //
 
 #include "DesktopWindow.h"
 #include "win-system/WinHooks.h"
 #include "viewer-core/PasteKeystroke.h"
 #include "RenderSettings.h"
+
+// Windows Vista and later; util/winhdr.h targets an older WINVER, which hides
+// the declarations of winuser.h.
+extern "C" WINUSERAPI BOOL WINAPI AddClipboardFormatListener(HWND hwnd);
+extern "C" WINUSERAPI BOOL WINAPI RemoveClipboardFormatListener(HWND hwnd);
+#ifndef WM_CLIPBOARDUPDATE
+#define WM_CLIPBOARDUPDATE 0x031D
+#endif
 
 DesktopWindow::DesktopWindow(LogWriter *logWriter, ConnectionConfig *conConf)
 : m_logWriter(logWriter),
@@ -50,6 +59,7 @@ DesktopWindow::DesktopWindow(LogWriter *logWriter, ConnectionConfig *conConf)
   m_viewerCore(0),
   m_ctrlDown(false),
   m_altDown(false),
+  m_clipboardSent(false),
   m_keyboardReleased(false),
   m_droppedLocalScan(-1),
   m_previousMousePos(-1, -1),
@@ -88,6 +98,15 @@ bool DesktopWindow::onCreate(LPCREATESTRUCT pcs)
   SetProp(getHWnd(), _T("FarSightVNC.RemoteKeyboard"), (HANDLE)1);
   m_sbar.setWindow(getHWnd());
   m_clipboard.setHWnd(getHWnd());
+  // The clipboard format listener replaces the clipboard viewer chain of
+  // TightVNC: the window joined the chain without keeping the next viewer
+  // (SetClipboardViewer(wParam of WM_CREATE, which is 0)) and never left it,
+  // so closing the tab of the newest session emptied the chain and every
+  // other session stopped sending the local clipboard to its server.
+  m_clipboardGate.reset(GetClipboardSequenceNumber());
+  if (!AddClipboardFormatListener(getHWnd())) {
+    m_logWriter->error(_T("AddClipboardFormatListener failed (%u)"), GetLastError());
+  }
   return true;
 }
 
@@ -120,21 +139,10 @@ bool DesktopWindow::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
     case WM_DEADCHAR:
     case WM_SYSDEADCHAR:
       return onDeadChar(wParam, lParam);
-    case WM_CHANGECBCHAIN:
-      if ((HWND)wParam == m_hwndNextViewer) {
-        m_hwndNextViewer = (HWND)lParam;
-      } else if (m_hwndNextViewer != NULL) {
-        SendMessage(m_hwndNextViewer, message, wParam, lParam);
-      }
+    case WM_CLIPBOARDUPDATE:
+      onClipboardUpdate();
       return true;
-    case WM_DRAWCLIPBOARD:
-    {
-      bool ok = onDrawClipboard();
-      SendMessage(m_hwndNextViewer, message, wParam, lParam);
-      return ok;
-    }
     case WM_CREATE:
-      m_hwndNextViewer = SetClipboardViewer((HWND)wParam);
       return onCreate(reinterpret_cast<LPCREATESTRUCT>(lParam));
     case WM_SIZE:
       return onSize(wParam, lParam);
@@ -425,23 +433,43 @@ bool DesktopWindow::onDeadChar(WPARAM wParam, LPARAM lParam)
   return true;
 }
 
-bool DesktopWindow::onDrawClipboard()
+void DesktopWindow::onClipboardUpdate()
 {
-  if (!IsWindowVisible(getHWnd()) || !m_conConf->isClipboardEnabled()) {
-    return false;
+  if (m_clipboardGate.onChange(GetClipboardSequenceNumber(), IsWindowVisible(getHWnd()) != FALSE,
+                               m_conConf->isClipboardEnabled())) {
+    sendLocalClipboard();
   }
+}
+
+void DesktopWindow::syncClipboard()
+{
+  // A hidden tab missed the changes of the local clipboard (onClipboardUpdate).
+  if (m_clipboardGate.onShown(GetClipboardSequenceNumber(), m_conConf->isClipboardEnabled())) {
+    sendLocalClipboard();
+  }
+}
+
+void DesktopWindow::sendLocalClipboard()
+{
   StringStorage clipboardString;
   if (m_clipboard.getString(&clipboardString)) {
 
     // if string in clipboard got from server, then don't send him too
     if (clipboardString == m_strClipboard) {
       m_strClipboard = _T("");
-      return true;
+      return;
     }
     m_strClipboard = _T("");
+    // One copy changes the clipboard several times (one update per format,
+    // OLE flushes): the server gets the text once. A text from the server in
+    // between (setClipboardData) makes the same text worth sending again.
+    if (m_clipboardSent && clipboardString == m_lastSentClipboard) {
+      return;
+    }
+    m_lastSentClipboard = clipboardString;
+    m_clipboardSent = true;
     sendCutTextEvent(&clipboardString);
   }
-  return true;
 }
 
 void DesktopWindow::setClipboardData(const StringStorage * strText)
@@ -449,6 +477,8 @@ void DesktopWindow::setClipboardData(const StringStorage * strText)
   if (m_conConf->isClipboardEnabled()) {
     m_clipboard.setString(strText);
     m_strClipboard.setString(strText->getString());
+    // The server's clipboard is its own text now.
+    m_clipboardSent = false;
   }
 }
 
@@ -647,6 +677,7 @@ bool DesktopWindow::onDestroy()
     m_gpu->shutdown();
   }
   RemoveProp(getHWnd(), _T("FarSightVNC.RemoteKeyboard"));
+  RemoveClipboardFormatListener(getHWnd());
   return true;
 }
 

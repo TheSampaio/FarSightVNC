@@ -5,6 +5,7 @@
 # framebuffer and writes one JSON object per line to --log:
 #   {"event":"listening|connected|disconnected|stopped","port":N}
 #   {"msg":"KeyEvent","down":true,"keysym":63}
+#   {"msg":"ClientCutText","text":"..."}
 # Other client messages are parsed and ignored. It binds 127.0.0.1 only, never
 # touches the registry and stops after --duration seconds, when --stop-file
 # appears, or when the process is killed. The idea follows the fake server of
@@ -98,7 +99,8 @@ class Server:
                 read_exact(sock, 5)
             elif msg_type == 6:              # ClientCutText
                 length = struct.unpack('>xxxI', read_exact(sock, 7))[0]
-                read_exact(sock, length)
+                text = read_exact(sock, length).decode('latin-1')
+                self.log({'msg': 'ClientCutText', 'text': text})
             else:
                 self.log({'event': 'error', 'unknown_message': msg_type})
                 break

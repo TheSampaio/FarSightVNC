@@ -24,6 +24,8 @@
 
 // Modified for FarSightVNC on 2026-11-16: reading the CF_HDROP file list of
 // the local clipboard (clipboard file paste).
+// Modified for FarSightVNC on 2026-12-28: setHWnd() no longer joins the
+// clipboard viewer chain.
 
 #include "WinClipboard.h"
 #include "DropFilesBuffer.h"
@@ -43,8 +45,10 @@ WinClipboard::~WinClipboard()
 
 void WinClipboard::setHWnd(HWND hwnd)
 {
+  // Only the owner of OpenClipboard(). The window watches the clipboard with
+  // its own clipboard format listener: joining the clipboard viewer chain
+  // here dropped the next viewer of the chain (the return value was ignored).
   m_hWnd = hwnd;
-  SetClipboardViewer(m_hWnd);
 }
 
 bool WinClipboard::getString(StringStorage *str)

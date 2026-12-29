@@ -21,6 +21,9 @@
 // Modified for FarSightVNC on 2026-12-23: an icon in every tab (the logo on Home), every tab shows its close button, no logo at the left.
 // Modified for FarSightVNC on 2026-12-24: theme button (sun/moon) before the minimize button.
 // Modified for FarSightVNC on 2026-12-24: pinned tabs are compact (icon only, no close button).
+// Modified for FarSightVNC on 2026-12-28: locked tabs (the pinned Home) show a pin instead of the close button.
+// Modified for FarSightVNC on 2026-12-29: the drop line of a dragged tab (insertionIndex(), setDropIndicator()).
+// Modified for FarSightVNC on 2026-12-29: tab groups (a label chip before the first tab, a colored line under the tabs, collapsed groups).
 //
 
 #ifndef _TITLE_BAR_H_
@@ -41,6 +44,7 @@ enum TitleBarPart
   TITLE_BAR_TAB_CLOSE, // "x" button of a tab.
   TITLE_BAR_NEW_TAB,   // "+" button: a new Home tab.
   TITLE_BAR_THEME,     // Sun/moon button: switches between light and dark.
+  TITLE_BAR_GROUP,     // The label chip of a tab group (the tab index is the group's).
   TITLE_BAR_MINIMIZE,
   TITLE_BAR_MAXIMIZE,
   TITLE_BAR_CLOSE
@@ -53,6 +57,17 @@ enum TitleBarTabIcon
   TAB_ICON_SESSION,   // A Lucide monitor: a session.
   TAB_ICON_SETTINGS,  // A Lucide gear: the Settings tab.
   TAB_ICON_IDLE       // A muted monitor: a pinned tab that is not connected.
+};
+
+// A tab group as the title bar shows it: its label chip (label, colors and
+// width in DIPs, measured by the shell) and whether it is collapsed.
+struct TitleBarGroup
+{
+  std::wstring label;
+  ThemeColor fill;
+  ThemeColor text;
+  float width;
+  bool collapsed;
 };
 
 // Title bar drawn by the shell in the top of its client area (custom
@@ -95,13 +110,31 @@ public:
 
   // The tabs (their titles and icons, one TitleBarTabIcon each), which ones
   // are pinned (compact: the icon only, no close button; the title is the
-  // tooltip) and the active one; lays the strip out again.
+  // tooltip), which ones are locked (the pinned Home: a pin in the place of
+  // the close button, which cannot close it) and the active one; lays the
+  // strip out again.
   void setTabs(const std::vector<std::wstring> &titles, const std::vector<int> &icons,
-               const std::vector<bool> &pinned, size_t active);
+               const std::vector<bool> &pinned, const std::vector<bool> &locked, size_t active);
+  // The groups (before setTabs()): the group of each tab (an index of
+  // groups, -1 for none; the tabs of a group are next to each other).
+  void setGroups(const std::vector<int> &groupOfTab, const std::vector<TitleBarGroup> &groups);
+  // Rectangle of the chip of group (DIPs; empty when it is not shown).
+  D2D1_RECT_F groupChipRect(size_t group) const;
   // Hover and pressed parts (tab: the tab of a TITLE_BAR_TAB or
   // TITLE_BAR_TAB_CLOSE part); the setters return true when the state
   // changed (the bar must be repainted).
   bool setHover(TitleBarPart part, size_t tab = kNoTab);
+  // Where a tab dragged to x (DIPs) would land: the index of the first
+  // visible tab whose middle is right of x, else the count of tabs. hovered,
+  // when given, gets the tab under x (kNoTab in a gap or past the tabs).
+  size_t insertionIndex(float x, size_t *hovered = 0) const;
+  // The tab strip spans from stripLeft() to stripRight() (DIPs).
+  float stripLeft() const { return m_stripLeft; }
+  float stripRight() const { return m_stripRight; }
+  // A line in the strip shows where a dragged tab will land (kNoTab: none).
+  // Returns true when it changed.
+  bool setDropIndicator(size_t insertion);
+  size_t dropIndicator() const { return m_drop; }
   bool setPressed(TitleBarPart part, size_t tab = kNoTab);
   TitleBarPart hover() const { return m_hover; }
   TitleBarPart pressed() const { return m_pressed; }
@@ -118,6 +151,8 @@ private:
   void paintNewTabButton(ChromeRenderer *renderer, bool active) const;
   void paintThemeButton(ChromeRenderer *renderer, bool active) const;
   void paintTab(ChromeRenderer *renderer, size_t index, bool active, float line) const;
+  // The chips of the groups and the line under their tabs.
+  void paintGroups(ChromeRenderer *renderer) const;
   // The label of a tab ends before its close button.
   D2D1_RECT_F tabLabelRect(size_t index) const;
   void layoutTabs();
@@ -140,11 +175,15 @@ private:
   std::vector<std::wstring> m_titles;
   std::vector<int> m_icons;
   std::vector<bool> m_pinned;
+  std::vector<bool> m_locked;
+  std::vector<int> m_groupOf;
+  std::vector<TitleBarGroup> m_groups;
   size_t m_activeTab;
   TitleBarPart m_hover;
   size_t m_hoverTab;
   TitleBarPart m_pressed;
   size_t m_pressedTab;
+  size_t m_drop;
 };
 
 #endif

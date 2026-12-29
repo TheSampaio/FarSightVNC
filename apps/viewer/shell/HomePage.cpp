@@ -218,8 +218,55 @@ enum MenuCommand
   MENU_SHOW_OPTIONS,
   MENU_FILTER_ALL,
   MENU_FILTER_ONLINE,
-  MENU_FILTER_OFFLINE
+  MENU_FILTER_OFFLINE,
+  // The custom order of the favorites (FavoriteOrder.h).
+  MENU_SORT_CUSTOM,
+  MENU_SORT_NAME,
+  MENU_SORT_LAST,
+  MENU_MOVE_LEFT,
+  MENU_MOVE_RIGHT,
+  MENU_MOVE_UP,
+  MENU_MOVE_DOWN,
+  // "Show ..." of the parts of Home: this plus ShellPreferences::HomePart.
+  MENU_SHOW_PART_FIRST = 100
 };
+
+// The automatic scrolling while a card is dragged near an edge of the
+// viewport: the band at the edges, the timer and the step of each tick.
+const float kDragScrollBand = 48.0f;
+const UINT_PTR kDragScrollTimer = 2;
+const UINT kDragScrollMs = 30;
+const float kDragScrollStep = 14.0f;
+
+// The items of the menu that hides or shows the parts of Home, in its order
+// (a separator before the side panel).
+const ShellPreferences::HomePart kMenuParts[] = {
+  ShellPreferences::HomePart::Favorites,
+  ShellPreferences::HomePart::Recent,
+  ShellPreferences::HomePart::StatusBar,
+  ShellPreferences::HomePart::SideFavorites,
+  ShellPreferences::HomePart::SideRecent,
+  ShellPreferences::HomePart::SideListening
+};
+
+fsv::i18n::T menuText(ShellPreferences::HomePart part)
+{
+  using ShellPreferences::HomePart;
+  switch (part) {
+  case HomePart::Favorites:
+    return T::HomeMenuShowFavorites;
+  case HomePart::Recent:
+    return T::HomeMenuShowRecent;
+  case HomePart::StatusBar:
+    return T::HomeMenuShowStatusBar;
+  case HomePart::SideFavorites:
+    return T::HomeMenuShowSideFavorites;
+  case HomePart::SideRecent:
+    return T::HomeMenuShowSideRecent;
+  default:
+    return T::HomeMenuShowSideListening;
+  }
+}
 
 // Results of the online probes (OnlineProbe), and the timer that checks
 // whether a round is due (the rounds themselves are kProbeIntervalMs apart).
@@ -375,6 +422,11 @@ HomePage::HomePage(HWND shell, HomeActions *actions)
   m_favoriteFilter(fsv::shell::StatusFilter::All),
   m_recentFilter(fsv::shell::StatusFilter::All),
   m_sort(fsv::shell::defaultSort()),
+  m_favoriteSort(fsv::shell::FavoriteSort::Custom),
+  m_dragCard(-1),
+  m_dragging(false),
+  m_dropSlot(0),
+  m_dragScroll(0),
   m_optionsEdited(false),
   m_optionsExpanded(false),
   m_showOptions(ShellPreferences::showConnectionOptions()),
@@ -396,6 +448,9 @@ HomePage::HomePage(HWND shell, HomeActions *actions)
   m_alive(new bool(true)),
   m_showStatus(true)
 {
+  loadHomeParts();
+  m_dragStart.x = m_dragStart.y = 0;
+  m_dragPoint = m_dragStart;
   D2D1_RECT_F empty = D2D1::RectF();
   m_sidebar = m_logo = m_appName = m_appSubtitle = m_navHome = m_navFavorites = m_navRecent = empty;
   m_settings = m_listen = m_statusBar = m_version = m_viewport = empty;
@@ -625,6 +680,10 @@ LRESULT HomePage::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
     }
     break;
   case WM_TIMER:
+    if (wParam == kDragScrollTimer) {
+      onDragScroll();
+      return 0;
+    }
     if (wParam == kProbeTimer) {
       // lParam 1: posted when the page was shown.
       updateOnlineStatus(lParam == 1 ? fsv::shell::ProbeTrigger::Shown
@@ -666,6 +725,12 @@ LRESULT HomePage::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
         // Options not changed yet are the ones saved for the new host.
         if (m_optionsExpanded && !m_optionsEdited) {
           loadOptions();
+        }
+        // The field also searches the favorites and the recent computers.
+        if (m_view == VIEW_HOME) {
+          endLabelEdit(true);
+          rebuildLists();
+          layout();
         }
         break;
       case EN_SETFOCUS:
@@ -725,6 +790,15 @@ LRESULT HomePage::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
       return 0;
     }
     break;
+  case WM_SYSKEYDOWN:
+    // Alt+arrows move the focused favorite card in the custom order.
+    if ((wParam == VK_LEFT || wParam == VK_RIGHT || wParam == VK_UP || wParam == VK_DOWN) &&
+        isCard(m_focus) && canReorder()) {
+      moveCardBy(m_focus - ITEM_FIRST_CARD, wParam == VK_LEFT ? -1 : wParam == VK_RIGHT ? 1 : 0,
+                 wParam == VK_UP ? -1 : wParam == VK_DOWN ? 1 : 0);
+      return 0;
+    }
+    break;
   case WM_SETCURSOR:
     if (reinterpret_cast<HWND>(wParam) == m_hwnd && LOWORD(lParam) == HTCLIENT) {
       POINT point;
@@ -750,6 +824,21 @@ LRESULT HomePage::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
       track.hwndTrack = m_hwnd;
       track.dwHoverTime = 0;
       m_trackingMouse = !!TrackMouseEvent(&track);
+    }
+    if (m_dragCard >= 0 && (wParam & MK_LBUTTON) != 0) {
+      // A card pressed and moved beyond the drag distance is dragged.
+      int x = static_cast<short>(LOWORD(lParam));
+      int y = static_cast<short>(HIWORD(lParam));
+      if (!m_dragging && (abs(x - m_dragStart.x) > GetSystemMetrics(SM_CXDRAG) ||
+                          abs(y - m_dragStart.y) > GetSystemMetrics(SM_CYDRAG))) {
+        m_dragging = true;
+        m_pressed = ITEM_NONE;
+        m_dropSlot = static_cast<size_t>(m_dragCard);
+      }
+      if (m_dragging) {
+        updateDrag(lParam);
+        return 0;
+      }
     }
     int part = PART_BODY;
     int item = hitTest(lParam, &part);
@@ -783,6 +872,10 @@ LRESULT HomePage::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
     if (item != ITEM_NONE) {
       m_pressed = item;
       m_pressedPart = part;
+      // The body of a favorite card may start a drag (custom order).
+      m_dragCard = isCard(item) && part == PART_BODY && canReorder() ? item - ITEM_FIRST_CARD : -1;
+      m_dragStart.x = static_cast<short>(LOWORD(lParam));
+      m_dragStart.y = static_cast<short>(HIWORD(lParam));
       SetCapture(m_hwnd);
       invalidate();
     }
@@ -790,6 +883,11 @@ LRESULT HomePage::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
   }
   case WM_LBUTTONUP:
   {
+    if (m_dragging) {
+      endDrag(true);
+      return 0;
+    }
+    m_dragCard = -1;
     int pressed = m_pressed;
     int pressedPart = m_pressedPart;
     if (pressed == ITEM_NONE) {
@@ -823,6 +921,11 @@ LRESULT HomePage::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
     return 0;
   }
   case WM_CAPTURECHANGED:
+    if (m_dragging) {
+      // Another window took the mouse: the drag ends without a drop.
+      endDrag(false);
+    }
+    m_dragCard = -1;
     if (m_pressed != ITEM_NONE) {
       m_pressed = ITEM_NONE;
       m_pressedPart = PART_BODY;
@@ -861,7 +964,9 @@ LRESULT HomePage::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
     int item = hitTest(MAKELPARAM(client.x, client.y));
     if (isCard(item) || isRow(item)) {
       showHostMenu(item, &point);
-    } else if (isInConnectArea(client.x, client.y)) {
+    } else if (isInConnectArea(client.x, client.y) || isInCustomizableArea(client.x, client.y)) {
+      // The connect area, a section header, the side panel or the status
+      // bar: what Home shows.
       showConnectAreaMenu(&point);
     }
     return 0;
@@ -916,8 +1021,17 @@ bool HomePage::onKey(WPARAM key, HWND from)
     activate(m_focus);
     return true;
   case VK_ESCAPE:
+    if (m_dragging) {
+      endDrag(false);
+      return true;
+    }
     if (fromSearch && !windowText(m_search).empty()) {
       SetWindowTextW(m_search, L"");
+      return true;
+    }
+    // The address field is the search of Home: Esc clears it first.
+    if (fromField && !fieldText().empty()) {
+      SetWindowTextW(m_edit, L"");
       return true;
     }
     // Collapses the inline options.
@@ -1070,6 +1184,7 @@ HomePage::HostRow HomePage::loadRow(const std::wstring &host, bool favorite, boo
   }
   row.machine = fsv::shell::chooseMachineName(toWide(serverName.getString()),
                                               toWide(dnsName.getString()));
+  row.orderKey = fsv::hostKey(row.host);
   updateRowTexts(row);
   return row;
 }
@@ -1079,6 +1194,8 @@ void HomePage::loadHosts()
   ConnectionHistory *history = ViewerConfig::getInstance()->getConnectionHistory();
   history->load();
   m_favorites.load();
+  m_favoriteOrder = ShellPreferences::loadFavoriteOrder();
+  m_favoriteSort = ShellPreferences::favoriteSort();
   // The same computer written in more than one way (case, default port) is
   // one entry: the first spelling, the most recent position.
   std::vector<std::basic_string<TCHAR>> favoriteHosts;
@@ -1146,20 +1263,27 @@ void HomePage::rebuildLists()
   StatusFilter recentFilter = m_showStatus ? m_recentFilter : StatusFilter::All;
   m_cards.clear();
   m_rows.clear();
-  if (m_view != VIEW_RECENT) {
+  if (showsFavorites()) {
+    // In the order chosen (the custom order by default), then searched and
+    // filtered; m_cards keeps indices into m_favoriteHosts.
+    std::vector<size_t> order = favoriteDisplayOrder();
     std::vector<HostListEntry> entries;
-    for (size_t i = 0; i < m_favoriteHosts.size(); i++) {
-      entries.push_back(listEntry(m_favoriteHosts[i]));
+    for (size_t i = 0; i < order.size(); i++) {
+      entries.push_back(listEntry(m_favoriteHosts[order[i]]));
     }
-    m_cards = filterRows(entries, m_favoriteSearch, favoriteFilter);
+    // Home: the address field searches both lists (one field, no search box).
+    std::vector<size_t> shown = filterRows(entries, m_view == VIEW_HOME ? fieldText() : m_favoriteSearch,
+                                           favoriteFilter);
+    for (size_t i = 0; i < shown.size(); i++) {
+      m_cards.push_back(order[shown[i]]);
+    }
   }
-  if (m_view != VIEW_FAVORITES) {
+  if (showsRecent()) {
     std::vector<HostListEntry> entries;
     for (size_t i = 0; i < m_recentHosts.size(); i++) {
       entries.push_back(listEntry(m_recentHosts[i]));
     }
-    // The search box of Home searches both lists.
-    m_rows = m_view == VIEW_HOME ? homeRecentRows(entries, m_favoriteSearch, m_sort)
+    m_rows = m_view == VIEW_HOME ? homeRecentRows(entries, fieldText(), m_sort)
                                  : recentPageRows(entries, m_recentSearch, recentFilter, m_sort);
   }
   if (m_cardFocus >= m_cards.size()) {
@@ -1169,12 +1293,11 @@ void HomePage::rebuildLists()
     m_rowFocus = m_rows.empty() ? 0 : m_rows.size() - 1;
   }
   if (m_focus >= ITEM_FIRST_CARD) {
+    int field = m_view == VIEW_HOME ? ITEM_ADDRESS : ITEM_SEARCH;
     if (m_focus >= ITEM_FIRST_ROW) {
-      m_focus = m_rows.empty() ? static_cast<int>(ITEM_SEARCH)
-                               : ITEM_FIRST_ROW + static_cast<int>(m_rowFocus);
+      m_focus = m_rows.empty() ? field : ITEM_FIRST_ROW + static_cast<int>(m_rowFocus);
     } else {
-      m_focus = m_cards.empty() ? static_cast<int>(ITEM_SEARCH)
-                                : ITEM_FIRST_CARD + static_cast<int>(m_cardFocus);
+      m_focus = m_cards.empty() ? field : ITEM_FIRST_CARD + static_cast<int>(m_cardFocus);
     }
   }
 }
@@ -1211,12 +1334,17 @@ void HomePage::layoutChrome(float width, float height)
   D2D1_RECT_F empty = D2D1::RectF();
   m_sidebar = m_logo = m_appName = m_appSubtitle = m_navHome = m_navFavorites = m_navRecent =
     m_settings = m_listen = empty;
-  float statusTop = (std::max)(0.0f, height - kStatusHeight);
-  m_statusBar = D2D1::RectF(0.0f, statusTop, width, height);
-  float versionWidth = m_chrome.measureText(m_versionText.c_str(), kStatusTextSize);
-  m_version = D2D1::RectF(kStatusPadding - 8.0f, statusTop + 4.0f,
-                          kStatusPadding + kStatusIcon + 8.0f + versionWidth + 8.0f,
-                          height - 4.0f);
+  // Without the status bar the panel and the content reach the bottom.
+  m_statusBar = m_version = empty;
+  float statusTop = height;
+  if (shown(ShellPreferences::HomePart::StatusBar)) {
+    statusTop = (std::max)(0.0f, height - kStatusHeight);
+    m_statusBar = D2D1::RectF(0.0f, statusTop, width, height);
+    float versionWidth = m_chrome.measureText(m_versionText.c_str(), kStatusTextSize);
+    m_version = D2D1::RectF(kStatusPadding - 8.0f, statusTop + 4.0f,
+                            kStatusPadding + kStatusIcon + 8.0f + versionWidth + 8.0f,
+                            height - 4.0f);
+  }
   if (width < kSidebarMinWindow) {
     return;
   }
@@ -1226,18 +1354,26 @@ void HomePage::layoutChrome(float width, float height)
   m_appName = D2D1::RectF(textLeft, kSidebarTop - 1.0f, kSidebarWidth - 8.0f, kSidebarTop + 26.0f);
   m_appSubtitle = D2D1::RectF(textLeft, kSidebarTop + 26.0f, kSidebarWidth - 8.0f,
                               kSidebarTop + 46.0f);
+  // A hidden entry leaves no gap.
   D2D1_RECT_F *nav[3] = { &m_navHome, &m_navFavorites, &m_navRecent };
+  bool navShown[3] = { true, shown(ShellPreferences::HomePart::SideFavorites),
+                       shown(ShellPreferences::HomePart::SideRecent) };
   float y = kNavTop;
   for (int i = 0; i < 3; i++) {
+    if (!navShown[i]) {
+      continue;
+    }
     *nav[i] = D2D1::RectF(kNavInset, y, kSidebarWidth - kNavInset, y + kNavHeight);
     y += kNavHeight + kNavGap;
   }
   y += 2.0f * kNavDividerGap - kNavGap;
   m_settings = D2D1::RectF(kNavInset, y, kSidebarWidth - kNavInset, y + kNavHeight);
   // Listening Mode at the bottom; in a short window it stops below Settings.
-  float listenTop = (std::max)(statusTop - kListenHeight, m_settings.bottom + kNavDividerGap);
-  m_listen = D2D1::RectF(kListenInset, listenTop + 6.0f, kSidebarWidth - kListenInset,
-                         listenTop + kListenHeight - 6.0f);
+  if (shown(ShellPreferences::HomePart::SideListening)) {
+    float listenTop = (std::max)(statusTop - kListenHeight, m_settings.bottom + kNavDividerGap);
+    m_listen = D2D1::RectF(kListenInset, listenTop + 6.0f, kSidebarWidth - kListenInset,
+                           listenTop + kListenHeight - 6.0f);
+  }
 }
 
 void HomePage::layout()
@@ -1250,7 +1386,7 @@ void HomePage::layout()
   float width = m_chrome.pixelsToDips(client.right - client.left);
   float height = m_chrome.pixelsToDips(client.bottom - client.top);
   layoutChrome(width, height);
-  m_viewport = D2D1::RectF(m_sidebar.right, 0.0f, width, m_statusBar.top);
+  m_viewport = D2D1::RectF(m_sidebar.right, 0.0f, width, isEmpty(m_statusBar) ? height : m_statusBar.top);
 
   float left = m_viewport.left + kContentMargin;
   float right = (std::min)(m_viewport.right - kContentMargin, left + kContentMaxWidth);
@@ -1283,15 +1419,20 @@ void HomePage::layout()
       m_optionsPanel = D2D1::RectF(left, y, right, y + panelHeight);
       y += panelHeight;
     }
-    y += kSectionGap;
+    if (showsFavorites() || showsRecent()) {
+      y += kSectionGap;
+    }
   }
 
   // Favorites: the header with the search and the filter, then the cards.
-  if (m_view != VIEW_RECENT) {
+  if (showsFavorites()) {
     m_favoritesHeader = D2D1::RectF(left, y, right, y + kSectionHeight);
     m_filter = D2D1::RectF(right - kFilterWidth, y, right, y + kSectionHeight);
-    m_searchBox = D2D1::RectF(m_filter.left - kToolGap - searchWidth(tr(T::HomeFavoritesTitle), left, right), y,
-                              m_filter.left - kToolGap, y + kSectionHeight);
+    // Home has no search box: its address field searches the lists.
+    if (m_view == VIEW_FAVORITES) {
+      m_searchBox = D2D1::RectF(m_filter.left - kToolGap - searchWidth(tr(T::HomeFavoritesTitle), left, right), y,
+                                m_filter.left - kToolGap, y + kSectionHeight);
+    }
     y += kSectionHeight + kListGap;
     float column = right - left;
     m_columns = fsv::shell::gridColumns(column, fsv::shell::kFavoriteCardMinWidth,
@@ -1304,12 +1445,12 @@ void HomePage::layout()
                                                          m_columns, fsv::shell::kFavoriteCardHeight,
                                                          fsv::shell::kFavoriteCardGap);
     m_grid = D2D1::RectF(left, y, right, y + gridHeight);
-    y = m_grid.bottom + (m_view == VIEW_HOME ? kRecentGap : 0.0f);
+    y = m_grid.bottom + (showsRecent() ? kRecentGap : 0.0f);
   }
 
   // Recent Connections: the header (with See All on Home, the search and the
   // filter on the Recent view), then the table.
-  if (m_view != VIEW_FAVORITES) {
+  if (showsRecent()) {
     m_recentHeader = D2D1::RectF(left, y, right, y + kSectionHeight);
     if (m_view == VIEW_HOME) {
       float linkWidth = m_chrome.measureText(tr(T::HomeSeeAll), kSeeAllSize, DWRITE_FONT_WEIGHT_SEMI_BOLD) +
@@ -1621,14 +1762,16 @@ bool HomePage::isFocusable(int item) const
   switch (item) {
   case ITEM_ADDRESS:
   case ITEM_CONNECT:
+    return m_view == VIEW_HOME;
   case ITEM_OPTIONS:
     return m_view == VIEW_HOME && m_showOptions;
   case ITEM_OPTIONS_FORM:
     return m_view == VIEW_HOME && m_optionsExpanded && m_optionsView &&
            m_optionsView->nextTabStop(0, false) != 0;
   case ITEM_SEARCH:
-  case ITEM_FILTER:
     return !isEmpty(m_searchBox);
+  case ITEM_FILTER:
+    return !isEmpty(m_filter);
   case ITEM_SEE_ALL:
     return !isEmpty(m_seeAll);
   case ITEM_SORT_NAME:
@@ -1639,10 +1782,10 @@ bool HomePage::isFocusable(int item) const
   case ITEM_NAV_RECENT:
   case ITEM_SETTINGS:
   case ITEM_LISTEN:
-    // Only with the panel shown.
-    return m_sidebar.right > 0.0f;
+    // Only with the panel shown, and an entry the user did not hide.
+    return m_sidebar.right > 0.0f && !isEmpty(itemRect(item));
   case ITEM_VERSION:
-    return true;
+    return !isEmpty(m_version);
   default:
     return isCard(item) || isRow(item);
   }
@@ -1757,9 +1900,13 @@ void HomePage::moveFocus(bool forward)
       stops.push_back(ITEM_OPTIONS_FORM);
     }
   }
-  if (isFocusable(ITEM_SEARCH) && m_view != VIEW_RECENT) {
-    stops.push_back(ITEM_SEARCH);
-    stops.push_back(ITEM_FILTER);
+  if (m_view != VIEW_RECENT) {
+    if (isFocusable(ITEM_SEARCH)) {
+      stops.push_back(ITEM_SEARCH);
+    }
+    if (isFocusable(ITEM_FILTER)) {
+      stops.push_back(ITEM_FILTER);
+    }
   }
   if (!m_cards.empty()) {
     stops.push_back(ITEM_FIRST_CARD + static_cast<int>(m_cardFocus));
@@ -1767,9 +1914,13 @@ void HomePage::moveFocus(bool forward)
   if (isFocusable(ITEM_SEE_ALL)) {
     stops.push_back(ITEM_SEE_ALL);
   }
-  if (isFocusable(ITEM_SEARCH) && m_view == VIEW_RECENT) {
-    stops.push_back(ITEM_SEARCH);
-    stops.push_back(ITEM_FILTER);
+  if (m_view == VIEW_RECENT) {
+    if (isFocusable(ITEM_SEARCH)) {
+      stops.push_back(ITEM_SEARCH);
+    }
+    if (isFocusable(ITEM_FILTER)) {
+      stops.push_back(ITEM_FILTER);
+    }
   }
   if (isFocusable(ITEM_SORT_NAME)) {
     stops.push_back(ITEM_SORT_NAME);
@@ -1826,8 +1977,9 @@ void HomePage::moveInGrid(int dx, int dy)
   }
   int target = fsv::shell::gridMove(index, count, m_columns, dx, dy);
   if (target < 0) {
-    // Up from the first row: back to the search box.
-    setFocusItem(ITEM_SEARCH);
+    // Up from the first row: back to the search box (the address field on
+    // Home).
+    setFocusItem(m_view == VIEW_HOME ? ITEM_ADDRESS : ITEM_SEARCH);
     return;
   }
   setFocusItem(ITEM_FIRST_CARD + target);
@@ -1972,6 +2124,19 @@ void HomePage::activate(int item)
   }
 }
 
+void HomePage::focusAddress()
+{
+  if (m_hwnd == 0) {
+    return;
+  }
+  // The address field is on the Home view; showView() focuses it.
+  showView(VIEW_HOME, false);
+  if (m_edit != 0) {
+    SetFocus(m_edit);
+    SendMessage(m_edit, EM_SETSEL, 0, -1);
+  }
+}
+
 std::wstring HomePage::windowText(HWND hwnd)
 {
   if (hwnd == 0) {
@@ -2087,21 +2252,88 @@ void HomePage::showConnectAreaMenu(const POINT *screenPoint)
   }
   AppendMenuW(menu, MF_STRING | (m_showOptions ? MF_CHECKED : 0), MENU_SHOW_OPTIONS,
               tr(T::HomeMenuShowOptions));
+  for (size_t i = 0; i < sizeof(kMenuParts) / sizeof(kMenuParts[0]); i++) {
+    if (kMenuParts[i] == ShellPreferences::HomePart::SideFavorites) {
+      AppendMenuW(menu, MF_SEPARATOR, 0, 0);
+    }
+    AppendMenuW(menu, MF_STRING | (shown(kMenuParts[i]) ? MF_CHECKED : 0),
+                MENU_SHOW_PART_FIRST + static_cast<int>(kMenuParts[i]), tr(menuText(kMenuParts[i])));
+  }
   std::shared_ptr<bool> alive = m_alive;
   int command = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY,
                                point.x, point.y, 0, m_hwnd, 0);
   DestroyMenu(menu);
-  if (!*alive || command != MENU_SHOW_OPTIONS) {
+  if (!*alive) {
     return;
   }
   // Every Home page follows (ShellPreferences::changedMessage()).
-  ShellPreferences::setShowConnectionOptions(!m_showOptions);
+  if (command == MENU_SHOW_OPTIONS) {
+    ShellPreferences::setShowConnectionOptions(!m_showOptions);
+  } else if (command >= MENU_SHOW_PART_FIRST &&
+             command < MENU_SHOW_PART_FIRST + static_cast<int>(ShellPreferences::HomePart::Count)) {
+    ShellPreferences::HomePart part = static_cast<ShellPreferences::HomePart>(command - MENU_SHOW_PART_FIRST);
+    ShellPreferences::setShowHomePart(part, !shown(part));
+  }
+}
+
+bool HomePage::isInCustomizableArea(int x, int y) const
+{
+  float dx = m_chrome.pixelsToDips(x);
+  float dy = m_chrome.pixelsToDips(y);
+  if (contains(m_sidebar, dx, dy) || contains(m_statusBar, dx, dy)) {
+    return true;
+  }
+  if (!contains(m_viewport, dx, dy)) {
+    return false;
+  }
+  return contains(scrolled(m_favoritesHeader), dx, dy) || contains(scrolled(m_recentHeader), dx, dy);
+}
+
+void HomePage::loadHomeParts()
+{
+  for (size_t i = 0; i < kHomePartCount; i++) {
+    m_showPart[i] = ShellPreferences::showHomePart(static_cast<ShellPreferences::HomePart>(i));
+  }
+}
+
+bool HomePage::shown(ShellPreferences::HomePart part) const
+{
+  size_t index = static_cast<size_t>(part);
+  return index >= kHomePartCount || m_showPart[index];
+}
+
+bool HomePage::showsFavorites() const
+{
+  return m_view == VIEW_FAVORITES || (m_view == VIEW_HOME && shown(ShellPreferences::HomePart::Favorites));
+}
+
+bool HomePage::showsRecent() const
+{
+  return m_view == VIEW_RECENT || (m_view == VIEW_HOME && shown(ShellPreferences::HomePart::Recent));
 }
 
 void HomePage::applyPreferences()
 {
+  // The parts of Home: the lists of the view follow, and a view whose entry
+  // left the side panel gives way to Home.
+  loadHomeParts();
+  if (m_dragging) {
+    endDrag(false);
+  }
+  m_favoriteOrder = ShellPreferences::loadFavoriteOrder();
+  m_favoriteSort = ShellPreferences::favoriteSort();
+  if ((m_view == VIEW_FAVORITES && !shown(ShellPreferences::HomePart::SideFavorites)) ||
+      (m_view == VIEW_RECENT && !shown(ShellPreferences::HomePart::SideRecent))) {
+    showView(VIEW_HOME, false);
+  }
+  if (!isFocusable(m_focus) && !isCard(m_focus) && !isRow(m_focus)) {
+    m_focus = m_view == VIEW_HOME ? ITEM_ADDRESS : ITEM_SEARCH;
+  }
+  rebuildLists();
   bool show = ShellPreferences::showConnectionOptions();
   if (show == m_showOptions) {
+    layout();
+    invalidate();
     return;
   }
   if (!show) {
@@ -2245,6 +2477,21 @@ void HomePage::showHostMenu(int item, const POINT *screenPoint)
       AppendMenuW(menu, MF_STRING, MENU_CLEAR_LABEL, tr(T::HomeMenuClearLabel));
     }
   }
+  // A favorite card in the custom order: the keyboard way to drag it.
+  if (isCard(item) && canReorder() && m_cards.size() > 1) {
+    size_t index = static_cast<size_t>(item - ITEM_FIRST_CARD);
+    size_t count = m_cards.size();
+    size_t columns = static_cast<size_t>((std::max)(1, m_columns));
+    AppendMenuW(menu, MF_SEPARATOR, 0, 0);
+    const UINT moves[4] = { MENU_MOVE_LEFT, MENU_MOVE_RIGHT, MENU_MOVE_UP, MENU_MOVE_DOWN };
+    const T texts[4] = { T::HomeMenuMoveLeft, T::HomeMenuMoveRight, T::HomeMenuMoveUp, T::HomeMenuMoveDown };
+    const int dx[4] = { -1, 1, 0, 0 };
+    const int dy[4] = { 0, 0, -1, 1 };
+    for (int i = 0; i < 4; i++) {
+      bool can = fsv::shell::keyboardMoveSlot(index, count, columns, dx[i], dy[i]) != index;
+      AppendMenuW(menu, MF_STRING | (can ? 0 : MF_GRAYED), moves[i], tr(texts[i]));
+    }
+  }
   AppendMenuW(menu, MF_SEPARATOR, 0, 0);
   AppendMenuW(menu, MF_STRING, MENU_COPY_ADDRESS, tr(T::HomeMenuCopyAddress));
   if (row.inHistory) {
@@ -2286,6 +2533,15 @@ void HomePage::showHostMenu(int item, const POINT *screenPoint)
     return;
   case MENU_COPY_ADDRESS:
     copyText(row.address.empty() ? row.host : row.address);
+    return;
+  case MENU_MOVE_LEFT:
+  case MENU_MOVE_RIGHT:
+  case MENU_MOVE_UP:
+  case MENU_MOVE_DOWN:
+    if (isCard(item)) {
+      moveCardBy(item - ITEM_FIRST_CARD, command == MENU_MOVE_LEFT ? -1 : command == MENU_MOVE_RIGHT ? 1 : 0,
+                 command == MENU_MOVE_UP ? -1 : command == MENU_MOVE_DOWN ? 1 : 0);
+    }
     return;
   case MENU_REMOVE_RECENT:
   {
@@ -2342,6 +2598,18 @@ void HomePage::showFilterMenu()
   UINT checked = shown == StatusFilter::Online ? MENU_FILTER_ONLINE
                  : shown == StatusFilter::Offline ? MENU_FILTER_OFFLINE : MENU_FILTER_ALL;
   CheckMenuRadioItem(menu, MENU_FILTER_ALL, MENU_FILTER_OFFLINE, checked, MF_BYCOMMAND);
+  // The favorites: the order of the cards, the custom one by default.
+  bool favorites = m_view != VIEW_RECENT;
+  if (favorites) {
+    AppendMenuW(menu, MF_SEPARATOR, 0, 0);
+    AppendMenuW(menu, MF_STRING, MENU_SORT_CUSTOM, tr(T::HomeSortCustom));
+    AppendMenuW(menu, MF_STRING, MENU_SORT_NAME, tr(T::HomeSortName));
+    AppendMenuW(menu, MF_STRING, MENU_SORT_LAST, tr(T::HomeSortLast));
+    UINT sorted = m_favoriteSort == fsv::shell::FavoriteSort::Name ? MENU_SORT_NAME
+                  : m_favoriteSort == fsv::shell::FavoriteSort::LastConnected ? MENU_SORT_LAST
+                  : MENU_SORT_CUSTOM;
+    CheckMenuRadioItem(menu, MENU_SORT_CUSTOM, MENU_SORT_LAST, sorted, MF_BYCOMMAND);
+  }
   m_focus = ITEM_FILTER;
   if (GetFocus() != m_hwnd) {
     SetFocus(m_hwnd);
@@ -2354,6 +2622,13 @@ void HomePage::showFilterMenu()
   if (!*alive || command == 0) {
     return;
   }
+  if (command >= MENU_SORT_CUSTOM && command <= MENU_SORT_LAST) {
+    // Every Home page follows (ShellPreferences::changedMessage()).
+    ShellPreferences::setFavoriteSort(command == MENU_SORT_NAME ? fsv::shell::FavoriteSort::Name
+                                      : command == MENU_SORT_LAST ? fsv::shell::FavoriteSort::LastConnected
+                                      : fsv::shell::FavoriteSort::Custom);
+    return;
+  }
   statusFilter() = command == MENU_FILTER_ONLINE ? StatusFilter::Online
                    : command == MENU_FILTER_OFFLINE ? StatusFilter::Offline : StatusFilter::All;
   m_cardFocus = 0;
@@ -2362,6 +2637,143 @@ void HomePage::showFilterMenu()
   layout();
 }
 
+std::vector<size_t> HomePage::favoriteDisplayOrder() const
+{
+  std::vector<std::wstring> keys;
+  for (size_t i = 0; i < m_favoriteHosts.size(); i++) {
+    keys.push_back(m_favoriteHosts[i].orderKey);
+  }
+  std::vector<size_t> order = fsv::shell::applyFavoriteOrder(keys, m_favoriteOrder);
+  if (m_favoriteSort == fsv::shell::FavoriteSort::Custom) {
+    return order;
+  }
+  // By name (A to Z) or by the last connection (newest first), from the
+  // custom order for the ties.
+  std::vector<fsv::shell::HostListEntry> entries;
+  std::vector<size_t> rows;
+  for (size_t i = 0; i < m_favoriteHosts.size(); i++) {
+    entries.push_back(listEntry(m_favoriteHosts[i]));
+  }
+  fsv::shell::SortOrder sort = { m_favoriteSort == fsv::shell::FavoriteSort::Name
+                                   ? fsv::shell::SortColumn::Name : fsv::shell::SortColumn::LastConnected,
+                                 m_favoriteSort == fsv::shell::FavoriteSort::LastConnected };
+  return fsv::shell::sortRows(entries, order, sort);
+}
+
+bool HomePage::canReorder() const
+{
+  // The cards follow the custom order only when it is the order chosen.
+  return m_favoriteSort == fsv::shell::FavoriteSort::Custom && !m_cards.empty();
+}
+
+void HomePage::moveCard(size_t index, size_t slot)
+{
+  if (!canReorder() || index >= m_cards.size()) {
+    return;
+  }
+  std::vector<std::wstring> all;
+  std::vector<size_t> order = favoriteDisplayOrder();
+  for (size_t i = 0; i < order.size(); i++) {
+    all.push_back(m_favoriteHosts[order[i]].orderKey);
+  }
+  std::vector<std::wstring> shown;
+  for (size_t i = 0; i < m_cards.size(); i++) {
+    shown.push_back(m_favoriteHosts[m_cards[i]].orderKey);
+  }
+  std::wstring key = shown[index];
+  std::vector<std::wstring> next = fsv::shell::moveFavorite(all, shown, index, slot);
+  if (next == all) {
+    return;
+  }
+  m_favoriteOrder = next;
+  rebuildLists();
+  // The focus stays on the card that moved.
+  for (size_t i = 0; i < m_cards.size(); i++) {
+    if (m_favoriteHosts[m_cards[i]].orderKey == key) {
+      m_cardFocus = i;
+      if (isCard(m_focus)) {
+        m_focus = ITEM_FIRST_CARD + static_cast<int>(i);
+      }
+      break;
+    }
+  }
+  layout();
+  if (isCard(m_focus)) {
+    ensureVisible(m_focus);
+  }
+  // Saved last: every Home page reloads it (ShellPreferences::changedMessage()).
+  ShellPreferences::saveFavoriteOrder(next);
+}
+
+void HomePage::moveCardBy(size_t index, int dx, int dy)
+{
+  size_t columns = static_cast<size_t>((std::max)(1, m_columns));
+  size_t slot = fsv::shell::keyboardMoveSlot(index, m_cards.size(), columns, dx, dy);
+  if (slot == index) {
+    MessageBeep(MB_OK);
+    return;
+  }
+  m_focusCues = true;
+  moveCard(index, slot);
+}
+
+void HomePage::updateDrag(LPARAM lParam)
+{
+  m_dragPoint.x = static_cast<short>(LOWORD(lParam));
+  m_dragPoint.y = static_cast<short>(HIWORD(lParam));
+  SetCursor(LoadCursor(0, IDC_SIZEALL));
+  float x = m_chrome.pixelsToDips(m_dragPoint.x);
+  float y = m_chrome.pixelsToDips(m_dragPoint.y);
+  float contentY = y - m_viewport.top + m_scroll;
+  size_t slot = fsv::shell::gridDropSlot(x - m_grid.left, contentY - m_grid.top, m_cards.size(),
+                                         static_cast<size_t>((std::max)(1, m_columns)), m_cardWidth,
+                                         fsv::shell::kFavoriteCardHeight, fsv::shell::kFavoriteCardGap);
+  if (slot != m_dropSlot) {
+    m_dropSlot = slot;
+    invalidate();
+  }
+  // Near the top or the bottom of the viewport the content scrolls.
+  int direction = y < m_viewport.top + kDragScrollBand ? -1
+                  : y > m_viewport.bottom - kDragScrollBand ? 1 : 0;
+  if (direction != m_dragScroll) {
+    m_dragScroll = direction;
+    if (direction != 0) {
+      SetTimer(m_hwnd, kDragScrollTimer, kDragScrollMs, 0);
+    } else {
+      KillTimer(m_hwnd, kDragScrollTimer);
+    }
+  }
+}
+
+void HomePage::onDragScroll()
+{
+  if (!m_dragging || m_dragScroll == 0) {
+    KillTimer(m_hwnd, kDragScrollTimer);
+    return;
+  }
+  scrollTo(m_scroll + m_dragScroll * kDragScrollStep);
+  // The slot under the pointer changes with the content.
+  updateDrag(MAKELPARAM(m_dragPoint.x, m_dragPoint.y));
+}
+
+void HomePage::endDrag(bool drop)
+{
+  bool dragging = m_dragging;
+  size_t from = m_dragCard >= 0 ? static_cast<size_t>(m_dragCard) : 0;
+  size_t slot = m_dropSlot;
+  m_dragging = false;
+  m_dragCard = -1;
+  m_dragScroll = 0;
+  KillTimer(m_hwnd, kDragScrollTimer);
+  if (GetCapture() == m_hwnd) {
+    ReleaseCapture();
+  }
+  invalidate();
+  if (drop && dragging) {
+    m_focus = ITEM_FIRST_CARD + static_cast<int>(from);
+    moveCard(from, slot);
+  }
+}
 std::wstring &HomePage::searchText()
 {
   return m_view == VIEW_RECENT ? m_recentSearch : m_favoriteSearch;
@@ -2799,6 +3211,9 @@ void HomePage::paintSidebar()
   const View views[3] = { VIEW_HOME, VIEW_FAVORITES, VIEW_RECENT };
   for (int i = 0; i < 4; i++) {
     D2D1_RECT_F rect = itemRect(items[i]);
+    if (isEmpty(rect)) {
+      continue;
+    }
     bool selected = i < 3 && views[i] == m_view;
     ThemeColor color = theme.text;
     if (selected) {
@@ -2827,6 +3242,9 @@ void HomePage::paintSidebar()
 
   // Listening Mode under a divider at the bottom: the radio icon, the name,
   // what it does and the switch.
+  if (isEmpty(m_listen)) {
+    return;
+  }
   float listenDivider = std::floor(m_listen.top - 6.0f) + 0.5f;
   m_chrome.drawLine(D2D1::Point2F(kNavInset, listenDivider),
                     D2D1::Point2F(m_sidebar.right - kNavInset, listenDivider), theme.sidebarBorder, 1.0f);
@@ -2863,6 +3281,9 @@ void HomePage::paintSidebar()
 
 void HomePage::paintStatusBar()
 {
+  if (isEmpty(m_statusBar)) {
+    return;
+  }
   const ThemeTokens &theme = currentTheme();
   m_chrome.fillRect(m_statusBar, theme.statusBar);
   float line = m_chrome.pixelsToDips(1);
@@ -2923,7 +3344,7 @@ void HomePage::paintHome()
   }
   if (!isEmpty(m_recentHeader)) {
     // Home counts the whole history, unless a search narrows the table.
-    bool searching = !fsv::shell::searchQuery(m_favoriteSearch).empty();
+    bool searching = !fsv::shell::searchQuery(fieldText()).empty();
     size_t count = m_view == VIEW_HOME && !searching ? m_recentHosts.size() : m_rows.size();
     paintSectionHeader(IDR_LUCIDE_CLOCK, kGlyphHistory, false, tr(T::HomeRecentTitle), count, m_recentHeader,
                        m_view == VIEW_RECENT);
@@ -3044,7 +3465,9 @@ void HomePage::paintSectionHeader(int iconId, wchar_t glyph, bool filledIcon, co
   m_chrome.drawText(countText.c_str(), D2D1::RectF(x, row.top, x + 60.0f, row.bottom), theme.text,
                     kSectionTitleSize);
   if (tools) {
-    paintSearchBox();
+    if (!isEmpty(m_searchBox)) {
+      paintSearchBox();
+    }
     paintFilterButton();
   }
 }
@@ -3145,6 +3568,20 @@ void HomePage::paintCards()
     D2D1_RECT_F rect = scrolled(cardRect(i));
     if (rect.bottom > m_viewport.top && rect.top < m_viewport.bottom) {
       paintCard(i);
+    }
+  }
+  if (m_dragging && m_dragCard >= 0 && static_cast<size_t>(m_dragCard) < m_cards.size()) {
+    // The card being dragged is outlined; the drop indicator is a bar in the
+    // gap where it goes (none where it already is).
+    m_chrome.drawRoundRect(scrolled(cardRect(m_dragCard)), kCardRadius, theme.accent, 2.0f);
+    size_t from = static_cast<size_t>(m_dragCard);
+    if (m_dropSlot != from && m_dropSlot != from + 1) {
+      bool after = m_dropSlot >= m_cards.size();
+      D2D1_RECT_F card = scrolled(cardRect(after ? m_cards.size() - 1 : m_dropSlot));
+      float x = after ? card.right + fsv::shell::kFavoriteCardGap / 2.0f
+                      : card.left - fsv::shell::kFavoriteCardGap / 2.0f;
+      m_chrome.fillRoundRect(D2D1::RectF(x - 2.0f, card.top + 6.0f, x + 2.0f, card.bottom - 6.0f), 2.0f,
+                             theme.accent);
     }
   }
 }

@@ -53,6 +53,9 @@
 // Modified for FarSightVNC on 2026-12-24: the favorite star of the session toolbar, in step with Home (FavoritesSync).
 // Modified for FarSightVNC on 2026-12-24: the notice of the local user of a FarSight server (InputControlCapability).
 // Modified for FarSightVNC on 2026-12-24: the "Block user input" toggle for a FarSight server.
+// Modified for FarSightVNC on 2026-12-28: a tab shown again sends the local clipboard it missed.
+// Modified for FarSightVNC on 2026-12-29: the file transfer window (FileTransferWindow) replaces the TightVNC dialog.
+// Modified for FarSightVNC on 2026-12-29: onFrameChanged(), the tab moves to another window.
 //
 
 #include "client-config/ConnectionFavorites.h"
@@ -580,6 +583,9 @@ void ViewerWindow::onFrameUncovered()
 {
   // The shell sends WM_ACTIVATE again if it is active (onFrameActivate()).
   m_covered = false;
+  // The tab is visible again: a text copied while it was hidden reaches the
+  // server now, before the user pastes it there.
+  m_dsktWnd.syncClipboard();
 }
 
 void ViewerWindow::onFrameSizing()
@@ -606,6 +612,16 @@ void ViewerWindow::onFrameDpiChanged(UINT dpi, bool frameMoved)
   }
   m_dsktWnd.refreshLayout();
   doSize();
+}
+
+void ViewerWindow::onFrameChanged()
+{
+  HWND root = m_host->rootHwnd();
+  // Message boxes and the paste progress use m_control as their owner.
+  m_control.setWindow(root);
+  if (m_ftDialog != 0) {
+    m_ftDialog->setOwner(root);
+  }
 }
 
 bool ViewerWindow::isFrameShown() const
@@ -1120,7 +1136,7 @@ void ViewerWindow::showFileTransferDialog()
     }
     if (m_ftDialog == 0) {
       _ASSERT(m_fileTransfer != 0);
-      m_ftDialog = new FileTransferMainDialog(m_fileTransfer->getCore(), m_host->rootHwnd(),
+      m_ftDialog = new FileTransferWindow(m_fileTransfer->getCore(), m_host->rootHwnd(),
                                                   formatSessionName().getString());
       m_fileTransfer->setInterface(m_ftDialog);
     }

@@ -19,6 +19,7 @@
 // Modified for FarSightVNC on 2026-11-22: the tab is the SessionHost of its session (created before the ViewerInstance, bound to it later).
 // Modified for FarSightVNC on 2026-12-05: the tab shortcuts work while the password panel asks.
 // Modified for FarSightVNC on 2026-12-24: connectionHost() (pinned tabs).
+// Modified for FarSightVNC on 2026-12-29: moveTo(), the tab moves to another window with its session.
 //
 
 #ifndef _SESSION_TAB_H_
@@ -51,6 +52,9 @@ public:
   void bind(ViewerInstance *instance);
   // The shell dropped the tab: the calls of the session end here.
   void detach();
+  // The tab moved to the window shell (detached into a new window or dropped
+  // on another one): the session, its view and its connection go on there.
+  void moveTo(ShellWindow *shell);
 
   // ShellTab implementation.
   virtual HWND viewHwnd() const;
