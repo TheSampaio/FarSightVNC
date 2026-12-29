@@ -667,6 +667,12 @@ LRESULT HomePage::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
         if (m_optionsExpanded && !m_optionsEdited) {
           loadOptions();
         }
+        // The field also searches the favorites and the recent computers.
+        if (m_view == VIEW_HOME) {
+          endLabelEdit(true);
+          rebuildLists();
+          layout();
+        }
         break;
       case EN_SETFOCUS:
         m_focus = ITEM_ADDRESS;
@@ -920,6 +926,11 @@ bool HomePage::onKey(WPARAM key, HWND from)
       SetWindowTextW(m_search, L"");
       return true;
     }
+    // The address field is the search of Home: Esc clears it first.
+    if (fromField && !fieldText().empty()) {
+      SetWindowTextW(m_edit, L"");
+      return true;
+    }
     // Collapses the inline options.
     if (m_optionsExpanded) {
       setOptionsExpanded(false);
@@ -1151,15 +1162,15 @@ void HomePage::rebuildLists()
     for (size_t i = 0; i < m_favoriteHosts.size(); i++) {
       entries.push_back(listEntry(m_favoriteHosts[i]));
     }
-    m_cards = filterRows(entries, m_favoriteSearch, favoriteFilter);
+    // Home: the address field searches both lists (one field, no search box).
+    m_cards = filterRows(entries, m_view == VIEW_HOME ? fieldText() : m_favoriteSearch, favoriteFilter);
   }
   if (m_view != VIEW_FAVORITES) {
     std::vector<HostListEntry> entries;
     for (size_t i = 0; i < m_recentHosts.size(); i++) {
       entries.push_back(listEntry(m_recentHosts[i]));
     }
-    // The search box of Home searches both lists.
-    m_rows = m_view == VIEW_HOME ? homeRecentRows(entries, m_favoriteSearch, m_sort)
+    m_rows = m_view == VIEW_HOME ? homeRecentRows(entries, fieldText(), m_sort)
                                  : recentPageRows(entries, m_recentSearch, recentFilter, m_sort);
   }
   if (m_cardFocus >= m_cards.size()) {
@@ -1169,12 +1180,11 @@ void HomePage::rebuildLists()
     m_rowFocus = m_rows.empty() ? 0 : m_rows.size() - 1;
   }
   if (m_focus >= ITEM_FIRST_CARD) {
+    int field = m_view == VIEW_HOME ? ITEM_ADDRESS : ITEM_SEARCH;
     if (m_focus >= ITEM_FIRST_ROW) {
-      m_focus = m_rows.empty() ? static_cast<int>(ITEM_SEARCH)
-                               : ITEM_FIRST_ROW + static_cast<int>(m_rowFocus);
+      m_focus = m_rows.empty() ? field : ITEM_FIRST_ROW + static_cast<int>(m_rowFocus);
     } else {
-      m_focus = m_cards.empty() ? static_cast<int>(ITEM_SEARCH)
-                                : ITEM_FIRST_CARD + static_cast<int>(m_cardFocus);
+      m_focus = m_cards.empty() ? field : ITEM_FIRST_CARD + static_cast<int>(m_cardFocus);
     }
   }
 }
@@ -1290,8 +1300,11 @@ void HomePage::layout()
   if (m_view != VIEW_RECENT) {
     m_favoritesHeader = D2D1::RectF(left, y, right, y + kSectionHeight);
     m_filter = D2D1::RectF(right - kFilterWidth, y, right, y + kSectionHeight);
-    m_searchBox = D2D1::RectF(m_filter.left - kToolGap - searchWidth(tr(T::HomeFavoritesTitle), left, right), y,
-                              m_filter.left - kToolGap, y + kSectionHeight);
+    // Home has no search box: its address field searches the lists.
+    if (m_view == VIEW_FAVORITES) {
+      m_searchBox = D2D1::RectF(m_filter.left - kToolGap - searchWidth(tr(T::HomeFavoritesTitle), left, right), y,
+                                m_filter.left - kToolGap, y + kSectionHeight);
+    }
     y += kSectionHeight + kListGap;
     float column = right - left;
     m_columns = fsv::shell::gridColumns(column, fsv::shell::kFavoriteCardMinWidth,
@@ -1621,14 +1634,16 @@ bool HomePage::isFocusable(int item) const
   switch (item) {
   case ITEM_ADDRESS:
   case ITEM_CONNECT:
+    return m_view == VIEW_HOME;
   case ITEM_OPTIONS:
     return m_view == VIEW_HOME && m_showOptions;
   case ITEM_OPTIONS_FORM:
     return m_view == VIEW_HOME && m_optionsExpanded && m_optionsView &&
            m_optionsView->nextTabStop(0, false) != 0;
   case ITEM_SEARCH:
-  case ITEM_FILTER:
     return !isEmpty(m_searchBox);
+  case ITEM_FILTER:
+    return !isEmpty(m_filter);
   case ITEM_SEE_ALL:
     return !isEmpty(m_seeAll);
   case ITEM_SORT_NAME:
@@ -1757,9 +1772,13 @@ void HomePage::moveFocus(bool forward)
       stops.push_back(ITEM_OPTIONS_FORM);
     }
   }
-  if (isFocusable(ITEM_SEARCH) && m_view != VIEW_RECENT) {
-    stops.push_back(ITEM_SEARCH);
-    stops.push_back(ITEM_FILTER);
+  if (m_view != VIEW_RECENT) {
+    if (isFocusable(ITEM_SEARCH)) {
+      stops.push_back(ITEM_SEARCH);
+    }
+    if (isFocusable(ITEM_FILTER)) {
+      stops.push_back(ITEM_FILTER);
+    }
   }
   if (!m_cards.empty()) {
     stops.push_back(ITEM_FIRST_CARD + static_cast<int>(m_cardFocus));
@@ -1767,9 +1786,13 @@ void HomePage::moveFocus(bool forward)
   if (isFocusable(ITEM_SEE_ALL)) {
     stops.push_back(ITEM_SEE_ALL);
   }
-  if (isFocusable(ITEM_SEARCH) && m_view == VIEW_RECENT) {
-    stops.push_back(ITEM_SEARCH);
-    stops.push_back(ITEM_FILTER);
+  if (m_view == VIEW_RECENT) {
+    if (isFocusable(ITEM_SEARCH)) {
+      stops.push_back(ITEM_SEARCH);
+    }
+    if (isFocusable(ITEM_FILTER)) {
+      stops.push_back(ITEM_FILTER);
+    }
   }
   if (isFocusable(ITEM_SORT_NAME)) {
     stops.push_back(ITEM_SORT_NAME);
@@ -1826,8 +1849,9 @@ void HomePage::moveInGrid(int dx, int dy)
   }
   int target = fsv::shell::gridMove(index, count, m_columns, dx, dy);
   if (target < 0) {
-    // Up from the first row: back to the search box.
-    setFocusItem(ITEM_SEARCH);
+    // Up from the first row: back to the search box (the address field on
+    // Home).
+    setFocusItem(m_view == VIEW_HOME ? ITEM_ADDRESS : ITEM_SEARCH);
     return;
   }
   setFocusItem(ITEM_FIRST_CARD + target);
@@ -2936,7 +2960,7 @@ void HomePage::paintHome()
   }
   if (!isEmpty(m_recentHeader)) {
     // Home counts the whole history, unless a search narrows the table.
-    bool searching = !fsv::shell::searchQuery(m_favoriteSearch).empty();
+    bool searching = !fsv::shell::searchQuery(fieldText()).empty();
     size_t count = m_view == VIEW_HOME && !searching ? m_recentHosts.size() : m_rows.size();
     paintSectionHeader(IDR_LUCIDE_CLOCK, kGlyphHistory, false, tr(T::HomeRecentTitle), count, m_recentHeader,
                        m_view == VIEW_RECENT);
@@ -3057,7 +3081,9 @@ void HomePage::paintSectionHeader(int iconId, wchar_t glyph, bool filledIcon, co
   m_chrome.drawText(countText.c_str(), D2D1::RectF(x, row.top, x + 60.0f, row.bottom), theme.text,
                     kSectionTitleSize);
   if (tools) {
-    paintSearchBox();
+    if (!isEmpty(m_searchBox)) {
+      paintSearchBox();
+    }
     paintFilterButton();
   }
 }

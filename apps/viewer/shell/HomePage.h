@@ -52,9 +52,12 @@ class HostMetadata;
 //     a drawn box with a monitor icon, for IME and accessibility), the
 //     Connect button, the "Connection options" row (expands the options of
 //     the Options dialog in place, ConnectionOptionsView), the Favorites
-//     section (search box, a native EDIT, and the All/Online/Offline filter,
-//     then a grid of cards) and the Recent Connections table (the five most
-//     recent computers, "See All" opens the Recent view);
+//     section (the All/Online/Offline filter, then a grid of cards) and the
+//     Recent Connections table (the five most recent computers, "See All"
+//     opens the Recent view). The address field is also the search of Home:
+//     what is typed filters the cards and the table by nickname, name or
+//     address (HomeLists.h), and Enter still connects to the typed address;
+//     Down moves into the results, where Enter connects to the chosen one;
 //   - Favorites: every favorite as a card, with the search and the filter;
 //   - Recent: every computer of the history in the table, with the search,
 //     the filter and the sortable Name and Last Connected columns.
@@ -69,8 +72,9 @@ class HostMetadata;
 // button; the menu button and the right button open the menu of the host,
 // where "Set nickname..." (or "Edit nickname...") edits the label in place
 // (Enter or leaving the field saves it, Esc cancels) and "Remove nickname"
-// clears it. The search box matches the nickname, the machine name, the host
-// and the address; on Home it searches the favorites and the whole history.
+// clears it. The search box (the address field on Home) matches the
+// nickname, the machine name, the host and the address; on Home it searches
+// the favorites and the whole history.
 //
 // Keyboard: Tab and Shift+Tab move between the field, the buttons, the
 // options (when expanded), the search box, the filter, the card grid and
