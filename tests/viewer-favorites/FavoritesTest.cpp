@@ -82,6 +82,7 @@ void testUiText(void (*check)(bool, const char *));
 void testLatencyDisplay(void (*check)(bool, const char *));
 void testTabPins(void (*check)(bool, const char *));
 void testPinnedHomeInvariant(void (*check)(bool, const char *));
+void testFavoriteOrder(void (*check)(bool, const char *));
 
 namespace {
 
@@ -367,6 +368,7 @@ int main()
   testTabOrder(check);
   testTabPins(check);
   testPinnedHomeInvariant(check);
+  testFavoriteOrder(check);
   testTabStripLayout(check);
   testFrameGeometry(check);
   testHostKey(check);

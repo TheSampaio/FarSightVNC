@@ -26,7 +26,10 @@
 
 #include "util/winhdr.h"
 
+#include "FavoriteOrder.h"
 #include "PinnedTabs.h"
+
+#include <string>
 
 #include <vector>
 
@@ -42,6 +45,7 @@
 //    pages stay), ShowStatusBar (the bar along the bottom of Home),
 //    ShowSideFavorites, ShowSideRecent and ShowSideListening (the Favorites
 //    and Recent entries and Listening Mode of the side panel).
+// The favorites keep a custom order of their own (FavoriteOrder, FavoriteSort).
 // The same key keeps the pinned tabs for the next start (REG_MULTI_SZ
 // PinnedTabs, PinnedTabs.h); no value when there is none.
 namespace ShellPreferences {
@@ -65,7 +69,16 @@ enum class HomePart
 
 bool showHomePart(HomePart part);
 void setShowHomePart(HomePart part, bool show);
-// The pinned tabs kept for the next start, in their order (at most
+
+// The custom order of the favorites (FavoriteOrder.h): the REG_MULTI_SZ
+// FavoriteOrder of computer keys (fsv::hostKey()), no value until the user
+// moves a card. The favorites themselves (the Favorites key) are unchanged.
+std::vector<std::wstring> loadFavoriteOrder();
+void saveFavoriteOrder(const std::vector<std::wstring> &keys);
+// How the favorites are sorted: REG_DWORD FavoriteSort, 0 the custom order
+// (also when absent), 1 by name, 2 by the last connection.
+fsv::shell::FavoriteSort favoriteSort();
+void setFavoriteSort(fsv::shell::FavoriteSort sort);// The pinned tabs kept for the next start, in their order (at most
 // fsv::shell::kMaxPinnedTabs).
 std::vector<fsv::shell::PinnedTab> loadPinnedTabs();
 void savePinnedTabs(const std::vector<fsv::shell::PinnedTab> &tabs);

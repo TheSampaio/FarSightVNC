@@ -408,6 +408,15 @@ enum class T : unsigned
   HomeMenuShowSideRecent,
   HomeMenuShowSideListening,
 
+  // Order of the favorites (HomePage.cpp)
+  HomeSortCustom,
+  HomeSortName,
+  HomeSortLast,
+  HomeMenuMoveLeft,
+  HomeMenuMoveRight,
+  HomeMenuMoveUp,
+  HomeMenuMoveDown,
+
   Count
 };
 
@@ -993,6 +1002,28 @@ inline constexpr TextEntry kTexts[] = {
   { T::HomeMenuShowSideListening,
     L"Show Listening Mode in the side panel",
     L"Mostrar Modo de escuta no painel lateral" },
+  // Order of the favorites (HomePage.cpp)
+  { T::HomeSortCustom,
+    L"Custom order",
+    L"Ordem personalizada" },
+  { T::HomeSortName,
+    L"Sort by name",
+    L"Ordenar por nome" },
+  { T::HomeSortLast,
+    L"Sort by last connection",
+    L"Ordenar pela última conexão" },
+  { T::HomeMenuMoveLeft,
+    L"Move left",
+    L"Mover para a esquerda" },
+  { T::HomeMenuMoveRight,
+    L"Move right",
+    L"Mover para a direita" },
+  { T::HomeMenuMoveUp,
+    L"Move up",
+    L"Mover para cima" },
+  { T::HomeMenuMoveDown,
+    L"Move down",
+    L"Mover para baixo" },
 };
 // clang-format on
 

@@ -3,6 +3,7 @@ add_executable(viewer-favorites-test
   FavoritesTest.cpp
   HomeLayoutTest.cpp
   TabModelTest.cpp
+  FavoriteOrderTest.cpp
   TabStripLayoutTest.cpp
   FrameGeometryTest.cpp
   HostKeyTest.cpp

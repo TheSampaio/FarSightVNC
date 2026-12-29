@@ -22,6 +22,7 @@
 
 #include "ConnectionOptionsView.h"
 #include "HomeActions.h"
+#include "FavoriteOrder.h"
 #include "HomeLists.h"
 #include "NameLookup.h"
 #include "OnlineProbe.h"
@@ -73,7 +74,11 @@ class HostMetadata;
 // button; the menu button and the right button open the menu of the host,
 // where "Set nickname..." (or "Edit nickname...") edits the label in place
 // (Enter or leaving the field saves it, Esc cancels) and "Remove nickname"
-// clears it. The search box (the address field on Home) matches the
+// clears it. A favorite card dragged to another place (a bar shows where it
+// goes; the content scrolls near the edges) keeps that custom order, the
+// default sort of the favorites (FavoriteOrder.h); Alt+arrows and the Move
+// items of its menu do the same from the keyboard. The search box (the
+// address field on Home) matches the
 // nickname, the machine name, the host and the address; on Home it searches
 // the favorites and the whole history.
 //
@@ -171,6 +176,9 @@ private:
     unsigned long long lastConnected;
     bool favorite;
     bool inHistory;
+    // fsv::hostKey() of the host: its place in the custom order of the
+    // favorites (FavoriteOrder.h).
+    std::wstring orderKey;
   };
 
   static bool registerClass();
@@ -299,6 +307,22 @@ private:
   void showOptionsDialog();
   void showHostMenu(int item, const POINT *screenPoint);
   void showFilterMenu();
+  // Modified for FarSightVNC on 2026-12-28: the custom order of the
+  // favorites. The favorites (indices into m_favoriteHosts) in the order of
+  // the sort chosen.
+  std::vector<size_t> favoriteDisplayOrder() const;
+  // Moves the card at index to the drop slot (FavoriteOrder.h) in the custom
+  // order, saves the order and keeps the focus on the card.
+  void moveCard(size_t index, size_t slot);
+  // Alt+arrows and the Move items of the menu of a card.
+  void moveCardBy(size_t index, int dx, int dy);
+  bool canReorder() const;
+  // Drag and drop of a card: the drop slot under a client point (pixels),
+  // the end of the drag (drop: move the card) and the scrolling near the
+  // edges of the viewport.
+  void updateDrag(LPARAM lParam);
+  void endDrag(bool drop);
+  void onDragScroll();
   // Modified for FarSightVNC on 2026-12-24: puts text on the clipboard
   // ("Copy address" of a card or row).
   void copyText(const std::wstring &text);
@@ -369,6 +393,19 @@ private:
   fsv::shell::StatusFilter m_favoriteFilter;
   fsv::shell::StatusFilter m_recentFilter;
   fsv::shell::SortOrder m_sort;
+  // The custom order of the favorites and how they are sorted
+  // (ShellPreferences).
+  std::vector<std::wstring> m_favoriteOrder;
+  fsv::shell::FavoriteSort m_favoriteSort;
+  // A card being dragged (index into m_cards, -1: none): where the button
+  // went down, whether it moved far enough to be a drag, the drop slot and
+  // the direction of the automatic scrolling (-1 up, 1 down, 0 none).
+  int m_dragCard;
+  POINT m_dragStart;
+  POINT m_dragPoint;
+  bool m_dragging;
+  size_t m_dropSlot;
+  int m_dragScroll;
 
   // Options set with "Connection options" for the next connection typed in
   // the field; otherwise the options saved for the host are used.
