@@ -40,6 +40,11 @@
 // browser): an icon only, kCompactTabWidth wide, never shrunk and without a
 // close button. They are laid out first in their place; the other tabs share
 // what is left.
+//
+// Modified for FarSightVNC on 2026-12-29: tab groups. A group has a label
+// chip before its first tab (chips, the width of the chip before each tab,
+// 0 for none), laid out before everything else; the tabs of a collapsed
+// group are hidden (an empty rectangle, never drawn or hit).
 class TabStripLayout
 {
 public:
@@ -64,18 +69,35 @@ public:
   // compact, when given, tells which tabs are compact (one flag per tab;
   // missing flags are false).
   void layout(float left, float right, float top, float bottom, size_t count, size_t active,
-              const std::vector<bool> *compact = 0)
+              const std::vector<bool> *compact = 0, const std::vector<float> *chips = 0,
+              const std::vector<bool> *hidden = 0)
   {
     m_tabs.clear();
+    m_chips.assign(count, D2D1::RectF());
     m_compact.assign(count, false);
+    m_hidden.assign(count, false);
+    std::vector<float> chipWidth(count, 0.0f);
+    for (size_t i = 0; hidden != 0 && i < count && i < hidden->size(); i++) {
+      m_hidden[i] = (*hidden)[i];
+    }
+    if (active != npos && active < count && m_hidden[active]) {
+      active = npos;
+    }
     size_t compactCount = 0;
     for (size_t i = 0; compact != 0 && i < count && i < compact->size(); i++) {
-      if ((*compact)[i]) {
+      if ((*compact)[i] && !m_hidden[i]) {
         m_compact[i] = true;
         compactCount++;
       }
     }
     float room = right - left - kNewTabWidth;
+    // The chips of the groups first.
+    for (size_t i = 0; chips != 0 && i < count && i < chips->size(); i++) {
+      if ((*chips)[i] > 0.0f) {
+        chipWidth[i] = (*chips)[i];
+        room -= chipWidth[i] + kTabGap;
+      }
+    }
     // The compact tabs first: as many as fit, in their order.
     size_t compactShown = 0;
     float compactRoom = 0.0f;
@@ -86,12 +108,15 @@ public:
     }
     room -= compactRoom;
     // The others share the rest. Their positions among themselves:
-    size_t normalCount = count - compactCount;
+    size_t normalCount = 0;
+    for (size_t i = 0; i < count; i++) {
+      normalCount += (!m_compact[i] && !m_hidden[i]) ? 1 : 0;
+    }
     size_t normalActive = npos;
     if (active != npos && active < count && !m_compact[active]) {
       normalActive = 0;
       for (size_t i = 0; i < active; i++) {
-        normalActive += m_compact[i] ? 0 : 1;
+        normalActive += (m_compact[i] || m_hidden[i]) ? 0 : 1;
       }
     }
     size_t capacity = 0;
@@ -116,9 +141,16 @@ public:
     size_t normal = 0;
     size_t compactIndex = 0;
     for (size_t i = 0; i < count; i++) {
+      if (chipWidth[i] > 0.0f) {
+        m_chips[i] = D2D1::RectF(x, top, x + chipWidth[i], bottom);
+        x += chipWidth[i] + kTabGap;
+      }
       bool visible;
       float tabWidth;
-      if (m_compact[i]) {
+      if (m_hidden[i]) {
+        visible = false;
+        tabWidth = 0.0f;
+      } else if (m_compact[i]) {
         visible = compactIndex++ < compactShown;
         tabWidth = kCompactTabWidth;
       } else {
@@ -145,6 +177,22 @@ public:
   bool isVisible(size_t index) const { return m_tabs[index].right > m_tabs[index].left; }
   // The tab is compact (pinned): no title, no close button.
   bool isCompact(size_t index) const { return index < m_compact.size() && m_compact[index]; }
+  // The chip of the group that starts with the tab at index (empty: none).
+  const D2D1_RECT_F &chip(size_t index) const { return m_chips[index]; }
+  bool hasChip(size_t index) const
+  {
+    return index < m_chips.size() && m_chips[index].right > m_chips[index].left;
+  }
+  // The tab whose group chip is under the point, or npos.
+  size_t chipAt(float x, float y) const
+  {
+    for (size_t i = 0; i < m_chips.size(); i++) {
+      if (hasChip(i) && contains(m_chips[i], x, y)) {
+        return i;
+      }
+    }
+    return npos;
+  }
   // Close button of a tab, at its right edge, centered vertically; empty for
   // a compact tab.
   D2D1_RECT_F closeButton(size_t index) const
@@ -184,7 +232,9 @@ public:
 
 private:
   std::vector<D2D1_RECT_F> m_tabs;
+  std::vector<D2D1_RECT_F> m_chips;
   std::vector<bool> m_compact;
+  std::vector<bool> m_hidden;
   D2D1_RECT_F m_newTab;
 };
 

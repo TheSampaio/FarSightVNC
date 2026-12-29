@@ -29,6 +29,7 @@
 // Modified for FarSightVNC on 2026-12-24: pinned tabs (tab menu, compact tabs after Home, kept for the next start as placeholders).
 // Modified for FarSightVNC on 2026-12-28: one pinned Home per window (pin icon, never closed); "+" and Ctrl+T open a new-tab Home that the session replaces.
 // Modified for FarSightVNC on 2026-12-29: tabs are dragged in the strip, out of it into a new window and onto another window; the tab menu moves them and merges windows.
+// Modified for FarSightVNC on 2026-12-29: tab groups (tab menu, label chip, collapse, rename in place, colors).
 //
 
 #include "ShellWindow.h"
@@ -100,6 +101,73 @@ const UINT kTabMenuNewWindow = 3;
 const UINT kTabMenuMoveBase = 100;
 const UINT kTabMenuMergeBase = 200;
 const UINT kTabMenuWindowMax = 90;
+// Groups in the menu of a tab, and the menu of a group chip.
+const UINT kTabMenuNewGroup = 4;
+const UINT kTabMenuLeaveGroup = 5;
+const UINT kTabMenuGroupBase = 300;
+const UINT kGroupMenuRename = 1;
+const UINT kGroupMenuCollapse = 2;
+const UINT kGroupMenuNewWindow = 3;
+const UINT kGroupMenuUngroup = 4;
+const UINT kGroupMenuClose = 5;
+const UINT kGroupMenuColorBase = 10;
+const UINT_PTR kGroupEditSubclass = 1;
+// Group ids are unique in the process: a group keeps its id when it moves
+// to another window.
+unsigned s_nextGroupId = 1;
+
+// Posted by the field that renames a group when it is done (wParam: 1 to
+// keep the new name).
+UINT groupRenameDoneMessage()
+{
+  static UINT message = RegisterWindowMessage(_T("FarSightVNC.GroupRenameDone"));
+  return message;
+}
+
+COLORREF gdiColor(ThemeColor color)
+{
+  return RGB((color >> 16) & 0xFF, (color >> 8) & 0xFF, color & 0xFF);
+}
+
+// A round dot of color for a menu item (32-bit, premultiplied alpha).
+HBITMAP colorDot(ThemeColor color, int size)
+{
+  BITMAPINFO info;
+  ZeroMemory(&info, sizeof(info));
+  info.bmiHeader.biSize = sizeof(info.bmiHeader);
+  info.bmiHeader.biWidth = size;
+  info.bmiHeader.biHeight = -size;
+  info.bmiHeader.biPlanes = 1;
+  info.bmiHeader.biBitCount = 32;
+  info.bmiHeader.biCompression = BI_RGB;
+  void *bits = 0;
+  HBITMAP bitmap = CreateDIBSection(0, &info, DIB_RGB_COLORS, &bits, 0, 0);
+  if (bitmap == 0 || bits == 0) {
+    return bitmap;
+  }
+  UINT32 *pixels = static_cast<UINT32 *>(bits);
+  float center = (size - 1) / 2.0f;
+  float radius = size * 0.38f;
+  for (int y = 0; y < size; y++) {
+    for (int x = 0; x < size; x++) {
+      float dx = x - center;
+      float dy = y - center;
+      float d = sqrtf(dx * dx + dy * dy);
+      float alpha = d <= radius - 0.5f ? 1.0f : (d >= radius + 0.5f ? 0.0f : radius + 0.5f - d);
+      UINT32 a = static_cast<UINT32>(alpha * 255.0f + 0.5f);
+      UINT32 r = ((color >> 16) & 0xFF) * a / 255;
+      UINT32 g = ((color >> 8) & 0xFF) * a / 255;
+      UINT32 b = (color & 0xFF) * a / 255;
+      pixels[y * size + x] = (a << 24) | (r << 16) | (g << 8) | b;
+    }
+  }
+  return bitmap;
+}
+
+const fsv::i18n::T kGroupColorNames[] = {
+  T::GroupColorGrey, T::GroupColorBlue, T::GroupColorRed, T::GroupColorYellow,
+  T::GroupColorGreen, T::GroupColorPink, T::GroupColorPurple, T::GroupColorCyan
+};
 
 // Tooltip of the theme button: what a click does.
 const wchar_t *themeTooltip()
@@ -199,7 +267,7 @@ bool isWindowButton(TitleBarPart part)
 bool isClientButton(TitleBarPart part)
 {
   return part == TITLE_BAR_NEW_TAB || part == TITLE_BAR_TAB ||
-         part == TITLE_BAR_TAB_CLOSE || part == TITLE_BAR_THEME;
+         part == TITLE_BAR_TAB_CLOSE || part == TITLE_BAR_THEME || part == TITLE_BAR_GROUP;
 }
 
 // Appends the items of source to target (position -1) or inserts them from
@@ -257,6 +325,10 @@ ShellWindow::ShellWindow(const TCHAR *windowClassName, Logger *logger, HomeActio
   m_dragInsertion(TabModel::npos),
   m_dragHovered(TabModel::npos),
   m_releasingAll(false),
+  m_groupEdit(0),
+  m_groupEditId(0),
+  m_groupEditFont(0),
+  m_groupEditBrush(0),
   m_settingsActions(settings),
   m_stagedReplaceId(0),
   m_nextTabId(1),
@@ -305,6 +377,12 @@ ShellWindow::~ShellWindow()
   // The tabs reference sessions owned elsewhere: never call them from here.
   m_staged.reset();
   m_tabs.clear();
+  if (m_groupEditFont != 0) {
+    DeleteObject(m_groupEditFont);
+  }
+  if (m_groupEditBrush != 0) {
+    DeleteObject(m_groupEditBrush);
+  }
   // ~BaseWindow destroys a window that still exists: its messages must not
   // reach this object any more.
   restoreBaseProc();
@@ -390,6 +468,21 @@ bool ShellWindow::onFrameMessage(UINT message, WPARAM wParam, LPARAM lParam, LRE
     updateThemeTooltip();
     InvalidateRect(m_hWnd, 0, TRUE);
     *result = 0;
+    return true;
+  }
+  if (message == groupRenameDoneMessage()) {
+    endGroupRename(wParam != 0);
+    *result = 0;
+    return true;
+  }
+  if (message == WM_CTLCOLOREDIT && m_groupEdit != 0 && reinterpret_cast<HWND>(lParam) == m_groupEdit) {
+    HDC dc = reinterpret_cast<HDC>(wParam);
+    SetTextColor(dc, gdiColor(currentTheme().text));
+    SetBkColor(dc, gdiColor(currentTheme().field));
+    if (m_groupEditBrush == 0) {
+      m_groupEditBrush = CreateSolidBrush(gdiColor(currentTheme().field));
+    }
+    *result = reinterpret_cast<LRESULT>(m_groupEditBrush);
     return true;
   }
   if (m_tooltip != 0 && message >= WM_MOUSEFIRST && message <= WM_MOUSELAST) {
@@ -572,13 +665,18 @@ bool ShellWindow::onFrameMessage(UINT message, WPARAM wParam, LPARAM lParam, LRE
     // which has the same item (refreshSystemMenu()).
     size_t tab;
     TitleBarPart part = partAtClientPoint(lParam, &tab);
-    if (part != TITLE_BAR_THEME && part != TITLE_BAR_TAB && part != TITLE_BAR_TAB_CLOSE) {
+    if (part != TITLE_BAR_THEME && part != TITLE_BAR_TAB && part != TITLE_BAR_TAB_CLOSE &&
+        part != TITLE_BAR_GROUP) {
       return false;
     }
     POINT point = { static_cast<short>(LOWORD(lParam)), static_cast<short>(HIWORD(lParam)) };
     ClientToScreen(m_hWnd, &point);
     if (part == TITLE_BAR_THEME) {
       showThemeButtonMenu(point);
+    } else if (part == TITLE_BAR_GROUP) {
+      if (tab < m_barGroups.size()) {
+        showGroupMenu(m_barGroups[tab], point);
+      }
     } else {
       showTabMenu(tab, point);
     }
@@ -719,6 +817,7 @@ LRESULT ShellWindow::hitTest(WPARAM wParam, LPARAM lParam)
   case TITLE_BAR_TAB:
   case TITLE_BAR_TAB_CLOSE:
   case TITLE_BAR_THEME:
+  case TITLE_BAR_GROUP:
     return HTCLIENT;
   default:
     // Logo and empty space drag the window; a double click maximizes and a
@@ -800,6 +899,12 @@ void ShellWindow::executeTitleBarPart(TitleBarPart part, size_t tab)
   case TITLE_BAR_THEME:
     toggleTheme();
     break;
+  case TITLE_BAR_GROUP:
+    // A click on the chip of a group collapses or expands it.
+    if (tab < m_barGroups.size()) {
+      toggleGroupCollapsed(m_barGroups[tab]);
+    }
+    break;
   default:
     break;
   }
@@ -843,6 +948,29 @@ void ShellWindow::showTabMenu(size_t index, POINT screenPoint)
       AppendMenuW(menu, MF_STRING, kTabMenuPin, tr(pinned ? T::TabMenuUnpin : T::TabMenuPin));
       AppendMenuW(menu, MF_SEPARATOR, 0, 0);
     }
+    // Groups: never the pinned tabs (as in Chrome) nor Settings.
+    if (fsv::shell::canGroup(tabKind(tab))) {
+      AppendMenuW(menu, MF_STRING, kTabMenuNewGroup, tr(T::TabMenuAddToNewGroup));
+      HMENU groups = CreatePopupMenu();
+      size_t listed = 0;
+      for (size_t i = 0; groups != 0 && i < m_groups.size(); i++) {
+        if (m_groups[i].id == tab->group()) {
+          continue;
+        }
+        std::wstring name = m_groups[i].name.empty() ? std::wstring(tr(T::GroupUnnamed)) : m_groups[i].name;
+        AppendMenuW(groups, MF_STRING, kTabMenuGroupBase + static_cast<UINT>(i), name.c_str());
+        listed++;
+      }
+      if (listed != 0) {
+        AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(groups), tr(T::TabMenuAddToGroup));
+      } else if (groups != 0) {
+        DestroyMenu(groups);
+      }
+      if (tab->group() != 0) {
+        AppendMenuW(menu, MF_STRING, kTabMenuLeaveGroup, tr(T::TabMenuRemoveFromGroup));
+      }
+      AppendMenuW(menu, MF_SEPARATOR, 0, 0);
+    }
     bool movable = canMoveTab(index);
     AppendMenuW(menu, MF_STRING | (movable ? 0 : MF_GRAYED), kTabMenuNewWindow, tr(T::TabMenuMoveToNewWindow));
     if (!others.empty()) {
@@ -865,6 +993,8 @@ void ShellWindow::showTabMenu(size_t index, POINT screenPoint)
   icons.set(menu, kTabMenuPin, pinned ? IDR_LUCIDE_PIN_OFF : IDR_LUCIDE_PIN);
   icons.set(menu, kTabMenuClose, IDR_LUCIDE_X);
   icons.set(menu, kTabMenuNewWindow, IDR_LUCIDE_APP_WINDOW);
+  icons.set(menu, kTabMenuNewGroup, IDR_LUCIDE_GROUP);
+  icons.set(menu, kTabMenuLeaveGroup, IDR_LUCIDE_UNGROUP);
   m_titleBar.setHover(TITLE_BAR_NONE);
   invalidateTitleBar();
   UINT command = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY,
@@ -886,6 +1016,12 @@ void ShellWindow::showTabMenu(size_t index, POINT screenPoint)
     closeTab(now);
   } else if (command == kTabMenuNewWindow) {
     moveTabToNewWindow(now, 0);
+  } else if (command == kTabMenuNewGroup) {
+    addToNewGroup(now);
+  } else if (command == kTabMenuLeaveGroup) {
+    removeFromGroup(now);
+  } else if (command >= kTabMenuGroupBase && command < kTabMenuGroupBase + m_groups.size()) {
+    addToGroup(now, m_groups[command - kTabMenuGroupBase].id);
   } else if (command >= kTabMenuMoveBase && command < kTabMenuMoveBase + others.size()) {
     ShellWindow *target = others[command - kTabMenuMoveBase];
     if (stillOpen(target)) {
@@ -991,7 +1127,8 @@ std::unique_ptr<ShellTab> ShellWindow::releaseTab(size_t index)
   return taken;
 }
 
-void ShellWindow::adoptTab(std::unique_ptr<ShellTab> tab, size_t insertion, bool activate)
+void ShellWindow::adoptTab(std::unique_ptr<ShellTab> tab, size_t insertion, bool activate,
+                           size_t hovered, const TabGroup *keepGroup)
 {
   if (!tab || m_hWnd == 0) {
     return;
@@ -1021,23 +1158,36 @@ void ShellWindow::adoptTab(std::unique_ptr<ShellTab> tab, size_t insertion, bool
   if (session != 0) {
     session->moveTo(this);
   }
-  std::vector<fsv::shell::TabSlot> slots;
+  std::vector<fsv::shell::TabSlot> slots = tabSlots();
   std::vector<fsv::shell::TabKind> kinds;
-  for (size_t i = 0; i < m_tabs.size(); i++) {
-    kinds.push_back(tabKind(m_tabs.at(i)));
-    slots.push_back(fsv::shell::TabSlot{ kinds.back(), 0 });
+  for (const fsv::shell::TabSlot &slot : slots) {
+    kinds.push_back(slot.kind);
   }
   fsv::shell::TabKind kind = tabKind(tab.get());
   size_t at;
+  unsigned group = 0;
+  size_t first = 0;
+  size_t last = 0;
   if (kind == fsv::shell::TabKind::PinnedHome) {
     // The Home of a merged window: it joins after the sessions until
     // normalizePinnedHome() below removes it.
     at = fsv::shell::newTabIndex(kinds, fsv::shell::TabKind::Session, m_tabs.activeIndex());
+  } else if (keepGroup != 0 && fsv::shell::canGroup(kind)) {
+    // A tab of a group that moves as a whole: the group comes along, and the
+    // tab goes to its end.
+    if (findGroup(keepGroup->id) == 0) {
+      m_groups.push_back(*keepGroup);
+    }
+    group = keepGroup->id;
+    at = fsv::shell::groupRange(slots, group, &first, &last) ? last + 1
+         : fsv::shell::newTabIndex(kinds, kind, m_tabs.activeIndex());
   } else if (insertion == TabModel::npos) {
     at = fsv::shell::newTabIndex(kinds, kind, m_tabs.activeIndex());
   } else {
     at = fsv::shell::clampDropIndex(slots, TabModel::npos, kind, insertion);
+    group = fsv::shell::dropGroup(slots, at, hovered, kind);
   }
+  tab->setGroup(group);
   ShellTab *shown = tab.get();
   m_tabs.insert(at, std::move(tab));
   if (!activate && old != 0) {
@@ -1127,13 +1277,13 @@ void ShellWindow::moveTabToNewWindow(size_t index, const POINT *screenPoint)
   m_home->pinnedTabsChanged();
 }
 
-void ShellWindow::moveTabToWindow(size_t index, ShellWindow *target, size_t insertion)
+void ShellWindow::moveTabToWindow(size_t index, ShellWindow *target, size_t insertion, size_t hovered)
 {
   if (!canMoveTab(index) || target == 0 || target == this || target->isDestroyed()) {
     return;
   }
   std::unique_ptr<ShellTab> tab = releaseTab(index);
-  target->adoptTab(std::move(tab), insertion, true);
+  target->adoptTab(std::move(tab), insertion, true, hovered);
   HWND hwnd = target->getHWnd();
   if (IsIconic(hwnd)) {
     ShowWindow(hwnd, SW_RESTORE);
@@ -1165,6 +1315,8 @@ void ShellWindow::mergeInto(ShellWindow *target)
   }
   unsigned activeId = m_tabs.active() != 0 ? m_tabs.active()->id() : 0;
   bool activeIsSession = m_tabs.active() != 0 && !m_tabs.active()->isHome();
+  // The groups come along with their tabs.
+  std::vector<TabGroup> groups = m_groups;
   m_releasingAll = true;
   ShellTab *activeTab = 0;
   // In order: the pinned Home (removed by the target, which keeps its own),
@@ -1173,7 +1325,13 @@ void ShellWindow::mergeInto(ShellWindow *target)
     bool wasActive = m_tabs.at(0)->id() == activeId;
     std::unique_ptr<ShellTab> tab = releaseTab(0);
     ShellTab *moved = tab.get();
-    target->adoptTab(std::move(tab), TabModel::npos, false);
+    const TabGroup *keep = 0;
+    for (const TabGroup &group : groups) {
+      if (group.id == moved->group()) {
+        keep = &group;
+      }
+    }
+    target->adoptTab(std::move(tab), TabModel::npos, false, TabModel::npos, keep);
     if (wasActive && activeIsSession) {
       activeTab = moved;
     }
@@ -1280,6 +1438,7 @@ void ShellWindow::endTabDrag(bool drop, POINT screen)
   unsigned id = m_dragTabId;
   ShellWindow *target = m_dragTarget;
   size_t insertion = m_dragInsertion;
+  size_t dragHovered = m_dragHovered;
   m_dragTabId = 0;
   m_tabDragging = false;
   clearDragTarget();
@@ -1296,22 +1455,29 @@ void ShellWindow::endTabDrag(bool drop, POINT screen)
   if (target == this) {
     // A new place in this strip; insertion counts the dragged tab.
     size_t at = insertion != TabModel::npos && insertion > from ? insertion - 1 : insertion;
-    std::vector<fsv::shell::TabSlot> slots;
-    for (size_t i = 0; i < m_tabs.size(); i++) {
-      slots.push_back(fsv::shell::TabSlot{ tabKind(m_tabs.at(i)), 0 });
-    }
+    std::vector<fsv::shell::TabSlot> slots = tabSlots();
     fsv::shell::TabKind kind = tabKind(m_tabs.at(from));
     at = fsv::shell::clampDropIndex(slots, from, kind, at == TabModel::npos ? m_tabs.size() : at);
-    if (at != from && m_tabs.move(from, at)) {
-      refreshTabBar();
-      if (m_tabs.at(at)->isPinned()) {
-        m_home->pinnedTabsChanged();
-      }
+    // The group it joins (or leaves), from its neighbours and the tab under
+    // the pointer, counted without it.
+    std::vector<fsv::shell::TabSlot> others = slots;
+    others.erase(others.begin() + from);
+    size_t hovered = dragHovered;
+    if (hovered == from) {
+      hovered = TabModel::npos;
+    } else if (hovered != TabModel::npos && hovered > from) {
+      hovered--;
+    }
+    m_tabs.at(from)->setGroup(fsv::shell::dropGroup(others, at, hovered, kind));
+    m_tabs.move(from, at);
+    refreshTabBar();
+    if (m_tabs.at(at)->isPinned()) {
+      m_home->pinnedTabsChanged();
     }
     return;
   }
   if (target != 0) {
-    moveTabToWindow(from, target, insertion);
+    moveTabToWindow(from, target, insertion, dragHovered);
     return;
   }
   // Dropped out of every tab strip: a window of its own.
@@ -1325,6 +1491,13 @@ void ShellWindow::togglePin(size_t index)
   ShellTab *tab = m_tabs.at(index);
   if (tab == 0 || tab->isHome() || tab == m_settings) {
     return;
+  }
+  // A pinned tab is in no group (as in Chrome): it leaves its group first.
+  if (!tab->isPinned() && tab->group() != 0) {
+    size_t out = fsv::shell::leaveGroupIndex(tabSlots(), index);
+    tab->setGroup(0);
+    m_tabs.move(index, out);
+    index = out;
   }
   std::vector<fsv::shell::TabKind> kinds;
   for (size_t i = 0; i < m_tabs.size(); i++) {
@@ -1388,6 +1561,389 @@ std::vector<fsv::shell::PinnedTab> ShellWindow::pinnedTabs() const
     }
   }
   return result;
+}
+
+std::vector<fsv::shell::TabSlot> ShellWindow::tabSlots() const
+{
+  std::vector<fsv::shell::TabSlot> slots;
+  for (size_t i = 0; i < m_tabs.size(); i++) {
+    slots.push_back(fsv::shell::TabSlot{ tabKind(m_tabs.at(i)), m_tabs.at(i)->group() });
+  }
+  return slots;
+}
+
+ShellWindow::TabGroup *ShellWindow::findGroup(unsigned id)
+{
+  for (TabGroup &group : m_groups) {
+    if (id != 0 && group.id == id) {
+      return &group;
+    }
+  }
+  return 0;
+}
+
+void ShellWindow::pruneGroups()
+{
+  std::vector<TabGroup> kept;
+  for (const TabGroup &group : m_groups) {
+    bool used = false;
+    for (size_t i = 0; i < m_tabs.size() && !used; i++) {
+      used = m_tabs.at(i)->group() == group.id;
+    }
+    if (used) {
+      kept.push_back(group);
+    }
+  }
+  m_groups.swap(kept);
+}
+
+bool ShellWindow::hiddenByCollapse(size_t index) const
+{
+  const ShellTab *tab = m_tabs.at(index);
+  if (tab == 0 || tab->group() == 0) {
+    return false;
+  }
+  for (const TabGroup &group : m_groups) {
+    if (group.id == tab->group()) {
+      return group.collapsed;
+    }
+  }
+  return false;
+}
+
+void ShellWindow::addToNewGroup(size_t index)
+{
+  ShellTab *tab = m_tabs.at(index);
+  if (tab == 0 || !fsv::shell::canGroup(tabKind(tab))) {
+    return;
+  }
+  if (tab->group() != 0) {
+    size_t out = fsv::shell::leaveGroupIndex(tabSlots(), index);
+    tab->setGroup(0);
+    m_tabs.move(index, out);
+  }
+  std::vector<fsv::shell::GroupColor> used;
+  for (const TabGroup &group : m_groups) {
+    used.push_back(group.color);
+  }
+  wchar_t name[64];
+  swprintf_s(name, tr(T::GroupDefaultName), static_cast<unsigned>(m_groups.size() + 1));
+  TabGroup group = { s_nextGroupId++, name, fsv::shell::nextGroupColor(used), false };
+  m_groups.push_back(group);
+  tab->setGroup(group.id);
+  refreshTabBar();
+  // As in Chrome, the name of a new group is ready to be typed.
+  beginGroupRename(group.id);
+}
+
+void ShellWindow::addToGroup(size_t index, unsigned group)
+{
+  ShellTab *tab = m_tabs.at(index);
+  if (tab == 0 || !fsv::shell::canGroup(tabKind(tab)) || findGroup(group) == 0 || tab->group() == group) {
+    return;
+  }
+  size_t to = fsv::shell::joinGroupIndex(tabSlots(), index, group);
+  tab->setGroup(group);
+  m_tabs.move(index, to);
+  // Joining a collapsed group shows it.
+  findGroup(group)->collapsed = false;
+  refreshTabBar();
+}
+
+void ShellWindow::removeFromGroup(size_t index)
+{
+  ShellTab *tab = m_tabs.at(index);
+  if (tab == 0 || tab->group() == 0) {
+    return;
+  }
+  size_t to = fsv::shell::leaveGroupIndex(tabSlots(), index);
+  tab->setGroup(0);
+  m_tabs.move(index, to);
+  refreshTabBar();
+}
+
+void ShellWindow::toggleGroupCollapsed(unsigned id)
+{
+  TabGroup *group = findGroup(id);
+  if (group == 0) {
+    return;
+  }
+  group->collapsed = !group->collapsed;
+  if (group->collapsed) {
+    // The active tab is never hidden: the tab after the group takes over.
+    size_t active = m_tabs.activeIndex();
+    size_t next = fsv::shell::activeAfterCollapse(tabSlots(), active, id);
+    if (next != active && next < m_tabs.size()) {
+      activateTab(next);
+    } else if (active < m_tabs.size() && m_tabs.at(active)->group() == id) {
+      // No other tab: it stays open.
+      group->collapsed = false;
+    }
+  }
+  refreshTabBar();
+}
+
+void ShellWindow::ungroup(unsigned id)
+{
+  for (size_t i = 0; i < m_tabs.size(); i++) {
+    if (m_tabs.at(i)->group() == id) {
+      m_tabs.at(i)->setGroup(0);
+    }
+  }
+  refreshTabBar();
+}
+
+void ShellWindow::closeGroup(unsigned id)
+{
+  std::vector<unsigned> tabs;
+  for (size_t i = 0; i < m_tabs.size(); i++) {
+    if (m_tabs.at(i)->group() == id) {
+      tabs.push_back(m_tabs.at(i)->id());
+    }
+  }
+  // Each tab closes as from its menu (a session may refuse).
+  for (unsigned tabId : tabs) {
+    size_t index = indexOfId(tabId);
+    if (!m_destroyed && index != TabModel::npos) {
+      closeTab(index);
+    }
+  }
+}
+
+void ShellWindow::moveGroupToNewWindow(unsigned id)
+{
+  TabGroup *found = findGroup(id);
+  if (found == 0 || m_windows == 0) {
+    return;
+  }
+  TabGroup group = *found;
+  group.collapsed = false;
+  std::vector<unsigned> tabs;
+  for (size_t i = 0; i < m_tabs.size(); i++) {
+    if (m_tabs.at(i)->group() == id && canMoveTab(i)) {
+      tabs.push_back(m_tabs.at(i)->id());
+    }
+  }
+  if (tabs.empty()) {
+    return;
+  }
+  ShellWindow *target = m_windows->newShellWindow();
+  if (target == 0 || target->getHWnd() == 0) {
+    return;
+  }
+  RECT frame;
+  GetWindowRect(m_hWnd, &frame);
+  SIZE size = { frame.right - frame.left, frame.bottom - frame.top };
+  MONITORINFO info = { sizeof(info) };
+  if ((m_chromeFullscreen || IsZoomed(m_hWnd) || m_isFullscreen) &&
+      GetMonitorInfo(MonitorFromWindow(m_hWnd, MONITOR_DEFAULTTONEAREST), &info)) {
+    size.cx = (info.rcWork.right - info.rcWork.left) * 3 / 4;
+    size.cy = (info.rcWork.bottom - info.rcWork.top) * 3 / 4;
+  }
+  POINT point = { frame.left + m_chrome.dipsToPixels(160.0f), frame.top + m_chrome.dipsToPixels(60.0f) };
+  target->showAsDetached(point, size);
+  for (size_t i = 0; i < tabs.size(); i++) {
+    std::unique_ptr<ShellTab> tab = releaseTab(indexOfId(tabs[i]));
+    target->adoptTab(std::move(tab), TabModel::npos, i == 0, TabModel::npos, &group);
+  }
+  SetForegroundWindow(target->getHWnd());
+  closeIfOnlyHome();
+  m_home->pinnedTabsChanged();
+}
+
+void ShellWindow::showGroupMenu(unsigned id, POINT screenPoint)
+{
+  TabGroup *group = findGroup(id);
+  if (group == 0) {
+    return;
+  }
+  HMENU menu = CreatePopupMenu();
+  HMENU colors = CreatePopupMenu();
+  if (menu == 0 || colors == 0) {
+    if (menu != 0) {
+      DestroyMenu(menu);
+    }
+    if (colors != 0) {
+      DestroyMenu(colors);
+    }
+    return;
+  }
+  bool movable = false;
+  for (size_t i = 0; i < m_tabs.size(); i++) {
+    movable = movable || (m_tabs.at(i)->group() == id && canMoveTab(i));
+  }
+  AppendMenuW(menu, MF_STRING, kGroupMenuRename, tr(T::GroupMenuRename));
+  std::vector<HBITMAP> dots;
+  MenuIcons icons(m_chrome.getDpi());
+  int dotSize = icons.size() > 0 ? icons.size() : DpiUtils::scale(16, m_chrome.getDpi());
+  for (int c = 0; c < static_cast<int>(fsv::shell::GroupColor::Count); c++) {
+    fsv::shell::GroupColor color = static_cast<fsv::shell::GroupColor>(c);
+    AppendMenuW(colors, MF_STRING | (group->color == color ? MF_CHECKED : 0), kGroupMenuColorBase + c,
+                tr(kGroupColorNames[c]));
+    HBITMAP dot = colorDot(fsv::shell::groupPaint(color, Theme::isDark()).fill, dotSize);
+    if (dot != 0) {
+      dots.push_back(dot);
+      MENUITEMINFOW item;
+      ZeroMemory(&item, sizeof(item));
+      item.cbSize = sizeof(item);
+      item.fMask = MIIM_BITMAP;
+      item.hbmpItem = dot;
+      SetMenuItemInfoW(colors, kGroupMenuColorBase + c, FALSE, &item);
+    }
+  }
+  AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(colors), tr(T::GroupMenuColor));
+  AppendMenuW(menu, MF_STRING, kGroupMenuCollapse, tr(group->collapsed ? T::GroupMenuExpand : T::GroupMenuCollapse));
+  AppendMenuW(menu, MF_SEPARATOR, 0, 0);
+  AppendMenuW(menu, MF_STRING | (movable ? 0 : MF_GRAYED), kGroupMenuNewWindow, tr(T::GroupMenuMoveToNewWindow));
+  AppendMenuW(menu, MF_SEPARATOR, 0, 0);
+  AppendMenuW(menu, MF_STRING, kGroupMenuUngroup, tr(T::GroupMenuUngroup));
+  AppendMenuW(menu, MF_STRING, kGroupMenuClose, tr(T::GroupMenuClose));
+  icons.set(menu, kGroupMenuRename, IDR_LUCIDE_PENCIL);
+  icons.set(menu, kGroupMenuCollapse, group->collapsed ? IDR_LUCIDE_CHEVRON_DOWN : IDR_LUCIDE_CHEVRON_UP);
+  icons.set(menu, kGroupMenuNewWindow, IDR_LUCIDE_APP_WINDOW);
+  icons.set(menu, kGroupMenuUngroup, IDR_LUCIDE_UNGROUP);
+  icons.set(menu, kGroupMenuClose, IDR_LUCIDE_X);
+  // The submenu of the colors carries the palette icon.
+  {
+    MENUITEMINFOW item;
+    ZeroMemory(&item, sizeof(item));
+    item.cbSize = sizeof(item);
+    item.fMask = MIIM_ID;
+    item.wID = kGroupMenuColorBase - 1;
+    SetMenuItemInfoW(menu, 1, TRUE, &item);
+    icons.set(menu, kGroupMenuColorBase - 1, IDR_LUCIDE_PALETTE);
+  }
+  m_titleBar.setHover(TITLE_BAR_NONE);
+  invalidateTitleBar();
+  UINT command = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY,
+                                screenPoint.x, screenPoint.y, 0, m_hWnd, 0);
+  DestroyMenu(menu);
+  for (HBITMAP dot : dots) {
+    DeleteObject(dot);
+  }
+  if (m_destroyed || findGroup(id) == 0) {
+    return;
+  }
+  switch (command) {
+  case kGroupMenuRename:
+    beginGroupRename(id);
+    break;
+  case kGroupMenuCollapse:
+    toggleGroupCollapsed(id);
+    break;
+  case kGroupMenuNewWindow:
+    moveGroupToNewWindow(id);
+    break;
+  case kGroupMenuUngroup:
+    ungroup(id);
+    break;
+  case kGroupMenuClose:
+    closeGroup(id);
+    break;
+  default:
+    if (command >= kGroupMenuColorBase &&
+        command < kGroupMenuColorBase + static_cast<UINT>(fsv::shell::GroupColor::Count)) {
+      findGroup(id)->color = static_cast<fsv::shell::GroupColor>(command - kGroupMenuColorBase);
+      refreshTabBar();
+    }
+    break;
+  }
+}
+
+void ShellWindow::beginGroupRename(unsigned id)
+{
+  TabGroup *group = findGroup(id);
+  if (group == 0 || m_hWnd == 0 || m_isFullscreen) {
+    return;
+  }
+  if (m_groupEdit != 0) {
+    endGroupRename(true);
+  }
+  size_t index = std::find(m_barGroups.begin(), m_barGroups.end(), id) - m_barGroups.begin();
+  D2D1_RECT_F chip = m_titleBar.groupChipRect(index);
+  if (chip.right <= chip.left) {
+    return;
+  }
+  int left = m_chrome.dipsToPixels(chip.left);
+  int top = m_chrome.dipsToPixels(chip.top + 2.0f);
+  int width = (std::max)(m_chrome.dipsToPixels(chip.right - chip.left), m_chrome.dipsToPixels(160.0f));
+  int height = m_chrome.dipsToPixels(chip.bottom - chip.top - 4.0f);
+  if (m_groupEditFont == 0) {
+    m_groupEditFont = CreateFontW(-m_chrome.dipsToPixels(currentTheme().fontSizeSmall + 1.0f), 0, 0, 0,
+                                  FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
+                                  CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH, L"Segoe UI");
+  }
+  if (m_groupEditBrush != 0) {
+    DeleteObject(m_groupEditBrush);
+    m_groupEditBrush = 0;
+  }
+  m_groupEdit = CreateWindowExW(0, L"EDIT", group->name.c_str(), WS_CHILD | WS_VISIBLE | WS_BORDER | ES_AUTOHSCROLL,
+                                left, top, width, height, m_hWnd, 0, GetModuleHandle(0), 0);
+  if (m_groupEdit == 0) {
+    return;
+  }
+  m_groupEditId = id;
+  Theme::applyControlTheme(m_groupEdit);
+  SendMessage(m_groupEdit, WM_SETFONT, reinterpret_cast<WPARAM>(m_groupEditFont), TRUE);
+  SendMessage(m_groupEdit, EM_LIMITTEXT, 40, 0);
+  SetWindowSubclass(m_groupEdit, groupEditProc, kGroupEditSubclass, reinterpret_cast<DWORD_PTR>(this));
+  SetFocus(m_groupEdit);
+  SendMessage(m_groupEdit, EM_SETSEL, 0, -1);
+}
+
+void ShellWindow::endGroupRename(bool apply)
+{
+  if (m_groupEdit == 0) {
+    return;
+  }
+  HWND edit = m_groupEdit;
+  m_groupEdit = 0;
+  wchar_t text[64] = { 0 };
+  GetWindowTextW(edit, text, 64);
+  DestroyWindow(edit);
+  TabGroup *group = findGroup(m_groupEditId);
+  m_groupEditId = 0;
+  if (apply && group != 0) {
+    std::wstring name(text);
+    while (!name.empty() && name.back() == L' ') {
+      name.pop_back();
+    }
+    while (!name.empty() && name.front() == L' ') {
+      name.erase(name.begin());
+    }
+    group->name = name;
+  }
+  refreshTabBar();
+  focusActiveTab();
+}
+
+LRESULT CALLBACK ShellWindow::groupEditProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam,
+                                            UINT_PTR, DWORD_PTR data)
+{
+  ShellWindow *shell = reinterpret_cast<ShellWindow *>(data);
+  switch (message) {
+  case WM_GETDLGCODE:
+    return DLGC_WANTALLKEYS | DefSubclassProc(hwnd, message, wParam, lParam);
+  case WM_KEYDOWN:
+    if (wParam == VK_RETURN || wParam == VK_ESCAPE) {
+      // Done once the key is handled: the field is destroyed by the shell.
+      PostMessage(shell->m_hWnd, groupRenameDoneMessage(), wParam == VK_RETURN ? 1 : 0, 0);
+      return 0;
+    }
+    break;
+  case WM_CHAR:
+    if (wParam == L'\r' || wParam == 0x1B) {
+      return 0;
+    }
+    break;
+  case WM_KILLFOCUS:
+    PostMessage(shell->m_hWnd, groupRenameDoneMessage(), 1, 0);
+    break;
+  case WM_NCDESTROY:
+    RemoveWindowSubclass(hwnd, groupEditProc, kGroupEditSubclass);
+    break;
+  }
+  return DefSubclassProc(hwnd, message, wParam, lParam);
 }
 
 void ShellWindow::showThemeButtonMenu(POINT screenPoint)
@@ -1672,8 +2228,11 @@ void ShellWindow::insertTab(std::unique_ptr<ShellTab> tab, unsigned replaceId)
     tab->setTitles(m_tabs.at(index)->windowTitle(), m_tabs.at(index)->tabTitle());
   }
   // A pinned session that reconnects, or connects in its placeholder, stays
-  // pinned.
+  // pinned; a session in a group stays in it.
   tab->setPinned(m_tabs.at(index)->isPinned());
+  if (!tab->isPinnedHome()) {
+    tab->setGroup(m_tabs.at(index)->group());
+  }
   // The Home page goes away with the tab that held it.
   m_tabs.replace(index, std::move(tab)).reset();
   if (active) {
@@ -1693,6 +2252,11 @@ void ShellWindow::presentActive(ShellTab *old, bool fresh)
   ShellTab *tab = m_tabs.active();
   if (tab == 0) {
     return;
+  }
+  // The tab shown is never hidden in a collapsed group.
+  TabGroup *group = findGroup(tab->group());
+  if (group != 0) {
+    group->collapsed = false;
   }
   m_lastFocus = 0;
   layoutActiveTab();
@@ -1950,15 +2514,26 @@ void ShellWindow::activateTabObject(const ShellTab *tab)
 
 void ShellWindow::activateNextTab()
 {
-  if (m_tabs.size() > 1) {
-    activateTab((m_tabs.activeIndex() + 1) % m_tabs.size());
+  // The tabs of a collapsed group are skipped.
+  size_t count = m_tabs.size();
+  for (size_t step = 1; step < count; step++) {
+    size_t index = (m_tabs.activeIndex() + step) % count;
+    if (!hiddenByCollapse(index)) {
+      activateTab(index);
+      return;
+    }
   }
 }
 
 void ShellWindow::activatePreviousTab()
 {
-  if (m_tabs.size() > 1) {
-    activateTab((m_tabs.activeIndex() + m_tabs.size() - 1) % m_tabs.size());
+  size_t count = m_tabs.size();
+  for (size_t step = 1; step < count; step++) {
+    size_t index = (m_tabs.activeIndex() + count - step) % count;
+    if (!hiddenByCollapse(index)) {
+      activateTab(index);
+      return;
+    }
   }
 }
 
@@ -2075,6 +2650,32 @@ void ShellWindow::refreshTabBar()
     // The pinned Home: its pin instead of the close button.
     locked.push_back(tab->isPinnedHome());
   }
+  // The groups, in the order of the strip: the chip of each and the group of
+  // each tab.
+  pruneGroups();
+  m_barGroups.clear();
+  std::vector<int> groupOf;
+  std::vector<TitleBarGroup> bar;
+  bool dark = Theme::isDark();
+  for (size_t i = 0; i < m_tabs.size(); i++) {
+    TabGroup *group = findGroup(m_tabs.at(i)->group());
+    if (group == 0) {
+      groupOf.push_back(-1);
+      continue;
+    }
+    size_t at = std::find(m_barGroups.begin(), m_barGroups.end(), group->id) - m_barGroups.begin();
+    if (at == m_barGroups.size()) {
+      m_barGroups.push_back(group->id);
+      fsv::shell::GroupPaint paint = fsv::shell::groupPaint(group->color, dark);
+      float width = group->name.empty() ? 26.0f
+                    : m_chrome.measureText(group->name.c_str(), currentTheme().fontSizeSmall,
+                                           DWRITE_FONT_WEIGHT_SEMI_BOLD) + 20.0f;
+      bar.push_back(TitleBarGroup{ group->name, paint.fill, paint.text, (std::min)(width, 150.0f),
+                                   group->collapsed });
+    }
+    groupOf.push_back(static_cast<int>(at));
+  }
+  m_titleBar.setGroups(groupOf, bar);
   m_titleBar.setTabs(titles, icons, pinned, locked, m_tabs.empty() ? 0 : m_tabs.activeIndex());
   updateTooltipRect();
   updateTabTooltip();
@@ -2414,6 +3015,7 @@ void ShellWindow::frameSessionEnded(const ShellTab *tab, bool reconnecting)
     pending->setId(ended->id());
     pending->setTitles(ended->windowTitle(), ended->tabTitle());
     pending->setPinned(ended->isPinned());
+    pending->setGroup(ended->group());
     retireTab(m_tabs.replace(index, std::move(pending)));
     if (view != 0) {
       DestroyWindow(view);

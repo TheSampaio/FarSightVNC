@@ -23,6 +23,7 @@
 // Modified for FarSightVNC on 2026-12-28: one pinned Home per window, new-tab Home pages (newTab(), homeConnectTabId()).
 // Modified for FarSightVNC on 2026-12-29: tabs move between windows (drag out of the strip, onto another strip, the tab
 // menu) and a whole window merges into another one (ShellWindows, moveTabToNewWindow(), mergeInto()).
+// Modified for FarSightVNC on 2026-12-29: tab groups (named, colored, collapsible; not kept for the next start).
 //
 
 #ifndef _SHELL_WINDOW_H_
@@ -35,6 +36,7 @@
 #include "ShellTab.h"
 #include "TabModel.h"
 #include "TabPlacement.h"
+#include "TabGroups.h"
 #include "TitleBar.h"
 #include "PinnedTabs.h"
 #include "gui/d2d/ChromeRenderer.h"
@@ -170,15 +172,29 @@ public:
   void moveTabToNewWindow(size_t index, const POINT *screenPoint);
   // The tab goes to target, at insertion (an index of the tab strip of
   // target, TabModel::npos: after its sessions), and becomes its active tab.
-  void moveTabToWindow(size_t index, ShellWindow *target, size_t insertion);
+  // hovered: the tab of target under the pointer of a drop (its group).
+  void moveTabToWindow(size_t index, ShellWindow *target, size_t insertion,
+                       size_t hovered = TabModel::npos);
   // Every tab of this window, its pinned Home included, goes to target; the
   // target then counts two pinned Home tabs and removes the most recent one
   // (normalizePinnedHome()), keeping its own at index 0. This window closes.
   bool canMergeInto() const;
   void mergeInto(ShellWindow *target);
+  // A tab group of the window. Groups are not kept for the next start (the
+  // sessions are not restored either).
+  struct TabGroup
+  {
+    unsigned id;
+    std::wstring name;
+    fsv::shell::GroupColor color;
+    bool collapsed;
+  };
   // Takes a tab from another window: at insertion (TabModel::npos: where a
-  // new tab of its kind goes), active or not.
-  void adoptTab(std::unique_ptr<ShellTab> tab, size_t insertion, bool activate);
+  // new tab of its kind goes), active or not. hovered (the tab under the
+  // pointer of a drop) decides the group it joins; keepGroup, when given,
+  // is the group it keeps (a whole group or window that moves).
+  void adoptTab(std::unique_ptr<ShellTab> tab, size_t insertion, bool activate,
+                size_t hovered = TabModel::npos, const TabGroup *keepGroup = 0);
   // The tab strip of this window is under screen: insertion gets where a
   // dragged tab would land, hovered the tab under the point (or npos).
   bool stripHit(POINT screen, size_t *insertion, size_t *hovered) const;
@@ -224,6 +240,28 @@ private:
   // After a tab moved away: a window left with nothing but its pinned Home
   // closes (when another window remains).
   void closeIfOnlyHome();
+
+  // Tab groups (TabGroups.h).
+  std::vector<fsv::shell::TabSlot> tabSlots() const;
+  TabGroup *findGroup(unsigned id);
+  // Drops the groups that have no tab left.
+  void pruneGroups();
+  // The tab at index is hidden in a collapsed group.
+  bool hiddenByCollapse(size_t index) const;
+  void addToNewGroup(size_t index);
+  void addToGroup(size_t index, unsigned group);
+  void removeFromGroup(size_t index);
+  void toggleGroupCollapsed(unsigned group);
+  void ungroup(unsigned group);
+  void closeGroup(unsigned group);
+  void moveGroupToNewWindow(unsigned group);
+  // The menu of the chip of a group (right click).
+  void showGroupMenu(unsigned group, POINT screenPoint);
+  // The name of a group is edited in place, over its chip.
+  void beginGroupRename(unsigned group);
+  void endGroupRename(bool apply);
+  static LRESULT CALLBACK groupEditProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam,
+                                        UINT_PTR id, DWORD_PTR data);
   bool isCurrent(const ShellTab *tab) const;
   // The frame services of a tab are for the whole frame when the tab is the
   // active one, or the frame has no other tab, or was never shown.
@@ -315,6 +353,15 @@ private:
   size_t m_dragHovered;
   // Every tab is leaving (mergeInto()): the remaining ones are not shown.
   bool m_releasingAll;
+  // The groups of the window, and the group of each chip of the title bar
+  // (in the order of the strip).
+  std::vector<TabGroup> m_groups;
+  std::vector<unsigned> m_barGroups;
+  // The field that renames a group (0: none), its group and its colors.
+  HWND m_groupEdit;
+  unsigned m_groupEditId;
+  HFONT m_groupEditFont;
+  HBRUSH m_groupEditBrush;
   SettingsActions *m_settingsActions;
   TabModel m_tabs;
   // Tab of the session that is being started, until attachSession(), and

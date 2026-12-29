@@ -186,4 +186,27 @@ void testTabStripLayout(void (*check)(bool, const char *))
   strip.layout(100.0f, 500.0f, 6.0f, 34.0f, 10, 0);
   check(!strip.isOnClose(9, 0.0f, 0.0f) && strip.tabAt(strip.tab(9).left, y) == none,
         "a tab left out is neither hit nor closable");
+
+  // Tab groups: a chip before the first tab of a group, and the tabs of a
+  // collapsed group hidden.
+  std::vector<float> chips(4, 0.0f);
+  chips[1] = 50.0f;
+  chips[3] = 30.0f;
+  std::vector<bool> hidden(4, false);
+  hidden[3] = true;
+  strip.layout(100.0f, 1400.0f, 6.0f, 34.0f, 4, 0, 0, &chips, &hidden);
+  check(strip.hasChip(1) && !strip.hasChip(0) && !strip.hasChip(2),
+        "a chip only before the first tab of a group");
+  check(closeTo(strip.chip(1).left, strip.tab(0).right + TabStripLayout::kTabGap) &&
+          closeTo(strip.tab(1).left, strip.chip(1).right + TabStripLayout::kTabGap),
+        "the chip sits between the tab before the group and its first tab");
+  check(closeTo(strip.chip(1).right - strip.chip(1).left, 50.0f), "the chip has the width it was given");
+  check(strip.hasChip(3) && !strip.isVisible(3) && strip.tabAt(strip.chip(3).left + 1.0f, y) == none,
+        "a collapsed group shows its chip, never its tabs");
+  check(strip.chipAt(strip.chip(1).left + 1.0f, y) == 1 && strip.chipAt(strip.tab(0).left + 1.0f, y) == none,
+        "a chip is hit as the chip of its group");
+  check(closeTo(strip.newTabSlot().left, strip.chip(3).right + TabStripLayout::kTabGap),
+        "\"+\" follows the chip of a collapsed group at the end");
+  strip.layout(100.0f, 1400.0f, 6.0f, 34.0f, 4, 3, 0, &chips, &hidden);
+  check(!strip.isVisible(3), "an active tab in a collapsed group stays hidden (the shell activates another)");
 }

@@ -60,3 +60,6 @@ bitmaps, `libs/gui/d2d/MenuIcons.cpp`).
 | `icons/folder-open.svg` | `folder-open` ("Open" in the menu of the file transfer lists) |
 | `icons/circle-check.svg` | `circle-check` (a finished transfer of the file transfer window) |
 | `icons/app-window.svg` | `app-window` ("Move to new window" of the menu of a tab) |
+| `icons/group.svg` | `group` ("Add to new group" of the menu of a tab) |
+| `icons/ungroup.svg` | `ungroup` ("Remove from group" of the menu of a tab, "Ungroup" of the menu of a group) |
+| `icons/palette.svg` | `palette` ("Color" of the menu of a group) |

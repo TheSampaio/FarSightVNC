@@ -20,6 +20,7 @@
 // Modified for FarSightVNC on 2026-12-05: takesTabShortcuts().
 // Modified for FarSightVNC on 2026-12-24: pinned tabs (isPinned(), isPlaceholder(), connectionHost()).
 // Modified for FarSightVNC on 2026-12-28: isPinnedHome().
+// Modified for FarSightVNC on 2026-12-29: group() (tab groups).
 //
 
 #ifndef _SHELL_TAB_H_
@@ -38,7 +39,7 @@ class SessionTab;
 class ShellTab
 {
 public:
-  ShellTab() : m_id(0), m_closing(false), m_pinned(false) {}
+  ShellTab() : m_id(0), m_closing(false), m_pinned(false), m_group(0) {}
   virtual ~ShellTab() {}
 
   // Identity of the tab in its shell, given by the shell when it creates the
@@ -71,6 +72,11 @@ public:
   // session (or the place of one) is ever pinned.
   bool isPinned() const { return m_pinned; }
   void setPinned(bool pinned) { m_pinned = pinned; }
+  // The id of the group of the tab (TabGroups.h), 0 when it is in none.
+  // Group ids are unique in the process, so a tab keeps its group when the
+  // whole group moves to another window.
+  unsigned group() const { return m_group; }
+  void setGroup(unsigned group) { m_group = group; }
   // The tab keeps the place of a pinned session that is not connected
   // (PinnedPlaceholderTab); it connects when the user opens it.
   virtual bool isPlaceholder() const { return false; }
@@ -120,6 +126,7 @@ private:
   unsigned m_id;
   bool m_closing;
   bool m_pinned;
+  unsigned m_group;
   StringStorage m_windowTitle;
   std::wstring m_tabTitle;
 };

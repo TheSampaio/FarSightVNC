@@ -142,8 +142,39 @@ void TitleBar::setThemeButton(bool visible, bool dark)
 
 void TitleBar::layoutTabs()
 {
+  // A chip before the first tab of each group; the tabs of a collapsed group
+  // are hidden.
+  size_t count = m_titles.size();
+  std::vector<float> chips(count, 0.0f);
+  std::vector<bool> hidden(count, false);
+  for (size_t i = 0; i < count && i < m_groupOf.size(); i++) {
+    int group = m_groupOf[i];
+    if (group < 0 || static_cast<size_t>(group) >= m_groups.size()) {
+      continue;
+    }
+    if (i == 0 || m_groupOf[i - 1] != group) {
+      chips[i] = m_groups[group].width;
+    }
+    hidden[i] = m_groups[group].collapsed;
+  }
   m_tabs.layout(m_stripLeft, m_stripRight, kTabVerticalMargin, height() - kTabVerticalMargin,
-                m_titles.size(), m_titles.empty() ? TabStripLayout::npos : m_activeTab, &m_pinned);
+                count, count == 0 ? TabStripLayout::npos : m_activeTab, &m_pinned, &chips, &hidden);
+}
+
+void TitleBar::setGroups(const std::vector<int> &groupOfTab, const std::vector<TitleBarGroup> &groups)
+{
+  m_groupOf = groupOfTab;
+  m_groups = groups;
+}
+
+D2D1_RECT_F TitleBar::groupChipRect(size_t group) const
+{
+  for (size_t i = 0; i < m_tabs.count() && i < m_groupOf.size(); i++) {
+    if (m_groupOf[i] == static_cast<int>(group) && m_tabs.hasChip(i)) {
+      return m_tabs.chip(i);
+    }
+  }
+  return D2D1::RectF();
 }
 
 void TitleBar::setTabs(const std::vector<std::wstring> &titles, const std::vector<int> &icons,
@@ -208,6 +239,13 @@ TitleBarPart TitleBar::hitTest(float x, float y, size_t *tab) const
   if (m_showTheme && contains(m_theme, x, y)) {
     return TITLE_BAR_THEME;
   }
+  size_t chipTab = m_tabs.chipAt(x, y);
+  if (chipTab != TabStripLayout::npos && chipTab < m_groupOf.size() && m_groupOf[chipTab] >= 0) {
+    if (tab != 0) {
+      *tab = static_cast<size_t>(m_groupOf[chipTab]);
+    }
+    return TITLE_BAR_GROUP;
+  }
   size_t index = m_tabs.tabAt(x, y);
   if (index != TabStripLayout::npos) {
     if (tab != 0) {
@@ -227,7 +265,7 @@ namespace {
 
 bool isTabPart(TitleBarPart part)
 {
-  return part == TITLE_BAR_TAB || part == TITLE_BAR_TAB_CLOSE;
+  return part == TITLE_BAR_TAB || part == TITLE_BAR_TAB_CLOSE || part == TITLE_BAR_GROUP;
 }
 
 }
@@ -410,7 +448,7 @@ void TitleBar::paintTab(ChromeRenderer *renderer, size_t index, bool active, flo
   }
   const D2D1_RECT_F &tab = m_tabs.tab(index);
   bool selected = index == m_activeTab;
-  bool hovered = m_hoverTab == index && isTabPart(m_hover);
+  bool hovered = m_hoverTab == index && (m_hover == TITLE_BAR_TAB || m_hover == TITLE_BAR_TAB_CLOSE);
   if (selected) {
     renderer->fillRoundRect(tab, theme.cornerRadius, theme.background);
     renderer->drawRoundRect(tab, theme.cornerRadius, theme.border, line);
@@ -480,6 +518,43 @@ void TitleBar::paintTab(ChromeRenderer *renderer, size_t index, bool active, flo
   }
 }
 
+void TitleBar::paintGroups(ChromeRenderer *renderer) const
+{
+  const ThemeTokens &theme = currentTheme();
+  float bottom = height() - kTabVerticalMargin;
+  for (size_t i = 0; i < m_tabs.count() && i < m_groupOf.size(); i++) {
+    int group = m_groupOf[i];
+    if (group < 0 || static_cast<size_t>(group) >= m_groups.size() || !m_tabs.hasChip(i)) {
+      continue;
+    }
+    const TitleBarGroup &info = m_groups[group];
+    D2D1_RECT_F chip = m_tabs.chip(i);
+    bool hot = m_hover == TITLE_BAR_GROUP && m_hoverTab == static_cast<size_t>(group);
+    D2D1_RECT_F pill = D2D1::RectF(chip.left, chip.top + 3.0f, chip.right, chip.bottom - 3.0f);
+    renderer->fillRoundRect(pill, (pill.bottom - pill.top) / 2.0f, info.fill, hot ? 0.85f : 1.0f);
+    if (info.label.empty()) {
+      renderer->fillEllipse(D2D1::Point2F((pill.left + pill.right) / 2.0f, (pill.top + pill.bottom) / 2.0f),
+                            3.0f, 3.0f, info.text);
+    } else {
+      renderer->drawText(info.label.c_str(), D2D1::RectF(pill.left + 8.0f, pill.top, pill.right - 8.0f, pill.bottom),
+                         info.text, theme.fontSizeSmall, DWRITE_FONT_WEIGHT_SEMI_BOLD,
+                         DWRITE_TEXT_ALIGNMENT_CENTER);
+    }
+    if (info.collapsed) {
+      continue;
+    }
+    // The line of the group, from its chip to its last visible tab.
+    float right = chip.right;
+    for (size_t j = i; j < m_tabs.count() && j < m_groupOf.size() && m_groupOf[j] == group; j++) {
+      if (m_tabs.isVisible(j)) {
+        right = m_tabs.tab(j).right;
+      }
+    }
+    renderer->fillRoundRect(D2D1::RectF(chip.left + 4.0f, bottom - 1.0f, right - 4.0f, bottom + 1.0f), 1.0f,
+                            info.fill);
+  }
+}
+
 void TitleBar::paint(ChromeRenderer *renderer, bool active, bool maximized) const
 {
   const ThemeTokens &theme = currentTheme();
@@ -492,6 +567,7 @@ void TitleBar::paint(ChromeRenderer *renderer, bool active, bool maximized) cons
   for (size_t i = 0; i < m_tabs.count(); i++) {
     paintTab(renderer, i, active, line);
   }
+  paintGroups(renderer);
 
   // Where a dragged tab will land: an accent line in the gap.
   if (m_drop != kNoTab) {

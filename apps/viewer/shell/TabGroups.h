@@ -49,10 +49,12 @@ struct TabSlot
   unsigned group;
 };
 
-// A tab of this kind can be in a group.
+// A tab of this kind can be in a group: a session (or one that waits to
+// reconnect) and a new-tab Home. The Settings page stays out, so that a new
+// session, which goes after the last session, never lands inside a group.
 inline bool canGroup(TabKind kind)
 {
-  return kind == TabKind::Session || kind == TabKind::NewTabHome || kind == TabKind::Page;
+  return kind == TabKind::Session || kind == TabKind::NewTabHome;
 }
 
 namespace tab_groups_detail {
