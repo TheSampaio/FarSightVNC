@@ -40,6 +40,7 @@
 #include "viewer-core/CoreEventsAdapter.h"
 #include "viewer-core/ChatCapability.h"
 #include "viewer-core/InputControlCapability.h"
+#include "viewer-core/PrivacyCapability.h"
 #include "viewer-core/RemoteViewerCore.h"
 
 #include "io/InputStream.h"
@@ -151,7 +152,7 @@ public:
 // What the fake server advertises.
 enum Advertise {
   ADV_TIGHTVNC,      // a stock TightVNC server: its own UTF-8 clipboard caps only
-  ADV_FARSIGHT,      // the chat of the FarSight server
+  ADV_FARSIGHT,      // the chat and the privacy mode of the FarSight server
   ADV_NO_SERVER_MSG, // the chat client message without the server message
   ADV_WRONG_VENDOR   // the right codes and names under the TightVNC vendor
 };
@@ -198,11 +199,11 @@ std::string chatMessage(UINT32 messageCode, unsigned char kind, const std::strin
   return out;
 }
 
-class Session : public CoreEventsAdapter, public ChatListener
+class Session : public CoreEventsAdapter, public ChatListener, public PrivacyListener
 {
 public:
-  // current: the viewer of this version (input control and chat); false is
-  // the viewer of v1.13 (input control only).
+  // current: the viewer of this version (input control, chat and privacy
+  // mode); false is the viewer of v1.13 (input control only).
   Session(Advertise advertise, bool current)
   : m_input(&m_toViewer),
     m_output(&m_toServer),
@@ -211,12 +212,17 @@ public:
     m_current(current),
     m_connected(false),
     m_serverOk(false),
-    m_chatEvents(0)
+    m_chatEvents(0),
+    m_privacyEvents(0),
+    m_privacyOn(false),
+    m_privacyReason(0xFF)
   {
     m_inputControl.addCapabilities(&m_core);
     if (m_current) {
       m_chat.addCapabilities(&m_core);
       m_chat.setListener(this);
+      m_privacy.addCapabilities(&m_core);
+      m_privacy.setListener(this);
     }
     m_noAuth.addAuthCapability(&m_core);
     m_core.start(&m_inGate, &m_outGate, this, true);
@@ -230,6 +236,7 @@ public:
   ~Session()
   {
     m_chat.setListener(0);
+    m_privacy.setListener(0);
     m_core.stop();
     m_toViewer.close();
     m_toServer.close();
@@ -238,6 +245,7 @@ public:
 
   bool ready() const { return m_serverOk && m_connected; }
   ChatCapability &chat() { return m_chat; }
+  PrivacyCapability &privacy() { return m_privacy; }
   const std::string &handshakeBytes() const { return m_handshake; }
 
   std::string drain(int timeoutMs)
@@ -264,6 +272,14 @@ public:
   }
   int chatEvents() { std::lock_guard<std::mutex> lock(m_mutex); return m_chatEvents; }
   std::wstring lastChat() { std::lock_guard<std::mutex> lock(m_mutex); return m_lastChat; }
+  bool waitPrivacy(int count, int timeoutMs)
+  {
+    std::unique_lock<std::mutex> lock(m_mutex);
+    return m_cv.wait_for(lock, std::chrono::milliseconds(timeoutMs),
+                         [&] { return m_privacyEvents >= count; });
+  }
+  bool privacyOn() { std::lock_guard<std::mutex> lock(m_mutex); return m_privacyOn; }
+  unsigned char privacyReason() { std::lock_guard<std::mutex> lock(m_mutex); return m_privacyReason; }
 
   // CoreEventsAdapter: the same wiring as ViewerWindow::onConnected.
   virtual void onConnected(RfbOutputGate *output)
@@ -277,6 +293,8 @@ public:
     if (m_current) {
       m_chat.setOutput(output);
       m_chat.updateSupport(&clientCodes, &serverCodes);
+      m_privacy.setOutput(output);
+      m_privacy.updateSupport(&clientCodes, &serverCodes);
     }
     std::lock_guard<std::mutex> lock(m_mutex);
     m_connected = true;
@@ -289,6 +307,16 @@ public:
     std::lock_guard<std::mutex> lock(m_mutex);
     m_lastChat = text;
     m_chatEvents++;
+    m_cv.notify_all();
+  }
+
+  // PrivacyListener.
+  virtual void onPrivacyChanged(bool on, unsigned char reason)
+  {
+    std::lock_guard<std::mutex> lock(m_mutex);
+    m_privacyOn = on;
+    m_privacyReason = reason;
+    m_privacyEvents++;
     m_cv.notify_all();
   }
 
@@ -369,10 +397,12 @@ private:
       const char *vendor = advertise == ADV_WRONG_VENDOR ? VendorDefs::TIGHTVNC
                                                          : VendorDefs::FARSIGHT;
       putCap(&clientCaps, ClientMsgDefs::CHAT_MESSAGE, vendor, ChatDefs::CHAT_MESSAGE_CLIENT_SIG);
-      clientCount++;
+      putCap(&clientCaps, ClientMsgDefs::PRIVACY_REQUEST, vendor, PrivacyDefs::PRIVACY_REQUEST_SIG);
+      clientCount += 2;
       if (advertise != ADV_NO_SERVER_MSG) {
         putCap(&serverCaps, ServerMsgDefs::CHAT_MESSAGE, vendor, ChatDefs::CHAT_MESSAGE_SERVER_SIG);
-        serverCount++;
+        putCap(&serverCaps, ServerMsgDefs::PRIVACY_STATE, vendor, PrivacyDefs::PRIVACY_STATE_SIG);
+        serverCount += 2;
       }
     }
     put16(&message, serverCount);
@@ -394,6 +424,7 @@ private:
   NoAuth m_noAuth;
   InputControlCapability m_inputControl;
   ChatCapability m_chat;
+  PrivacyCapability m_privacy;
   RemoteViewerCore m_core;
   bool m_current;
   std::string m_handshake;
@@ -404,6 +435,9 @@ private:
   bool m_serverOk;
   int m_chatEvents;
   std::wstring m_lastChat;
+  int m_privacyEvents;
+  bool m_privacyOn;
+  unsigned char m_privacyReason;
 };
 
 void testTightVncServer()
@@ -419,10 +453,13 @@ void testTightVncServer()
   g_check(session.handshakeBytes() == before,
           "TightVNC server: the handshake is byte for byte the one of v1.13");
   g_check(!session.chat().isSupported(), "TightVNC server: no chat");
+  g_check(!session.privacy().isSupported(), "TightVNC server: no privacy mode");
+  session.privacy().requestPrivacy(true);
   session.chat().openChat();
   g_check(session.chat().sendText(L"hello").empty(), "TightVNC server: a message is not sent");
   std::string written = session.drain(QUIET_MS);
   g_check(!has(written, code(ClientMsgDefs::CHAT_MESSAGE)), "TightVNC server: no chat message");
+  g_check(!has(written, code(ClientMsgDefs::PRIVACY_REQUEST)), "TightVNC server: no privacy request");
   g_check(!has(written, std::string("\xFC\x00\x04", 3)),
           "TightVNC server: no FarSight 0xFC0004xx message at all");
 }
@@ -466,6 +503,29 @@ void testFarSightServer()
   g_check(session.waitChat(2, WAIT_MS) && session.lastChat() == L"next",
           "invalid, unknown and blank messages are dropped and the stream stays in step");
   g_check(session.chatEvents() == 2, "only the valid messages reach the panel");
+
+  // Privacy mode.
+  g_check(session.privacy().isSupported(), "FarSight server: privacy mode supported");
+  g_check(!has(written, code(ClientMsgDefs::PRIVACY_REQUEST)), "no privacy request by itself");
+  session.privacy().requestPrivacy(true);
+  g_check(session.drain(QUIET_MS) == code(ClientMsgDefs::PRIVACY_REQUEST) + std::string("\x01", 1),
+          "the privacy request is the code and UINT8 1");
+  std::string state = code(ServerMsgDefs::PRIVACY_STATE);
+  session.sendToViewer(state + std::string("\x01\x00", 2));
+  g_check(session.waitPrivacy(1, WAIT_MS) && session.privacyOn() &&
+          session.privacyReason() == PrivacyDefs::PRIVACY_ANSWER, "the server confirms privacy mode");
+  session.privacy().requestPrivacy(false);
+  g_check(session.drain(QUIET_MS) == code(ClientMsgDefs::PRIVACY_REQUEST) + std::string("\x00", 1),
+          "the end request is the code and UINT8 0");
+  session.sendToViewer(state + std::string("\x00\x03", 2));
+  g_check(session.waitPrivacy(2, WAIT_MS) && !session.privacyOn() &&
+          session.privacyReason() == PrivacyDefs::PRIVACY_UNSUPPORTED_OS,
+          "a refusal arrives with its reason");
+  session.sendToViewer(state + std::string("\x00\x63", 2));
+  session.sendToViewer(chatMessage(ServerMsgDefs::CHAT_MESSAGE, ChatDefs::CHAT_TEXT, "after"));
+  g_check(session.waitPrivacy(3, WAIT_MS) && session.privacyReason() == 0x63 &&
+          session.waitChat(3, WAIT_MS) && session.lastChat() == L"after",
+          "an unknown reason arrives as is and the stream stays in step");
 }
 
 void testPartialServers()
@@ -483,6 +543,10 @@ void testPartialServers()
     Session session(ADV_WRONG_VENDOR, true);
     g_check(session.ready(), "wrong vendor: connects");
     g_check(!session.chat().isSupported(), "wrong vendor: no chat");
+    g_check(!session.privacy().isSupported(), "wrong vendor: no privacy mode");
+    session.privacy().requestPrivacy(true);
+    g_check(!has(session.drain(QUIET_MS), code(ClientMsgDefs::PRIVACY_REQUEST)),
+            "wrong vendor: no privacy request");
     session.chat().openChat();
     session.chat().sendText(L"x");
     g_check(!has(session.drain(QUIET_MS), code(ClientMsgDefs::CHAT_MESSAGE)),
