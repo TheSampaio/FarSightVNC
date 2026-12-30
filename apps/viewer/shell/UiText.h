@@ -540,6 +540,8 @@ enum class T : unsigned
   ChatRemoteUser,
   ChatEmpty,
   MenuChat,
+  // "Block user input" in the session "More" menu.
+  MenuInputLock,
 
   Count
 };
@@ -936,10 +938,10 @@ inline constexpr TextEntry kTexts[] = {
     L"Alt+Print Screen...). Clique de novo para digitar no servidor." },
   { T::TipSpecialKeys, L"Keyboard menu: send Ctrl+Esc, the Windows key or Ctrl+Alt+Del, hold Ctrl or Alt, release the keyboard",
     L"Menu do teclado: enviar Ctrl+Esc, a tecla Windows ou Ctrl+Alt+Del, manter Ctrl ou Alt, devolver o teclado" },
-  { T::TipInputLock, L"Block user input: lock the keyboard and mouse of the remote computer",
-    L"Bloquear a entrada do usuário: travar o teclado e o mouse do computador remoto" },
-  { T::TipInputUnlock, L"Allow user input: unlock the keyboard and mouse of the remote computer",
-    L"Permitir a entrada do usuário: destravar o teclado e o mouse do computador remoto" },
+  { T::TipInputLock, L"Block the remote user's keyboard and mouse",
+    L"Bloquear teclado e mouse do usuário remoto" },
+  { T::TipInputUnlock, L"Unblock the remote user's keyboard and mouse",
+    L"Desbloquear teclado e mouse do usuário remoto" },
   { T::TipFiles, L"Transfer files between this computer and the remote one (Ctrl+Alt+Shift+E)",
     L"Transferir arquivos entre este computador e o remoto (Ctrl+Alt+Shift+E)" },
   { T::TipPause, L"Pause the screen updates (the session stays connected); click again to resume",
@@ -1505,6 +1507,9 @@ inline constexpr TextEntry kTexts[] = {
   { T::MenuChat,
     L"Chat with the remote user",
     L"Conversar com o usuário remoto" },
+  { T::MenuInputLock,
+    L"Block the remote user's keyboard and mouse",
+    L"Bloquear teclado e mouse do usuário remoto" },
 };
 // clang-format on
 

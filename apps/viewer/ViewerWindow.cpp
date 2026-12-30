@@ -2673,8 +2673,17 @@ HMENU ViewerWindow::createMoreMenu()
   // Modified for FarSightVNC on 2026-12-30: what a FarSight server offers
   // (nothing with a TightVNC server).
   bool chat = m_chat != 0 && m_chat->isSupported() && m_chatDrawerReady;
-  if (chat) {
+  bool inputLock = m_inputControl != 0 && m_inputControl->isInputLockSupported();
+  if (chat || inputLock) {
     AppendMenu(menu, MF_SEPARATOR, 0, 0);
+  }
+  if (inputLock) {
+    bool canType = m_isConnected && !m_conConf->isViewOnly();
+    AppendMenu(menu, MF_STRING | (canType ? 0 : MF_GRAYED) |
+               (m_isConnected && m_inputLocked ? MF_CHECKED : 0), ID_TOGGLE_INPUT_LOCK,
+               tr(T::MenuInputLock));
+  }
+  if (chat) {
     AppendMenu(menu, MF_STRING | (m_isConnected ? 0 : MF_GRAYED) |
                (m_chatDrawer.isShown() ? MF_CHECKED : 0), ID_TOGGLE_CHAT, tr(T::MenuChat));
   }
@@ -2715,6 +2724,9 @@ void ViewerWindow::onToolbarMenu(SessionAction action, const RECT &anchor)
   icons.set(menu, IDS_TB_SAVESESSION, IDR_LUCIDE_SAVE);
   if (!m_chatDrawer.isShown()) {
     icons.set(menu, ID_TOGGLE_CHAT, IDR_LUCIDE_MESSAGE_SQUARE);
+  }
+  if (!m_inputLocked) {
+    icons.set(menu, ID_TOGGLE_INPUT_LOCK, IDR_LUCIDE_LOCK);
   }
   icons.set(menu, IDS_TB_CONNOPTIONS, IDR_LUCIDE_SLIDERS);
   icons.set(menu, IDS_TB_CONNINFO, IDR_LUCIDE_MONITOR);
