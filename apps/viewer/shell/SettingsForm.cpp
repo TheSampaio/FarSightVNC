@@ -36,19 +36,25 @@ const wchar_t kWindowClassName[] = L"FsvSettingsForm";
 const float kMarginX = 40.0f;
 const float kMaxWidth = 640.0f;
 const float kTop = 32.0f;
-const float kTitleSize = 24.0f;
-const float kTitleHeight = 32.0f;
+// Windows 10 Settings: a large page title and group headers.
+const float kTitleSize = 28.0f;
+const float kTitleHeight = 40.0f;
 const float kHeadingGap = 8.0f;
 const float kRowsGap = 16.0f;
-const float kHeaderSize = 16.0f;
-const float kHeaderGap = 24.0f;
-const float kHeaderHeight = 32.0f;
+const float kHeaderSize = 18.0f;
+const float kHeaderGap = 28.0f;
+const float kHeaderHeight = 36.0f;
 const float kNoteSize = 13.0f;
 const float kNoteGap = 8.0f;
 const float kControlFontSize = 14.0f;
 const float kCheckRow = 32.0f;
-const float kCheckHeight = 24.0f;
+const float kCheckHeight = 26.0f;
 const float kCheckBox = 32.0f;     // Box and gap before the text.
+// A toggle switch (a check box of the Settings page) and the gap after it.
+const float kToggleWidth = 40.0f;
+const float kToggleHeight = 20.0f;
+const float kToggleKnob = 12.0f;
+const float kToggleGap = 12.0f;
 const float kFieldRow = 40.0f;
 const float kFieldHeight = 28.0f;
 const float kLabelWidth = 216.0f;
@@ -84,6 +90,7 @@ SettingsForm::SettingsForm(HWND parent, SettingsFormListener *listener)
   m_font(0),
   m_background(CreateSolidBrush(toColorRef(currentTheme().background))),
   m_fieldBrush(CreateSolidBrush(toColorRef(currentTheme().field))),
+  m_toggleTarget(0),
   m_subtitleHeight(0.0f),
   m_contentHeight(0.0f),
   m_scroll(0.0f)
@@ -116,6 +123,109 @@ SettingsForm::~SettingsForm()
   if (m_fieldBrush != 0) {
     DeleteObject(m_fieldBrush);
   }
+  if (m_toggleTarget != 0) {
+    m_toggleTarget->Release();
+  }
+}
+
+bool SettingsForm::isToggle(HWND control) const
+{
+  if (m_embedded || control == 0) {
+    return false;
+  }
+  wchar_t className[16] = L"";
+  GetClassNameW(control, className, 16);
+  return _wcsicmp(className, L"BUTTON") == 0 &&
+         (GetWindowLongW(control, GWL_STYLE) & BS_TYPEMASK) == BS_AUTOCHECKBOX;
+}
+
+bool SettingsForm::drawToggle(void *nmcustomdraw)
+{
+  NMCUSTOMDRAW *custom = static_cast<NMCUSTOMDRAW *>(nmcustomdraw);
+  if (custom == 0 || custom->dwDrawStage != CDDS_PREPAINT || !isToggle(custom->hdr.hwndFrom)) {
+    return false;
+  }
+  if (m_toggleTarget == 0) {
+    ID2D1Factory *factory = ChromeRenderer::getD2DFactory();
+    // 96 DPI: the target works in pixels, sized here from the DPI.
+    D2D1_RENDER_TARGET_PROPERTIES properties = D2D1::RenderTargetProperties(
+      D2D1_RENDER_TARGET_TYPE_DEFAULT, D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_IGNORE),
+      96.0f, 96.0f);
+    if (factory == 0 || FAILED(factory->CreateDCRenderTarget(&properties, &m_toggleTarget))) {
+      m_toggleTarget = 0;
+      return false;
+    }
+  }
+  HWND button = custom->hdr.hwndFrom;
+  HDC dc = custom->hdc;
+  RECT rect = custom->rc;
+  const ThemeTokens &theme = currentTheme();
+  bool on = SendMessage(button, BM_GETCHECK, 0, 0) == BST_CHECKED;
+  bool enabled = IsWindowEnabled(button) != FALSE;
+  bool hot = (custom->uItemState & CDIS_HOT) != 0;
+  bool focus = (custom->uItemState & CDIS_FOCUS) != 0 &&
+               (SendMessage(button, WM_QUERYUISTATE, 0, 0) & UISF_HIDEFOCUS) == 0;
+  float scale = m_chrome.getDpi() / 96.0f;
+  FillRect(dc, &rect, m_background);
+  if (SUCCEEDED(m_toggleTarget->BindDC(dc, &rect))) {
+    ID2D1DCRenderTarget *target = m_toggleTarget;
+    target->BeginDraw();
+    target->Clear(D2D1::ColorF(backgroundColor()));
+    float height = kToggleHeight * scale;
+    float width = kToggleWidth * scale;
+    float left = 3.0f * scale;
+    float top = std::floor((rect.bottom - rect.top - height) / 2.0f);
+    D2D1_ROUNDED_RECT track = { D2D1::RectF(left, top, left + width, top + height), height / 2.0f,
+                                height / 2.0f };
+    // On: the accent with a white knob at the right. Off: an outline and a
+    // knob in the text color at the left. Disabled: muted.
+    ThemeColor ink = enabled ? theme.text : theme.disabledText;
+    ThemeColor fill = !enabled ? theme.disabledText : hot ? theme.accentHover : theme.accent;
+    ID2D1SolidColorBrush *brush = 0;
+    if (SUCCEEDED(target->CreateSolidColorBrush(D2D1::ColorF(on ? fill : ink), &brush))) {
+      if (on) {
+        target->FillRoundedRectangle(track, brush);
+      } else {
+        D2D1_ROUNDED_RECT inner = track;
+        float half = scale;
+        inner.rect = D2D1::RectF(track.rect.left + half, track.rect.top + half, track.rect.right - half,
+                                 track.rect.bottom - half);
+        inner.radiusX = inner.radiusY = height / 2.0f - half;
+        target->DrawRoundedRectangle(inner, brush, 2.0f * scale);
+      }
+      float knob = kToggleKnob * scale;
+      float inset = (height - knob) / 2.0f;
+      float knobLeft = on ? track.rect.right - inset - knob : track.rect.left + inset;
+      D2D1_ELLIPSE dot = D2D1::Ellipse(D2D1::Point2F(knobLeft + knob / 2.0f, top + height / 2.0f),
+                                       knob / 2.0f, knob / 2.0f);
+      brush->SetColor(D2D1::ColorF(on ? (enabled ? theme.accentText : theme.background) : ink));
+      target->FillEllipse(dot, brush);
+      if (focus) {
+        // The keyboard focus: a ring around the switch.
+        float gap = 2.0f * scale;
+        D2D1_ROUNDED_RECT ring = { D2D1::RectF(track.rect.left - gap, track.rect.top - gap,
+                                               track.rect.right + gap, track.rect.bottom + gap),
+                                   height / 2.0f + gap, height / 2.0f + gap };
+        brush->SetColor(D2D1::ColorF(theme.text));
+        target->DrawRoundedRectangle(ring, brush, 1.5f * scale);
+      }
+      brush->Release();
+    }
+    if (target->EndDraw() == D2DERR_RECREATE_TARGET) {
+      m_toggleTarget->Release();
+      m_toggleTarget = 0;
+    }
+  }
+  wchar_t text[512] = L"";
+  GetWindowTextW(button, text, 512);
+  HGDIOBJ oldFont = SelectObject(dc, reinterpret_cast<HFONT>(SendMessage(button, WM_GETFONT, 0, 0)));
+  SetBkMode(dc, TRANSPARENT);
+  SetTextColor(dc, toColorRef(enabled ? theme.text : theme.disabledText));
+  RECT label = rect;
+  label.left += static_cast<LONG>((3.0f + kToggleWidth + kToggleGap) * scale);
+  DrawTextW(dc, text, -1, &label, DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX | DT_END_ELLIPSIS);
+  SelectObject(dc, oldFont);
+  return true;
 }
 
 bool SettingsForm::registerClass()
@@ -446,6 +556,11 @@ LRESULT SettingsForm::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
     // The check boxes and the radio buttons are drawn by Theme in the dark
     // theme, which is the only way to give their label a readable color.
     NMHDR *header = reinterpret_cast<NMHDR *>(lParam);
+    // The check boxes of the Settings page are toggle switches, in both
+    // themes.
+    if (header != 0 && header->code == NM_CUSTOMDRAW && drawToggle(reinterpret_cast<void *>(lParam))) {
+      return CDRF_SKIPDEFAULT;
+    }
     if (header != 0 && header->code == NM_CUSTOMDRAW &&
         Theme::customDrawButton(header->hwndFrom, reinterpret_cast<void *>(lParam))) {
       return CDRF_SKIPDEFAULT;
@@ -726,9 +841,14 @@ void SettingsForm::placeRows()
     float center = row.top + row.height / 2.0f;
     switch (row.kind) {
     case ROW_CHECK:
+    {
+      // A toggle switch is wider than the box of a check box or a radio
+      // button; their labels start at the same place within each kind.
+      float box = isToggle(row.control) ? 3.0f + kToggleWidth + kToggleGap : kCheckBox;
       place(row.control, x, center - kCheckHeight / 2.0f,
-            (std::min)(available, kCheckBox + textWidth(row.text.c_str())), kCheckHeight);
+            (std::min)(available, box + textWidth(row.text.c_str()) + 4.0f), kCheckHeight);
       break;
+    }
     case ROW_FIELD:
     {
       place(row.label, x, center - kFieldHeight / 2.0f, kLabelWidth - kGap, kFieldHeight);

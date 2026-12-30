@@ -80,7 +80,7 @@ const int kTopResizeEdge = 5;
 const ULONG_PTR kSessionMenuTag = 0x46535643;
 // Section of the Settings page shown last in this process: the settings
 // button opens it again.
-SettingsSectionId s_lastSection = SETTINGS_APPEARANCE;
+SettingsSectionId s_lastSection = SETTINGS_GENERAL;
 const float kHomeWidth = 900.0f;
 const float kHomeHeight = 640.0f;
 

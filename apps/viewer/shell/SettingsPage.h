@@ -29,10 +29,14 @@
 
 #include <memory>
 
-// Settings of the viewer in a shell tab. The "Back" button and section
-// navigation are in a left column drawn
-// with ChromeRenderer, and the controls of the selected section on the right
+// Settings of the viewer in a shell tab. The "Back" button, the search box
+// and the section navigation are in a left column drawn with
+// ChromeRenderer, and the controls of the selected section on the right
 // (SettingsForm). Every change applies at once.
+// Modified for FarSightVNC on 2026-12-30: Windows 10 style: the search box
+// ("Find a setting") at the top of the navigation shows only the sections
+// that have what is typed (SettingsSearch.h) and opens the first of them;
+// Esc clears it, Enter goes to the settings of the section shown.
 //
 // Keyboard: the page is handled by the dialog manager (SettingsActions::
 // addDialogWindow): Tab and Shift+Tab go from Back to the navigation and
@@ -77,6 +81,14 @@ private:
   void layout();
   void paint();
   void back();
+  // The search box: created after Back (its tab order), its font for the
+  // DPI, and the sections shown for its text.
+  void createSearch();
+  void updateSearchFont();
+  void applySearch();
+  D2D1_RECT_F searchBox() const;
+  static LRESULT CALLBACK searchProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam,
+                                     UINT_PTR id, DWORD_PTR data);
 
   HWND m_hwnd;
   // The page as given to addDialogWindow(), removed even when the shell
@@ -86,6 +98,9 @@ private:
   SettingsActions *m_actions;
   ChromeRenderer m_chrome;
   std::unique_ptr<SettingsNav> m_back;
+  HWND m_search;
+  HFONT m_searchFont;
+  HBRUSH m_fieldBrush;
   std::unique_ptr<SettingsNav> m_nav;
   std::unique_ptr<SettingsForm> m_form;
   std::unique_ptr<SettingsSection> m_section;
