@@ -106,5 +106,6 @@ registrados: viewer-keyboard-test, viewer-input-queue-test,
 viewer-favorites-test, viewer-clipboard-files-test, viewer-security-test,
 input-control-test, server-identity-test, server-identity-strings (varre os
 binários do servidor) e updater-test. `viewer-keysym-test` é um conversor de
-sequências de teclas e não entra no CTest. Os testes de integração (teclado, DPI, fuzzing, sessão longa)
+sequências de teclas e não entra no CTest. Os testes de integração (teclado, DPI, fuzzing, sessão longa,
+fechamento da janela em `window-close-test.ps1`)
 são scripts em `tools/`; os de release ficam em `tools/release/`.
