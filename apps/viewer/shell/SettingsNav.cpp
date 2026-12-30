@@ -23,6 +23,8 @@
 
 #include "gui/DpiUtils.h"
 
+#include <algorithm>
+
 namespace {
 
 const wchar_t kWindowClassName[] = L"FsvSettingsNav";
@@ -48,6 +50,7 @@ SettingsNav::SettingsNav(HWND parent, UINT controlId, Mode mode, const std::vect
   m_id(controlId),
   m_mode(mode),
   m_items(items),
+  m_shown(items.size(), true),
   m_selected(0),
   m_hover(-1),
   m_pressed(-1),
@@ -96,7 +99,41 @@ float SettingsNav::itemPitch()
 
 float SettingsNav::contentHeight() const
 {
-  return m_items.empty() ? 0.0f : m_items.size() * itemPitch() - kItemGap;
+  // An empty search keeps the room of one item for its line.
+  size_t rows = (std::max)(shownCount(), static_cast<size_t>(1));
+  return m_items.empty() ? 0.0f : rows * itemPitch() - kItemGap;
+}
+
+size_t SettingsNav::shownCount() const
+{
+  size_t count = 0;
+  for (size_t i = 0; i < m_items.size(); i++) {
+    count += isShown(i) ? 1 : 0;
+  }
+  return count;
+}
+
+bool SettingsNav::isShown(size_t index) const
+{
+  return index < m_shown.size() && m_shown[index];
+}
+
+size_t SettingsNav::row(size_t index) const
+{
+  size_t place = 0;
+  for (size_t i = 0; i < index && i < m_items.size(); i++) {
+    place += isShown(i) ? 1 : 0;
+  }
+  return place;
+}
+
+void SettingsNav::setShown(const std::vector<bool> &shown, const std::wstring &emptyText)
+{
+  m_shown = shown;
+  m_shown.resize(m_items.size(), false);
+  m_emptyText = emptyText;
+  m_hover = -1;
+  invalidate();
 }
 
 void SettingsNav::select(size_t index)
@@ -183,18 +220,23 @@ LRESULT SettingsNav::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
     switch (wParam) {
     case VK_UP:
     case VK_LEFT:
-      moveSelection(static_cast<int>(m_selected) - 1);
-      return 0;
     case VK_DOWN:
     case VK_RIGHT:
-      moveSelection(static_cast<int>(m_selected) + 1);
-      return 0;
     case VK_HOME:
-      moveSelection(0);
-      return 0;
     case VK_END:
-      moveSelection(static_cast<int>(m_items.size()) - 1);
+    {
+      // The next or previous shown item, or the first or last one.
+      bool back = wParam == VK_UP || wParam == VK_LEFT || wParam == VK_END;
+      int count = static_cast<int>(m_items.size());
+      int from = wParam == VK_HOME ? -1 : wParam == VK_END ? count : static_cast<int>(m_selected);
+      for (int i = back ? from - 1 : from + 1; i >= 0 && i < count; i += back ? -1 : 1) {
+        if (isShown(static_cast<size_t>(i))) {
+          moveSelection(i);
+          break;
+        }
+      }
       return 0;
+    }
     case VK_RETURN:
     case VK_SPACE:
       notify(m_mode == MODE_LIST ? NOTIFY_SELECT : NOTIFY_CLICK);
@@ -263,7 +305,7 @@ D2D1_RECT_F SettingsNav::itemRect(size_t index) const
   RECT client;
   GetClientRect(m_hwnd, &client);
   float width = m_chrome.pixelsToDips(client.right - client.left);
-  float top = index * itemPitch();
+  float top = row(index) * itemPitch();
   return D2D1::RectF(0.0f, top, width, top + kItemHeight);
 }
 
@@ -273,7 +315,7 @@ int SettingsNav::hitTest(LPARAM lParam) const
   float y = m_chrome.pixelsToDips(static_cast<short>(HIWORD(lParam)));
   for (size_t i = 0; i < m_items.size(); i++) {
     D2D1_RECT_F rect = itemRect(i);
-    if (x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom) {
+    if (isShown(i) && x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom) {
       return static_cast<int>(i);
     }
   }
@@ -339,7 +381,18 @@ void SettingsNav::paint()
   }
   m_chrome.clear(theme.surface);
   bool focused = GetFocus() == m_hwnd;
+  if (shownCount() == 0 && !m_emptyText.empty()) {
+    RECT client;
+    GetClientRect(m_hwnd, &client);
+    float width = m_chrome.pixelsToDips(client.right - client.left);
+    m_chrome.drawParagraph(m_emptyText.c_str(), D2D1::RectF(kItemPadding, 8.0f, width - kItemPadding,
+                                                            kItemHeight * 2.0f),
+                           theme.mutedText, theme.fontSizeSmall);
+  }
   for (size_t i = 0; i < m_items.size(); i++) {
+    if (!isShown(i)) {
+      continue;
+    }
     D2D1_RECT_F rect = itemRect(i);
     int item = static_cast<int>(i);
     bool selected = m_mode == MODE_LIST && i == m_selected;
@@ -358,10 +411,14 @@ void SettingsNav::paint()
                              kIndicatorWidth / 2.0f, theme.accent);
     }
     float x = rect.left + kItemPadding;
-    if (m_items[i].glyph != 0) {
+    if (m_items[i].icon != 0 || m_items[i].glyph != 0) {
       D2D1_RECT_F icon = D2D1::RectF(x, rect.top, x + kGlyphBox, rect.bottom);
-      m_chrome.drawIconGlyph(m_items[i].glyph, icon, selected ? theme.accent : theme.text,
-                             kGlyphBox - 2.0f);
+      ThemeColor color = selected ? theme.accent : theme.text;
+      float centerY = (rect.top + rect.bottom) / 2.0f;
+      D2D1_RECT_F box = D2D1::RectF(x, centerY - kGlyphBox / 2.0f, x + kGlyphBox, centerY + kGlyphBox / 2.0f);
+      if (m_items[i].icon == 0 || !m_chrome.drawSvgIcon(m_items[i].icon, box, color)) {
+        m_chrome.drawIconGlyph(m_items[i].glyph, icon, color, kGlyphBox - 2.0f);
+      }
       x = icon.right + kItemPadding;
     }
     m_chrome.drawText(m_items[i].label.c_str(), D2D1::RectF(x, rect.top, rect.right - kItemPadding,

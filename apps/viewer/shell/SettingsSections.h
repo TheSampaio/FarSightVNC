@@ -25,6 +25,7 @@
 
 #include <memory>
 #include <string>
+#include <vector>
 
 class ConnectionConfig;
 
@@ -36,6 +37,11 @@ namespace SettingsSections
   // MDL2 Assets) until the Lucide icons.
   const wchar_t *title(SettingsSectionId section);
   wchar_t glyph(SettingsSectionId section);
+  // Modified for FarSightVNC on 2026-12-30: the Lucide icon of a section
+  // (RCDATA resource) and the texts the search box of the page looks at in
+  // it (its title, its headers and the labels of its settings).
+  int icon(SettingsSectionId section);
+  std::vector<std::wstring> searchTexts(SettingsSectionId section);
 
   // Product version of the executable ("1.6.0a"), from its version
   // resource; "unknown" when it cannot be read.

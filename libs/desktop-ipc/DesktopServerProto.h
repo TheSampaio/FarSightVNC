@@ -125,12 +125,23 @@ protected:
   // Modified for FarSightVNC on 2026-11-16: clipboard file paste.
   static const UINT8 CLIPBOARD_FILES_CHANGED = 43;
   static const UINT8 CLIPBOARD_STAGING_ROOT_REQ = 44;
+  // Modified for FarSightVNC on 2026-12-30: what the user of the machine
+  // typed in the chat window (desktop server -> service, StringUTF8).
+  static const UINT8 ASSIST_CHAT_LOCAL_MESSAGE = 45;
 
   static const UINT8 CONFIG_RELOAD_REQ = 50;
   static const UINT8 SOFT_INPUT_ENABLING_REQ = 51;
   // Modified for FarSightVNC on 2026-12-24: the lock of the local input held
   // by the viewers ("Block user input"), UINT8 0 or 1, no answer.
   static const UINT8 VIEWER_INPUT_LOCK_REQ = 52;
+  // Modified for FarSightVNC on 2026-12-30: the chat window of the user of
+  // the machine (AssistClient, AssistServer): show a message of a technician
+  // (StringUTF8, empty: only show the window), clear and hide it. No answer.
+  static const UINT8 ASSIST_CHAT_SHOW_REQ = 53;
+  static const UINT8 ASSIST_CHAT_RESET_REQ = 54;
+  // Modified for FarSightVNC on 2026-12-30: privacy mode, UINT8 0 or 1;
+  // answered with UINT8 PrivacyDefs::PRIVACY_* (rfb/MsgDefs.h).
+  static const UINT8 ASSIST_PRIVACY_REQ = 55;
 
 private:
   void checkPixelFormat(const PixelFormat *pf);

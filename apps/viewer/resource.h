@@ -19,6 +19,7 @@
 // Modified for FarSightVNC on 2026-12-29: IDR_LUCIDE_ARROW_LEFT to IDR_LUCIDE_CIRCLE_CHECK, Lucide icons of the file transfer window (RCDATA); IDC_FE_HEADING to IDC_FE_EXISTING, labels of the file exists dialog.
 // Modified for FarSightVNC on 2026-12-29: IDR_LUCIDE_APP_WINDOW, "Move to new window" of the menu of a tab (RCDATA).
 // Modified for FarSightVNC on 2026-12-29: IDR_LUCIDE_GROUP, IDR_LUCIDE_UNGROUP and IDR_LUCIDE_PALETTE, the menus of tab groups (RCDATA).
+// Modified for FarSightVNC on 2026-12-30: IDR_LUCIDE_MESSAGE_SQUARE, the Chat button of the session toolbar (RCDATA).
 // Modified for FarSightVNC on 2026-11-20: IDs of the password dialog heading, host line and Show password (IDC_EHOST removed).
 // Modified for FarSightVNC on 2026-11-20: IDs of the themed reconnect dialog (the buttons keep the ids of the task dialog).
 //
@@ -137,6 +138,7 @@
 #define IDR_LUCIDE_GROUP                  285
 #define IDR_LUCIDE_UNGROUP                286
 #define IDR_LUCIDE_PALETTE                287
+#define IDR_LUCIDE_MESSAGE_SQUARE         288
 #define IDC_FE_HEADING                  1151
 #define IDC_FE_NEW                      1152
 #define IDC_FE_EXISTING                 1153
@@ -260,7 +262,7 @@
 // 
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
-#define _APS_NEXT_RESOURCE_VALUE        288
+#define _APS_NEXT_RESOURCE_VALUE        289
 #define _APS_NEXT_COMMAND_VALUE         40010
 #define _APS_NEXT_CONTROL_VALUE         1138
 #define _APS_NEXT_SYMED_VALUE           101

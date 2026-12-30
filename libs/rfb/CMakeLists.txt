@@ -1,6 +1,7 @@
 # rfb: static library, ported from rfb.vcxproj.
 add_library(rfb STATIC
   AuthDefs.cpp
+  ChatText.cpp
   CursorShape.cpp
   FrameBuffer.cpp
   HostPath.cpp

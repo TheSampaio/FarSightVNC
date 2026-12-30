@@ -458,6 +458,8 @@ LRESULT FullScreenToolbar::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
   // pill is a layered window: it never gets a WM_PAINT, so it is drawn again
   // here instead of being invalidated.
   if (message == Theme::changedMessage()) {
+    // The tooltips of the buttons follow the theme too.
+    m_strip.onThemeChanged();
     render();
     return 0;
   }

@@ -47,6 +47,8 @@
 // Modified for FarSightVNC on 2026-12-24: notice of the local user of a FarSight server (InputControlCapability).
 // Modified for FarSightVNC on 2026-12-24: "Block user input" toggle for a FarSight server.
 // Modified for FarSightVNC on 2026-12-29: the file transfer window (FileTransferWindow) replaces the TightVNC dialog.
+// Modified for FarSightVNC on 2026-12-30: chat with the user of a FarSight server (ChatCapability, ChatDrawer).
+// Modified for FarSightVNC on 2026-12-30: privacy mode toggle for a FarSight server (PrivacyCapability).
 //
 
 #ifndef _VIEWER_WINDOW_H_
@@ -64,15 +66,18 @@
 #include "ReconnectPromptState.h"
 #include "ScaleManager.h"
 #include "ViewerMenu.h"
+#include "shell/ChatDrawer.h"
 #include "shell/OptionsDrawer.h"
 #include "shell/PasswordPanel.h"
 #include "shell/SessionStatusPanel.h"
 #include "shell/SessionHost.h"
 #include "shell/SessionToolbar.h"
 #include "log-writer/LogWriter.h"
+#include "viewer-core/ChatCapability.h"
 #include "viewer-core/ClipboardFilesCapability.h"
 #include "viewer-core/FileTransferCapability.h"
 #include "viewer-core/InputControlCapability.h"
+#include "viewer-core/PrivacyCapability.h"
 #include "viewer-core/RemoteViewerCore.h"
 #include "viewer-core/CoreEventsAdapter.h"
 #include "viewer-core/VncAuthentication.h"
@@ -89,7 +94,10 @@ class ViewerWindow : public BaseWindow,
                      private DesktopPointerListener,
                      private DesktopFilePasteListener,
                      private SessionToolbarListener,
-                     private InputControlListener
+                     private InputControlListener,
+                     private ChatDrawerListener,
+                     private ChatListener,
+                     private PrivacyListener
 {
 public:
   // Creates the session view as a child of host->hostHwnd().
@@ -104,6 +112,11 @@ public:
   // Modified for FarSightVNC on 2026-12-24: input control of a FarSight
   // server (nothing happens with a TightVNC server).
   void setInputControl(InputControlCapability *inputControl);
+  // Modified for FarSightVNC on 2026-12-30: chat with the user of a FarSight
+  // server (nothing happens with a TightVNC server).
+  void setChat(ChatCapability *chat);
+  // Modified for FarSightVNC on 2026-12-30: privacy mode of a FarSight server.
+  void setPrivacy(PrivacyCapability *privacy);
   void setRemoteViewerCore(RemoteViewerCore *pCore);
 
   //
@@ -187,6 +200,12 @@ public:
   // from the thread of the core). wParam: INPUT_CONTROL_*; lParam: the state
   // (0 or 1) and, for the lock, the reason in bits 8 to 15.
   static const int WM_USER_INPUT_CONTROL = WM_USER + 9;
+  // Messages of the remote user are waiting in m_chatInbox (ChatListener,
+  // posted from the thread of the core).
+  static const int WM_USER_CHAT = WM_USER + 10;
+  // A state of privacy mode (PrivacyListener, posted from the thread of the
+  // core). wParam: on (0 or 1); lParam: the reason.
+  static const int WM_USER_PRIVACY = WM_USER + 11;
   static const WPARAM INPUT_CONTROL_LOCAL_ACTIVITY = 0;
   static const WPARAM INPUT_CONTROL_LOCK = 1;
 
@@ -200,6 +219,8 @@ protected:
   // connection from the TCP stack once a second while connected.
   static const int TIMER_LATENCY = 3;
   static const int TIMER_LATENCY_DELAY = 1000;
+  // Renews privacy mode while it is on (PrivacyDefs::PRIVACY_RENEW_MS).
+  static const int TIMER_PRIVACY_RENEW = 4;
 
   bool onMessage(UINT message, WPARAM wParam, LPARAM lParam);
   bool onEraseBackground(HDC hdc);
@@ -319,6 +340,29 @@ protected:
   void commandToggleInputLock();
   // The lock is gone (the server said so, or the connection ended).
   void clearInputLock();
+  // Asks the FarSight server to start or end privacy mode.
+  void commandTogglePrivacy();
+  // Privacy mode is off (the server said so, or the connection ended).
+  void clearPrivacy();
+  // PrivacyListener (thread of the core): posted to the window.
+  virtual void onPrivacyChanged(bool on, unsigned char reason);
+  // WM_USER_PRIVACY in the window thread.
+  bool onPrivacyPosted(WPARAM on, LPARAM reason);
+  // Opens or closes the chat drawer (Chat button, "More" menu).
+  void commandToggleChat();
+  void showChatDrawer();
+  void hideChatDrawer();
+  // The connection ended: the messages are forgotten, the drawer closes.
+  void resetChat();
+  // The unread count changed: the toolbar badge and the tab follow it.
+  void setChatUnread(unsigned count);
+  // WM_USER_CHAT in the window thread.
+  bool onChatPosted();
+  // ChatListener (thread of the core): queued and posted to the window.
+  virtual void onChatMessage(const std::wstring &text);
+  // ChatDrawerListener.
+  virtual void onChatDrawerSend(const std::wstring &text);
+  virtual void onChatDrawerClose();
   // Modified for FarSightVNC on 2026-12-24: the latency counter of the
   // toolbar. updateLatency() reads the round-trip time again (a system
   // counter, no message to the server); stopLatency() ends it with the
@@ -386,6 +430,20 @@ protected:
   // computer are locked for this session ("Block user input"). Only the
   // answer of the server sets it, so the button shows the real state.
   bool m_inputLocked;
+  // Modified for FarSightVNC on 2026-12-30: chat of a FarSight server (the
+  // capability belongs to the viewer instance), the messages that wait for
+  // the window thread, and the count of messages that arrived while the
+  // drawer was closed.
+  ChatCapability *m_chat;
+  // Modified for FarSightVNC on 2026-12-30: privacy mode of a FarSight
+  // server; only the answer of the server sets m_privacyOn.
+  PrivacyCapability *m_privacy;
+  bool m_privacyOn;
+  // A request to start is waiting for its answer (a refusal is then shown).
+  bool m_privacyAsked;
+  LocalMutex m_chatInboxMutex;
+  std::vector<std::wstring> m_chatInbox;
+  unsigned m_chatUnread;
   // Round-trip time of the connection in microseconds, and whether there is
   // one (TIMER_LATENCY).
   bool m_latencyKnown;
@@ -524,6 +582,9 @@ private:
   // modal Options dialog).
   OptionsDrawer m_optionsDrawer;
   bool m_optionsDrawerReady;
+  // Modified for FarSightVNC on 2026-12-30: the chat drawer of the session.
+  ChatDrawer m_chatDrawer;
+  bool m_chatDrawerReady;
 
   // Connecting, reconnect prompt (without it, the modal ReconnectDialog).
   SessionStatusPanel m_statusPanel;

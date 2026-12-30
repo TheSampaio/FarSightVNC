@@ -57,6 +57,10 @@ public:
 // of the panel in the dark theme, and no dialog manager runs for it, so it
 // gives Tab, Enter and Esc to its listener (onFormKey()) and moves between
 // the radio buttons of a group with the arrow keys itself.
+// Modified for FarSightVNC on 2026-12-30: Windows 10 style on the Settings
+// page: a larger title and group headers, and the check boxes drawn as
+// toggle switches with their label after them (they stay native check boxes
+// for the keyboard and screen readers). An embedded form keeps check boxes.
 class SettingsForm
 {
 public:
@@ -167,6 +171,11 @@ private:
   // Paints a disabled STATIC label flat in the disabled text color.
   // Returns false for any other control.
   bool paintDisabledLabel(HWND label);
+  // The control is a check box drawn as a toggle switch (not embedded).
+  bool isToggle(HWND control) const;
+  // NM_CUSTOMDRAW of such a check box: draws the switch and the label.
+  // Returns false when the control is no toggle or for another stage.
+  bool drawToggle(void *nmcustomdraw);
 
   HWND m_hwnd;
   SettingsFormListener *m_listener;
@@ -176,6 +185,8 @@ private:
   HBRUSH m_background;
   // Background of the fields and of the drop-down list of a combo box.
   HBRUSH m_fieldBrush;
+  // Draws the toggle switches into the DC of their check box.
+  ID2D1DCRenderTarget *m_toggleTarget;
   std::wstring m_title;
   std::wstring m_subtitle;
   float m_subtitleHeight;

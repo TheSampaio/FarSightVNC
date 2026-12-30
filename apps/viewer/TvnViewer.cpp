@@ -207,8 +207,8 @@ void TvnViewer::connectFromHome(HWND shell, const StringStorage *host,
 
   ConnectionData conData;
   conData.setHost(host);
-  // From the pinned Home the session opens in a tab of its own, after the
-  // sessions; a new-tab Home ("+", Ctrl+T) becomes the session.
+  // The Home tab the user connects from becomes the session (browser
+  // style); without one the session opens in a tab of its own.
   ShellWindow *target = findShell(shell);
   unsigned tabId = target != nullptr ? target->homeConnectTabId() : 0;
   postMessage(WM_USER_HOME_CONNECT, 0,

@@ -72,6 +72,11 @@ public:
   // Shows the Settings page of the frame on section, over the session.
   virtual void openSettings(SettingsSectionId section) = 0;
 
+  // Modified for FarSightVNC on 2026-12-30: the session has something the
+  // user has not seen yet (chat messages of the remote user): the tab shows
+  // a badge until it is cleared.
+  virtual void setAttention(bool attention) = 0;
+
   // Identity of the tab of the session in its frame. A reconnection asks the
   // application to show the next session in the tab with this id.
   virtual unsigned tabId() const = 0;

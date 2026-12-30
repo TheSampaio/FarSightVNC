@@ -18,11 +18,11 @@
 //
 
 // Deterministic test of the order of the tabs with groups, pinned tabs and
-// the pinned Home (viewer/shell/TabGroups.h), as the shell applies it to a
+// Home tabs (viewer/shell/TabGroups.h), as the shell applies it to a
 // TabModel: joining and leaving a group, dropping a dragged tab, collapsing
-// a group, moving tabs between windows and merging a whole window back
-// (normalizePinnedHome()), and the contrast of the group colors. No window
-// is created.
+// a group, moving tabs between windows and merging a whole window back, and
+// the contrast of the group colors. No window is created.
+// Modified for FarSightVNC on 2026-12-30: the browser model (no pinned Home).
 
 #include "viewer/shell/TabGroups.h"
 #include "viewer/shell/TabModel.h"
@@ -92,12 +92,7 @@ std::string names(const Window &window)
 bool valid(const Window &window)
 {
   std::vector<TabSlot> tabs = slots(window);
-  size_t homes = 0;
-  for (size_t i = 0; i < tabs.size(); i++) {
-    homes += tabs[i].kind == TabKind::PinnedHome ? 1 : 0;
-  }
-  bool homeFirst = homes == 0 || tabs[0].kind == TabKind::PinnedHome;
-  return homes <= 1 && homeFirst && fsv::shell::groupsContiguous(tabs) && fsv::shell::pinnedUngrouped(tabs);
+  return fsv::shell::groupsContiguous(tabs) && fsv::shell::pinnedUngrouped(tabs);
 }
 
 // The shell's "Add to group": the tab moves to the end of the group.
@@ -170,78 +165,85 @@ double contrast(ThemeColor a, ThemeColor b)
 void testTabGroups(void (*check)(bool, const char *))
 {
   using fsv::shell::canGroup;
-  check(!canGroup(TabKind::PinnedHome) && !canGroup(TabKind::PinnedSession), "Home and pinned tabs are never grouped");
-  check(canGroup(TabKind::Session) && canGroup(TabKind::NewTabHome), "sessions and new-tab Home pages can be grouped");
+  check(!canGroup(TabKind::PinnedSession) && !canGroup(TabKind::Page), "pinned tabs and Settings are never grouped");
+  check(canGroup(TabKind::Session) && canGroup(TabKind::Home), "sessions and Home tabs can be grouped");
 
-  // H P | 1 2 3 4: a new group starts on 2, then 4 joins it (moves to its end).
+  // P | 1 2 3 4: a new group starts on 2, then 4 joins it (moves to its end).
   Window w;
-  add(&w, 'H', TabKind::PinnedHome, 0, 1);
-  add(&w, 'P', TabKind::PinnedSession, 0, 2);
-  add(&w, '1', TabKind::Session, 0, 3);
-  add(&w, '2', TabKind::Session, 0, 4);
-  add(&w, '3', TabKind::Session, 0, 5);
-  add(&w, '4', TabKind::Session, 0, 6);
-  w.activate(3);
-  joinGroup(&w, 3, 1);
-  check(names(w) == "H P 1 [2a] 3 4", "a new group starts where the tab is");
-  joinGroup(&w, 5, 1);
-  check(names(w) == "H P 1 [2a] 4a 3", "a tab that joins a group goes to its end, the active tab stays");
-  check(valid(w), "groups stay contiguous after a join");
+  add(&w, 'P', TabKind::PinnedSession, 0, 1);
+  add(&w, '1', TabKind::Session, 0, 2);
+  add(&w, '2', TabKind::Session, 0, 3);
+  add(&w, '3', TabKind::Session, 0, 4);
+  add(&w, '4', TabKind::Session, 0, 5);
+  w.activate(2);
   joinGroup(&w, 2, 1);
-  check(names(w) == "H P [2a] 4a 1a 3", "a tab before the group joins at its end");
-  joinGroup(&w, 0, 1);
+  check(names(w) == "P 1 [2a] 3 4", "a new group starts where the tab is");
+  joinGroup(&w, 4, 1);
+  check(names(w) == "P 1 [2a] 4a 3", "a tab that joins a group goes to its end, the active tab stays");
+  check(valid(w), "groups stay contiguous after a join");
   joinGroup(&w, 1, 1);
-  check(names(w) == "H P [2a] 4a 1a 3" && valid(w), "Home and pinned tabs cannot join a group");
+  check(names(w) == "P [2a] 4a 1a 3", "a tab before the group joins at its end");
+  joinGroup(&w, 0, 1);
+  check(names(w) == "P [2a] 4a 1a 3" && valid(w), "pinned tabs cannot join a group");
 
   // Leaving from the middle keeps the group in one piece.
+  leaveGroup(&w, 2);
+  check(names(w) == "P [2a] 1a 4 3" && valid(w), "a tab that leaves goes right after the group");
   leaveGroup(&w, 3);
-  check(names(w) == "H P [2a] 1a 4 3" && valid(w), "a tab that leaves goes right after the group");
-  leaveGroup(&w, 4);
-  check(names(w) == "H P [2a] 1a 4 3", "a tab that is in no group stays");
+  check(names(w) == "P [2a] 1a 4 3", "a tab that is in no group stays");
 
   // A second group, then dragging.
-  joinGroup(&w, 5, 2);
-  check(names(w) == "H P [2a] 1a 4 3b" && valid(w), "a second group");
+  joinGroup(&w, 4, 2);
+  check(names(w) == "P [2a] 1a 4 3b" && valid(w), "a second group");
   // Drop 4 between 2 and 1 (both in group a): it joins a.
-  dropTab(&w, 4, 3, static_cast<size_t>(-1));
-  check(names(w) == "H P [2a] 4a 1a 3b" && valid(w), "a tab dropped inside a group joins it");
-  // Drop 1 onto 3 (hovered, group b), after it.
-  dropTab(&w, 4, 5, 4);
-  check(names(w) == "H P [2a] 4a 3b 1b" && valid(w), "a tab dropped on a tab of a group joins that group");
-  // Drop 4 into a gap right after the pinned tab: it leaves its group.
   dropTab(&w, 3, 2, static_cast<size_t>(-1));
-  check(names(w) == "H P 4 [2a] 3b 1b" && valid(w), "a tab dropped in a gap leaves its group");
-  // A session cannot go before the pinned tabs or before Home.
-  dropTab(&w, 2, 0, static_cast<size_t>(-1));
-  check(names(w) == "H P 4 [2a] 3b 1b", "a dragged session stays after the pinned tabs");
-  // A pinned tab stays among the pinned tabs and after Home.
-  dropTab(&w, 1, 5, static_cast<size_t>(-1));
-  check(names(w) == "H P 4 [2a] 3b 1b", "a dragged pinned tab stays among the pinned tabs");
-  check(fsv::shell::clampDropIndex(slots(w), 1, TabKind::PinnedSession, 0) == 1,
-        "a pinned tab never goes before the pinned Home");
+  check(names(w) == "P [2a] 4a 1a 3b" && valid(w), "a tab dropped inside a group joins it");
+  // Drop 1 onto 3 (hovered, group b), after it.
+  dropTab(&w, 3, 4, 3);
+  check(names(w) == "P [2a] 4a 3b 1b" && valid(w), "a tab dropped on a tab of a group joins that group");
+  // Drop 4 into a gap right after the pinned tab: it leaves its group.
+  dropTab(&w, 2, 1, static_cast<size_t>(-1));
+  check(names(w) == "P 4 [2a] 3b 1b" && valid(w), "a tab dropped in a gap leaves its group");
+  // A session cannot go before the pinned tabs.
+  dropTab(&w, 1, 0, static_cast<size_t>(-1));
+  check(names(w) == "P 4 [2a] 3b 1b", "a dragged session stays after the pinned tabs");
+  // A pinned tab stays among the pinned tabs.
+  dropTab(&w, 0, 4, static_cast<size_t>(-1));
+  check(names(w) == "P 4 [2a] 3b 1b", "a dragged pinned tab stays among the pinned tabs");
+  check(fsv::shell::clampDropIndex(slots(w), 0, TabKind::PinnedSession, 0) == 0,
+        "a pinned tab can be dropped first");
 
   // Collapsing the group of the active tab activates the tab after it.
   std::vector<TabSlot> tabs = slots(w);
-  check(fsv::shell::activeAfterCollapse(tabs, 3, 1) == 4, "collapse: the tab after the group takes over");
-  check(fsv::shell::activeAfterCollapse(tabs, 2, 1) == 2, "collapse of another group: the active tab stays");
-  check(fsv::shell::activeAfterCollapse(tabs, 5, 2) == 3, "collapse of the last group: the tab before it");
+  check(fsv::shell::activeAfterCollapse(tabs, 2, 1) == 3, "collapse: the tab after the group takes over");
+  check(fsv::shell::activeAfterCollapse(tabs, 1, 1) == 1, "collapse of another group: the active tab stays");
+  check(fsv::shell::activeAfterCollapse(tabs, 4, 2) == 2, "collapse of the last group: the tab before it");
 
-  // Detaching 3 (group b) to a new window: its own pinned Home first.
+  // A Home tab ("+") opens at the end, outside the groups, and can join one.
+  std::vector<TabKind> kinds;
+  for (const TabSlot &slot : slots(w)) {
+    kinds.push_back(slot.kind);
+  }
+  w.insert(fsv::shell::newTabIndex(kinds, TabKind::Home, w.activeIndex()),
+           std::unique_ptr<GroupTab>(new GroupTab('H', TabKind::Home, 0, 6)));
+  check(names(w) == "P 4 2a 3b 1b [H]" && valid(w), "a Home tab opens at the end, in no group");
+  joinGroup(&w, 5, 2);
+  check(names(w) == "P 4 2a 3b 1b [Hb]" && valid(w), "a Home tab can join a group");
+
+  // Detaching 3 (group b) to a new window: it is alone there.
   Window detached;
-  add(&detached, 'J', TabKind::PinnedHome, 0, 1);
-  moveTab(&w, 4, &detached, 1, 2, static_cast<size_t>(-1));
-  check(names(w) == "H P 4 [2a] 1b" && valid(w), "the source keeps its tabs in order");
-  check(detached.size() == 2 && detached.at(0)->kind == TabKind::PinnedHome && valid(detached),
-        "a detached tab gets a window with one pinned Home at index 0");
+  moveTab(&w, 3, &detached, 0, 1, static_cast<size_t>(-1));
+  check(names(w) == "P 4 2a 1b [Hb]" && valid(w), "the source keeps its tabs in order");
+  check(names(detached) == "[3]" && valid(detached), "a detached tab is the only tab of its new window");
   // Re-attaching it onto the strip of the first window, inside group a.
-  moveTab(&detached, 1, &w, 4, 7, 3);
-  check(names(w) == "H P 4 2a [3a] 1b" && valid(w), "a tab dropped on another window joins the group under it");
-  check(detached.size() == 1 && valid(detached), "the window it left keeps its pinned Home");
+  moveTab(&detached, 0, &w, 3, 7, 2);
+  check(names(w) == "P 4 2a [3a] 1b Hb" && valid(w), "a tab dropped on another window joins the group under it");
+  check(detached.empty(), "the window it left has no tab left (it closes)");
 
-  // Merging a whole window back: its pinned Home comes too, gets a newer id
-  // than the native Home, and normalizePinnedHome() keeps the native one.
+  // Merging a whole window back: its Home tab comes like any tab, every tab
+  // at the end in its order, with its group.
   Window other;
-  add(&other, 'K', TabKind::PinnedHome, 0, 1);
+  add(&other, 'K', TabKind::Home, 0, 1);
   add(&other, '5', TabKind::Session, 3, 2);
   add(&other, '6', TabKind::Session, 3, 3);
   other.activate(2);
@@ -249,31 +251,21 @@ void testTabGroups(void (*check)(bool, const char *))
   while (!other.empty()) {
     std::unique_ptr<GroupTab> tab = other.remove(0);
     tab->id = id++;
-    // As the shell merges: every tab after the sessions there are (the
-    // merged Home too, until normalizePinnedHome()).
-    std::vector<TabKind> kinds;
+    std::vector<TabKind> targetKinds;
     for (const TabSlot &slot : slots(w)) {
-      kinds.push_back(slot.kind);
+      targetKinds.push_back(slot.kind);
     }
-    TabKind kind = tab->kind == TabKind::PinnedHome ? TabKind::Session : tab->kind;
-    w.insert(fsv::shell::newTabIndex(kinds, kind, w.activeIndex()), std::move(tab));
+    // The index first: the tab is moved into insert().
+    size_t at = fsv::shell::newTabIndex(targetKinds, tab->kind, w.activeIndex());
+    w.insert(at, std::move(tab));
   }
-  size_t homesBefore = 0;
-  for (size_t i = 0; i < w.size(); i++) {
-    homesBefore += w.at(i)->kind == TabKind::PinnedHome ? 1 : 0;
-  }
-  check(homesBefore == 2, "after the merge the window counts two pinned Home tabs");
-  std::vector<std::unique_ptr<GroupTab>> removed = fsv::shell::normalizePinnedHome(
-    w, [](const GroupTab &tab) { return tab.kind == TabKind::PinnedHome; },
-    [](const GroupTab &tab) { return tab.id; });
-  check(removed.size() == 1 && removed[0]->name == 'K', "the most recent pinned Home (the merged one) is removed");
-  check(w.at(0)->name == 'H' && valid(w), "the native pinned Home stays at index 0, groups stay contiguous");
-  check(names(w) == "H P 4 2a 3a 1b 5c [6c]", "the merged tabs follow the sessions in their order, with their group");
+  check(names(w) == "P 4 2a 3a 1b Hb K 5c [6c]" && valid(w),
+        "the merged tabs, their Home tab too, go at the end in their order with their group");
 
   // Pinning a grouped tab takes it out of its group first (the shell does
   // leaveGroup, then pinTargetIndex()).
-  leaveGroup(&w, 4);
-  check(w.at(4)->name == '3' && w.at(4)->group == 0 && valid(w), "a tab leaves its group before it is pinned");
+  leaveGroup(&w, 3);
+  check(w.at(3)->name == '3' && w.at(3)->group == 0 && valid(w), "a tab leaves its group before it is pinned");
 
   // The colors: every label readable on its chip, every chip visible on the
   // title bar, in both themes.

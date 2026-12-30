@@ -132,6 +132,7 @@ void SessionToolbar::createTooltip()
   tool.uId = kLatencyToolId;
   tool.lpszText = const_cast<wchar_t *>(tr(T::TipLatency));
   SendMessage(m_tooltip, TTM_ADDTOOLW, 0, reinterpret_cast<LPARAM>(&tool));
+  Theme::applyControlTheme(m_tooltip);
 }
 
 void SessionToolbar::updateTooltip()
@@ -191,6 +192,15 @@ LRESULT SessionToolbar::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
   if (message == UiLanguage::changedMessage()) {
     m_strip.onLanguageChanged();
     updateTooltip();
+    InvalidateRect(m_hwnd, 0, FALSE);
+    return 0;
+  }
+  if (message == Theme::changedMessage()) {
+    // Modified for FarSightVNC on 2026-12-30: the tooltips follow the theme.
+    m_strip.onThemeChanged();
+    if (m_tooltip != 0) {
+      Theme::applyControlTheme(m_tooltip);
+    }
     InvalidateRect(m_hwnd, 0, FALSE);
     return 0;
   }

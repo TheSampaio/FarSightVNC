@@ -37,6 +37,10 @@ public:
                           LogWriter *log);
   virtual ~Win32MirrorScreenDriver();
 
+  // Modified for FarSightVNC on 2026-12-30: the mirror driver receives the
+  // drawing of every window, the black screen of privacy mode included.
+  virtual bool honoursCaptureExclusion() { return false; }
+
   // Starts screen update detection if it not started yet.
   virtual void executeDetection();
 

@@ -22,15 +22,21 @@
 
 #include "util/winhdr.h"
 
-// Sections of the Settings page, in the order of its navigation.
+// Sections of the Settings page, in the order of its navigation: by how
+// often a technician needs them, as in the Windows 10 Settings.
+// Modified for FarSightVNC on 2026-12-30: General first, then Appearance, the
+// options of new connections (Connection, Display, Input), Updates, the new
+// Advanced section (listening port and logging, out of General) and About.
+// The values are never stored.
 enum SettingsSectionId
 {
+  SETTINGS_GENERAL,
   SETTINGS_APPEARANCE,
   SETTINGS_CONNECTION,
-  SETTINGS_INPUT,
   SETTINGS_DISPLAY,
-  SETTINGS_GENERAL,
+  SETTINGS_INPUT,
   SETTINGS_UPDATES,
+  SETTINGS_ADVANCED,
   SETTINGS_ABOUT,
   SETTINGS_SECTION_COUNT
 };

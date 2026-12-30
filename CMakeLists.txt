@@ -113,6 +113,7 @@ add_subdirectory(tests/viewer-favorites)
 add_subdirectory(tests/viewer-clipboard-files)
 add_subdirectory(tests/viewer-security)
 add_subdirectory(tests/input-control)
+add_subdirectory(tests/session-assist)
 add_subdirectory(tests/viewer-keysym)
 # server-identity-test compiles the handful of server translation units that
 # hold the identity constants and the default ports straight into the test

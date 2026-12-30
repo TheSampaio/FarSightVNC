@@ -74,6 +74,11 @@ public:
   // excludedRegion will never be present in changedRegion or copiedRegion.
   virtual void setExcludedRegion(const Region *excludedRegion) = 0;
 
+  // Modified for FarSightVNC on 2026-12-30: privacy mode. True when the
+  // screen capture leaves out the windows excluded from capture
+  // (ScreenDriver::honoursCaptureExclusion()).
+  virtual bool honoursCaptureExclusion() { return true; }
+
   // The function provides access to FrameBuffer data.
   // The data usage be able until next extract() function call.
   // Return:

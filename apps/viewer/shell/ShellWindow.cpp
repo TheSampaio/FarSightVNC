@@ -30,6 +30,8 @@
 // Modified for FarSightVNC on 2026-12-28: one pinned Home per window (pin icon, never closed); "+" and Ctrl+T open a new-tab Home that the session replaces.
 // Modified for FarSightVNC on 2026-12-29: tabs are dragged in the strip, out of it into a new window and onto another window; the tab menu moves them and merges windows.
 // Modified for FarSightVNC on 2026-12-29: tab groups (tab menu, label chip, collapse, rename in place, colors).
+// Modified for FarSightVNC on 2026-12-29: closing the window (X, Alt+F4, the taskbar) closes the pinned Home too, so the window and the process go.
+// Modified for FarSightVNC on 2026-12-30: the browser model: no pinned Home; "+" and Ctrl+T open a Home tab at the end, the last session tab turns into Home and the last Home tab closes the window (TabClosePolicy.h).
 //
 
 #include "ShellWindow.h"
@@ -73,14 +75,12 @@ namespace {
 const TCHAR kShellProperty[] = _T("FarSightVNC.ShellWindow");
 // Height of the top resize edge inside the title bar, in DIPs.
 const int kTopResizeEdge = 5;
-// Title of the Home tab and size of the content of a new Home window, in
-// DIPs.
-const TCHAR kHomeTitle[] = _T("FarSightVNC");
+// Size of the content of a new Home window, in DIPs.
 // Mark of the items the shell copies into its system menu (dwItemData).
 const ULONG_PTR kSessionMenuTag = 0x46535643;
 // Section of the Settings page shown last in this process: the settings
 // button opens it again.
-SettingsSectionId s_lastSection = SETTINGS_APPEARANCE;
+SettingsSectionId s_lastSection = SETTINGS_GENERAL;
 const float kHomeWidth = 900.0f;
 const float kHomeHeight = 640.0f;
 
@@ -337,6 +337,7 @@ ShellWindow::ShellWindow(const TCHAR *windowClassName, Logger *logger, HomeActio
   m_lastFocus(0),
   m_destroyed(false),
   m_closingFrame(false),
+  m_closeRequested(false),
   m_sessionWasShown(false),
   m_isFullscreen(false),
   m_chromeFullscreen(false),
@@ -940,10 +941,7 @@ void ShellWindow::showTabMenu(size_t index, POINT screenPoint)
     }
     return submenu;
   };
-  if (tab->isPinnedHome()) {
-    // The Home of the window is pinned for good: its state, nothing to do.
-    AppendMenuW(menu, MF_STRING | MF_GRAYED, kTabMenuPin, tr(T::TabMenuPinnedHome));
-  } else {
+  {
     if (canPin) {
       AppendMenuW(menu, MF_STRING, kTabMenuPin, tr(pinned ? T::TabMenuUnpin : T::TabMenuPin));
       AppendMenuW(menu, MF_SEPARATOR, 0, 0);
@@ -972,7 +970,10 @@ void ShellWindow::showTabMenu(size_t index, POINT screenPoint)
       AppendMenuW(menu, MF_SEPARATOR, 0, 0);
     }
     bool movable = canMoveTab(index);
-    AppendMenuW(menu, MF_STRING | (movable ? 0 : MF_GRAYED), kTabMenuNewWindow, tr(T::TabMenuMoveToNewWindow));
+    // The only tab of a window is already in a window of its own.
+    bool detachable = movable && m_tabs.size() > 1;
+    AppendMenuW(menu, MF_STRING | (detachable ? 0 : MF_GRAYED), kTabMenuNewWindow,
+                tr(T::TabMenuMoveToNewWindow));
     if (!others.empty()) {
       HMENU move = windowsMenu(kTabMenuMoveBase);
       AppendMenuW(menu, MF_POPUP | (movable ? 0 : MF_GRAYED), reinterpret_cast<UINT_PTR>(move),
@@ -984,12 +985,9 @@ void ShellWindow::showTabMenu(size_t index, POINT screenPoint)
     AppendMenuW(menu, MF_POPUP | (canMergeInto() ? 0 : MF_GRAYED), reinterpret_cast<UINT_PTR>(merge),
                 tr(T::TabMenuMergeWindow));
   }
-  if (!tab->isPinnedHome()) {
-    AppendMenuW(menu, MF_SEPARATOR, 0, 0);
-    AppendMenuW(menu, MF_STRING, kTabMenuClose, tr(T::TabMenuClose));
-  }
+  AppendMenuW(menu, MF_SEPARATOR, 0, 0);
+  AppendMenuW(menu, MF_STRING, kTabMenuClose, tr(T::TabMenuClose));
   MenuIcons icons(m_chrome.getDpi());
-  // The pinned Home is never isPinned() (only sessions are): it shows the pin.
   icons.set(menu, kTabMenuPin, pinned ? IDR_LUCIDE_PIN_OFF : IDR_LUCIDE_PIN);
   icons.set(menu, kTabMenuClose, IDR_LUCIDE_X);
   icons.set(menu, kTabMenuNewWindow, IDR_LUCIDE_APP_WINDOW);
@@ -1053,10 +1051,7 @@ std::vector<ShellWindow *> ShellWindow::otherWindows() const
 std::wstring ShellWindow::windowLabel() const
 {
   const ShellTab *tab = m_tabs.active();
-  if (tab == 0) {
-    return toWide(kHomeTitle);
-  }
-  if (tab->isHome() && !tab->isPinnedHome()) {
+  if (tab == 0 || tab->isHome()) {
     return tr(T::TabNewTab);
   }
   return tab->tabTitle().empty() ? toWide(tab->windowTitle().getString()) : tab->tabTitle();
@@ -1065,10 +1060,10 @@ std::wstring ShellWindow::windowLabel() const
 bool ShellWindow::canMoveTab(size_t index) const
 {
   const ShellTab *tab = m_tabs.at(index);
-  if (tab == 0 || tab->isClosing() || tab->isPinnedHome() || tab == m_settings) {
+  if (tab == 0 || tab->isClosing() || tab == m_settings) {
     return false;
   }
-  // A session, the place of a pinned one, or a new-tab Home. A session that
+  // A session, the place of a pinned one, or a Home tab. A session that
   // waits to reconnect (ReconnectTab) is none of them: its reconnection goes
   // to this window.
   return const_cast<ShellTab *>(tab)->asSession() != 0 || tab->isPlaceholder() || tab->isHome();
@@ -1088,7 +1083,7 @@ bool ShellWindow::canMergeInto() const
     if (tab->isClosing()) {
       return false;
     }
-    if (!tab->isPinnedHome() && tab != m_settings && !canMoveTab(i)) {
+    if (tab != m_settings && !canMoveTab(i)) {
       return false;
     }
   }
@@ -1133,12 +1128,10 @@ void ShellWindow::adoptTab(std::unique_ptr<ShellTab> tab, size_t insertion, bool
   if (!tab || m_hWnd == 0) {
     return;
   }
-  if (tab->isHome() && !tab->isPinnedHome()) {
-    // A new-tab Home starts again here: its page belongs to the window that
+  if (tab->isHome()) {
+    // A Home tab starts again here: its page belongs to the window that
     // created it.
-    bool wasPinned = tab->isPinned();
-    tab = makeHome(false);
-    tab->setPinned(wasPinned);
+    tab = makeHome();
   }
   ShellTab *old = m_tabs.active();
   if (activate && old != 0) {
@@ -1147,8 +1140,7 @@ void ShellWindow::adoptTab(std::unique_ptr<ShellTab> tab, size_t insertion, bool
       exitFullscreen();
     }
   }
-  // An id of this window, newer than every tab here (normalizePinnedHome()
-  // keeps the oldest pinned Home).
+  // An id of this window, newer than every tab here.
   tab->setId(m_nextTabId++);
   HWND view = tab->viewHwnd();
   if (view != 0 && GetParent(view) != m_hWnd) {
@@ -1168,11 +1160,7 @@ void ShellWindow::adoptTab(std::unique_ptr<ShellTab> tab, size_t insertion, bool
   unsigned group = 0;
   size_t first = 0;
   size_t last = 0;
-  if (kind == fsv::shell::TabKind::PinnedHome) {
-    // The Home of a merged window: it joins after the sessions until
-    // normalizePinnedHome() below removes it.
-    at = fsv::shell::newTabIndex(kinds, fsv::shell::TabKind::Session, m_tabs.activeIndex());
-  } else if (keepGroup != 0 && fsv::shell::canGroup(kind)) {
+  if (keepGroup != 0 && fsv::shell::canGroup(kind)) {
     // A tab of a group that moves as a whole: the group comes along, and the
     // tab goes to its end.
     if (findGroup(keepGroup->id) == 0) {
@@ -1196,23 +1184,13 @@ void ShellWindow::adoptTab(std::unique_ptr<ShellTab> tab, size_t insertion, bool
       ShowWindow(view, SW_HIDE);
     }
   }
-  // One pinned Home per window, at index 0: when a merged window brought its
-  // own, there are two now and the most recent one goes.
-  std::vector<std::unique_ptr<ShellTab>> extra = fsv::shell::normalizePinnedHome(
-    m_tabs, [](const ShellTab &t) { return t.isPinnedHome(); }, [](const ShellTab &t) { return t.id(); });
-  bool removedShown = false;
-  for (const std::unique_ptr<ShellTab> &gone : extra) {
-    removedShown = removedShown || gone.get() == shown;
-  }
-  extra.clear();
-  addMissingPinnedHome();
-  if (session != 0 && !removedShown) {
+  if (session != 0) {
     shown->onDpiChanged(m_chrome.getDpi(), false);
   }
-  if (activate && !removedShown) {
+  if (activate) {
     presentActive(old, false);
   } else {
-    if (shown != m_tabs.active() && !removedShown && shown->viewHwnd() != 0) {
+    if (shown != m_tabs.active() && shown->viewHwnd() != 0) {
       ShowWindow(shown->viewHwnd(), SW_HIDE);
     }
     refreshTabBar();
@@ -1221,9 +1199,6 @@ void ShellWindow::adoptTab(std::unique_ptr<ShellTab> tab, size_t insertion, bool
 
 void ShellWindow::showAsDetached(POINT point, SIZE size)
 {
-  if (homeIndex() == TabModel::npos) {
-    insertTab(makeHome(true), 0);
-  }
   // Windowed, under the point where the tab was dropped (its tab strip under
   // the pointer), inside the work area of that monitor.
   m_sessionWasShown = true;
@@ -1247,7 +1222,8 @@ void ShellWindow::showAsDetached(POINT point, SIZE size)
 
 void ShellWindow::moveTabToNewWindow(size_t index, const POINT *screenPoint)
 {
-  if (!canMoveTab(index) || m_windows == 0) {
+  // The only tab of a window has nowhere new to go: the window is it.
+  if (!canMoveTab(index) || m_windows == 0 || m_tabs.size() < 2) {
     return;
   }
   ShellWindow *target = m_windows->newShellWindow();
@@ -1269,11 +1245,11 @@ void ShellWindow::moveTabToNewWindow(size_t index, const POINT *screenPoint)
   if (screenPoint != 0) {
     point = *screenPoint;
   }
-  target->showAsDetached(point, size);
+  // The new window holds the moved tab only; it shows with it.
   std::unique_ptr<ShellTab> tab = releaseTab(index);
   target->adoptTab(std::move(tab), TabModel::npos, true);
+  target->showAsDetached(point, size);
   SetForegroundWindow(target->getHWnd());
-  closeIfOnlyHome();
   m_home->pinnedTabsChanged();
 }
 
@@ -1289,16 +1265,15 @@ void ShellWindow::moveTabToWindow(size_t index, ShellWindow *target, size_t inse
     ShowWindow(hwnd, SW_RESTORE);
   }
   SetForegroundWindow(hwnd);
-  closeIfOnlyHome();
+  closeIfEmpty();
   m_home->pinnedTabsChanged();
 }
 
-void ShellWindow::closeIfOnlyHome()
+void ShellWindow::closeIfEmpty()
 {
-  // The last tab left (dragged or moved away, as the last tab of a browser
-  // window): the window goes with its pinned Home, as in a merge, unless it
-  // is the only window.
-  if (m_tabs.size() == 1 && m_tabs.at(0)->isPinnedHome() && !otherWindows().empty()) {
+  // The last tab left (dragged or moved to another window, as the last tab
+  // of a browser window): the window goes.
+  if (m_tabs.empty() && !m_destroyed) {
     destroyWindow();
   }
 }
@@ -1319,8 +1294,7 @@ void ShellWindow::mergeInto(ShellWindow *target)
   std::vector<TabGroup> groups = m_groups;
   m_releasingAll = true;
   ShellTab *activeTab = 0;
-  // In order: the pinned Home (removed by the target, which keeps its own),
-  // the pinned tabs, then the others after the sessions of the target.
+  // In order: the pinned tabs, then the others at the end of the target.
   while (!m_tabs.empty()) {
     bool wasActive = m_tabs.at(0)->id() == activeId;
     std::unique_ptr<ShellTab> tab = releaseTab(0);
@@ -1429,7 +1403,8 @@ void ShellWindow::updateTabDrag(POINT screen)
   }
   // Out of every strip: the tab opens a window of its own where it is
   // dropped (a session or a new-tab Home only).
-  LPCTSTR cursor = target != 0 ? IDC_ARROW : (canMoveTab(from) ? IDC_SIZEALL : IDC_NO);
+  LPCTSTR cursor = target != 0 ? IDC_ARROW
+                   : (canMoveTab(from) && m_tabs.size() > 1 ? IDC_SIZEALL : IDC_NO);
   SetCursor(LoadCursor(0, cursor));
 }
 
@@ -1741,13 +1716,13 @@ void ShellWindow::moveGroupToNewWindow(unsigned id)
     size.cy = (info.rcWork.bottom - info.rcWork.top) * 3 / 4;
   }
   POINT point = { frame.left + m_chrome.dipsToPixels(160.0f), frame.top + m_chrome.dipsToPixels(60.0f) };
-  target->showAsDetached(point, size);
   for (size_t i = 0; i < tabs.size(); i++) {
     std::unique_ptr<ShellTab> tab = releaseTab(indexOfId(tabs[i]));
     target->adoptTab(std::move(tab), TabModel::npos, i == 0, TabModel::npos, &group);
   }
+  target->showAsDetached(point, size);
   SetForegroundWindow(target->getHWnd());
-  closeIfOnlyHome();
+  closeIfEmpty();
   m_home->pinnedTabsChanged();
 }
 
@@ -2214,7 +2189,6 @@ void ShellWindow::insertTab(std::unique_ptr<ShellTab> tab, unsigned replaceId)
     // The index first: the tab is moved into insert().
     size_t at = fsv::shell::newTabIndex(kinds, tabKind(tab.get()), m_tabs.activeIndex());
     m_tabs.insert(at, std::move(tab));
-    addMissingPinnedHome();
     presentActive(old, true);
     return;
   }
@@ -2230,9 +2204,7 @@ void ShellWindow::insertTab(std::unique_ptr<ShellTab> tab, unsigned replaceId)
   // A pinned session that reconnects, or connects in its placeholder, stays
   // pinned; a session in a group stays in it.
   tab->setPinned(m_tabs.at(index)->isPinned());
-  if (!tab->isPinnedHome()) {
-    tab->setGroup(m_tabs.at(index)->group());
-  }
+  tab->setGroup(m_tabs.at(index)->group());
   // The Home page goes away with the tab that held it.
   m_tabs.replace(index, std::move(tab)).reset();
   if (active) {
@@ -2290,16 +2262,10 @@ void ShellWindow::removeTab(size_t index)
   }
   bool active = index == m_tabs.activeIndex();
   bool session = tab->asSession() != 0;
-  // A session leaves its tab: back to Home (the Home tab that is there or a
-  // new one when it was the last session).
-  size_t homeTab = homeIndex();
-  fsv::shell::AfterSessionClosed next = fsv::shell::AfterSessionClosed::ActivateNeighbour;
-  // A pinned tab that is not connected is no session: its neighbour takes
-  // over, as for a page.
-  if (!tab->isHome() && tab != m_settings && !tab->isPlaceholder()) {
-    next = fsv::shell::afterSessionClosed(m_closingFrame, active, sessionCount(),
-                                          homeTab != TabModel::npos);
-  }
+  // As in a browser: the neighbour takes over; the last tab of a connection
+  // (or Settings) turns into Home, the last Home tab closes the window.
+  fsv::shell::AfterTabClosed next = fsv::shell::afterTabClosed(
+    m_closingFrame || m_closeRequested, m_tabs.size() == 1, tab->isHome());
   if (tab == m_settings) {
     s_lastSection = m_settings->section();
     m_settings = 0;
@@ -2316,18 +2282,7 @@ void ShellWindow::removeTab(size_t index)
   if (session && view != 0) {
     DestroyWindow(view);
   }
-  if (next == fsv::shell::AfterSessionClosed::ActivateHome) {
-    size_t home = homeIndex();
-    if (active) {
-      m_tabs.activate(home);
-      presentActive(0, false);
-    } else {
-      activateTab(home);
-      refreshTabBar();
-    }
-    return;
-  }
-  if (next == fsv::shell::AfterSessionClosed::ShowHome) {
+  if (next == fsv::shell::AfterTabClosed::ShowHome) {
     showHome();
     return;
   }
@@ -2369,11 +2324,10 @@ bool ShellWindow::isFrameOwner(const ShellTab *tab) const
          (m_tabs.size() == 1 || !IsWindowVisible(m_hWnd));
 }
 
-std::unique_ptr<HomeTab> ShellWindow::makeHome(bool pinned)
+std::unique_ptr<HomeTab> ShellWindow::makeHome()
 {
-  std::unique_ptr<HomeTab> home(new HomeTab(m_hWnd, m_home, pinned));
-  home->setTitles(StringStorage(WindowNames::TVN_WINDOW_TITLE_NAME),
-                  pinned ? toWide(kHomeTitle) : std::wstring(tr(T::TabNewTab)));
+  std::unique_ptr<HomeTab> home(new HomeTab(m_hWnd, m_home));
+  home->setTitles(StringStorage(WindowNames::TVN_WINDOW_TITLE_NAME), std::wstring(tr(T::TabNewTab)));
   return home;
 }
 
@@ -2382,40 +2336,20 @@ void ShellWindow::showHome()
   if (m_hWnd == 0) {
     return;
   }
-  // One pinned Home per window: shown again when it is there.
-  size_t home = homeIndex();
-  if (home != TabModel::npos) {
-    activateTab(home);
-  } else {
-    insertTab(makeHome(true), 0);
+  // A new window, or one whose last tab of a connection closed: a Home tab.
+  if (m_tabs.empty()) {
+    insertTab(makeHome(), 0);
   }
   showFrame();
   InvalidateRect(m_hWnd, 0, FALSE);
 }
 
-void ShellWindow::addMissingPinnedHome()
-{
-  // A window that starts with a session (command line, .vnc file, incoming
-  // connection) gets its pinned Home too, behind the active tab.
-  if (m_hWnd == 0 || homeIndex() != TabModel::npos || m_tabs.empty()) {
-    return;
-  }
-  ShellTab *active = m_tabs.active();
-  std::unique_ptr<HomeTab> home = makeHome(true);
-  home->setId(m_nextTabId++);
-  HWND view = home->viewHwnd();
-  m_tabs.insert(0, std::move(home));
-  m_tabs.activate(m_tabs.indexOf(active));
-  if (view != 0) {
-    ShowWindow(view, SW_HIDE);
-  }
-}
-
 unsigned ShellWindow::homeConnectTabId() const
 {
-  // A new-tab Home becomes the session it connects to; the pinned Home stays.
+  // A Home tab becomes the session it connects to (any of its views: the
+  // address field, a card, a recent row).
   const ShellTab *tab = m_tabs.active();
-  return tab != 0 && tab->isHome() && !tab->isPinnedHome() ? tab->id() : 0;
+  return tab != 0 && tab->isHome() ? tab->id() : 0;
 }
 
 bool ShellWindow::hasTab(unsigned id) const
@@ -2423,20 +2357,10 @@ bool ShellWindow::hasTab(unsigned id) const
   return id != 0 && indexOfId(id) != TabModel::npos;
 }
 
-size_t ShellWindow::homeIndex() const
-{
-  for (size_t i = 0; i < m_tabs.size(); i++) {
-    if (m_tabs.at(i)->isPinnedHome()) {
-      return i;
-    }
-  }
-  return TabModel::npos;
-}
-
 fsv::shell::TabKind ShellWindow::tabKind(const ShellTab *tab) const
 {
   if (tab->isHome()) {
-    return tab->isPinnedHome() ? fsv::shell::TabKind::PinnedHome : fsv::shell::TabKind::NewTabHome;
+    return fsv::shell::TabKind::Home;
   }
   // Like sessionCount(): every tab but Home and Settings holds a session
   // (a session tab, or a session waiting for its reconnection), or the place
@@ -2468,19 +2392,14 @@ void ShellWindow::onAppStateChanged()
 
 void ShellWindow::newTab()
 {
-  // "+" and Ctrl+T: on a Home tab (the pinned one or a new-tab Home) the
-  // address field takes the focus; elsewhere a new-tab Home opens after the
-  // sessions, ready for an address.
-  ShellTab *active = m_tabs.active();
-  if (active == 0 || m_hWnd == 0) {
+  // "+" and Ctrl+T, as in a browser: a new Home tab at the end, active and
+  // ready for an address.
+  if (m_hWnd == 0) {
     return;
   }
-  if (!active->isHome()) {
-    std::unique_ptr<HomeTab> home = makeHome(homeIndex() == TabModel::npos);
-    insertTab(std::move(home), 0);
-    showFrame();
-    active = m_tabs.active();
-  }
+  insertTab(makeHome(), 0);
+  showFrame();
+  ShellTab *active = m_tabs.active();
   if (active != 0 && active->isHome()) {
     static_cast<HomeTab *>(active)->focusAddress();
   }
@@ -2543,9 +2462,13 @@ void ShellWindow::closeTab(size_t index)
   if (tab == 0) {
     return;
   }
-  // The pinned Home of the window never closes (Ctrl+W, the middle button).
-  if (tab->isClosing() || tab->isPinnedHome()) {
+  if (tab->isClosing()) {
     return;
+  }
+  if (!m_closingFrame) {
+    // A tab closed by itself after the window refused to close (a file
+    // transfer in progress): the window no longer goes with its last tab.
+    m_closeRequested = false;
   }
   tab->setClosing(true);
   if (tab->isPinned() && !m_closingFrame) {
@@ -2631,15 +2554,16 @@ void ShellWindow::refreshTabBar()
   std::vector<std::wstring> titles;
   std::vector<int> icons;
   std::vector<bool> pinned;
-  std::vector<bool> locked;
+  std::vector<bool> attention;
   for (size_t i = 0; i < m_tabs.size(); i++) {
     const ShellTab *tab = m_tabs.at(i);
+    attention.push_back(tab->hasAttention());
     std::wstring title = tab->tabTitle();
     if (title.empty()) {
       title = toWide(tab->windowTitle().getString());
     }
-    // A new-tab Home follows the language of the interface.
-    if (tab->isHome() && !tab->isPinnedHome()) {
+    // A Home tab follows the language of the interface.
+    if (tab->isHome()) {
       title = tr(T::TabNewTab);
     }
     titles.push_back(title);
@@ -2647,8 +2571,6 @@ void ShellWindow::refreshTabBar()
                     : tab == m_settings ? TAB_ICON_SETTINGS
                     : tab->isPlaceholder() ? TAB_ICON_IDLE : TAB_ICON_SESSION);
     pinned.push_back(tab->isPinned());
-    // The pinned Home: its pin instead of the close button.
-    locked.push_back(tab->isPinnedHome());
   }
   // The groups, in the order of the strip: the chip of each and the group of
   // each tab.
@@ -2676,7 +2598,8 @@ void ShellWindow::refreshTabBar()
     groupOf.push_back(static_cast<int>(at));
   }
   m_titleBar.setGroups(groupOf, bar);
-  m_titleBar.setTabs(titles, icons, pinned, locked, m_tabs.empty() ? 0 : m_tabs.activeIndex());
+  m_titleBar.setAttention(attention);
+  m_titleBar.setTabs(titles, icons, pinned, m_tabs.empty() ? 0 : m_tabs.activeIndex());
   updateTooltipRect();
   updateTabTooltip();
   invalidateTitleBar();
@@ -2772,6 +2695,16 @@ void ShellWindow::frameSetTitle(const ShellTab *tab, const StringStorage *window
   if (m_tabs.at(index)->isPinned() && !m_closingFrame && before != m_tabs.at(index)->tabTitle()) {
     m_home->pinnedTabsChanged();
   }
+}
+
+void ShellWindow::frameSetAttention(const ShellTab *tab, bool attention)
+{
+  size_t index = m_tabs.indexOf(tab);
+  if (index == TabModel::npos || m_tabs.at(index)->hasAttention() == attention) {
+    return;
+  }
+  m_tabs.at(index)->setAttention(attention);
+  refreshTabBar();
 }
 
 void ShellWindow::frameEnterFullscreen(const ShellTab *tab, const RECT &monitorRect)
@@ -2974,7 +2907,8 @@ void ShellWindow::frameSessionEnded(const ShellTab *tab, bool reconnecting)
   }
   ShellTab *ended = m_tabs.at(index);
   std::wstring pinnedHost = ended->isPinned() ? ended->connectionHost() : std::wstring();
-  if (!reconnecting && !ended->isClosing() && !m_closingFrame && !pinnedHost.empty()) {
+  if (!reconnecting && !ended->isClosing() && !m_closingFrame && !m_closeRequested &&
+      !pinnedHost.empty()) {
     // A pinned session ended by itself (the server closed it, the user
     // closed its end panel): the tab stays pinned and connects again when
     // the user opens it.
@@ -2997,8 +2931,10 @@ void ShellWindow::frameSessionEnded(const ShellTab *tab, bool reconnecting)
     InvalidateRect(m_hWnd, 0, FALSE);
     return;
   }
-  if (fsv::shell::endedSessionLeavesTab(reconnecting, ended->isClosing(), sessionCount(),
-                                        homeIndex() != TabModel::npos)) {
+  if (!reconnecting) {
+    // The session ended (closed by the user, by the server, an error, a
+    // cancelled reconnection): its tab goes; the last tab of the window
+    // turns into Home unless the window is closing (removeTab()).
     removeTab(index);
     return;
   }
@@ -3007,49 +2943,19 @@ void ShellWindow::frameSessionEnded(const ShellTab *tab, bool reconnecting)
   if (active) {
     m_lastFocus = 0;
   }
-  if (reconnecting) {
-    // The tab keeps its place and its titles until the next session is shown
-    // in it (TvnViewer::runInstance()); the frame stays as it is, full
-    // screen included.
-    std::unique_ptr<ShellTab> pending(new ReconnectTab);
-    pending->setId(ended->id());
-    pending->setTitles(ended->windowTitle(), ended->tabTitle());
-    pending->setPinned(ended->isPinned());
-    pending->setGroup(ended->group());
-    retireTab(m_tabs.replace(index, std::move(pending)));
-    if (view != 0) {
-      DestroyWindow(view);
-    }
-    refreshTabBar();
-    return;
-  }
-  // The session ended by itself (the server closed it, an error, the
-  // reconnection was cancelled): the tab turns into a Home tab, in a
-  // windowed frame.
-  if (active && m_isFullscreen) {
-    exitFullscreen();
-  }
-  // Only without a pinned Home (a session leaves its tab when there is one):
-  // this tab becomes it.
-  std::unique_ptr<HomeTab> home = makeHome(true);
-  home->setId(ended->id());
-  ShellTab *shown = home.get();
-  retireTab(m_tabs.replace(index, std::move(home)));
-  // It is the only Home tab (a session leaves its tab when there is one), and
-  // Home is always the first tab.
-  m_tabs.move(index, 0);
+  // The tab keeps its place and its titles until the next session is shown
+  // in it (TvnViewer::runInstance()); the frame stays as it is, full screen
+  // included.
+  std::unique_ptr<ShellTab> pending(new ReconnectTab);
+  pending->setId(ended->id());
+  pending->setTitles(ended->windowTitle(), ended->tabTitle());
+  pending->setPinned(ended->isPinned());
+  pending->setGroup(ended->group());
+  retireTab(m_tabs.replace(index, std::move(pending)));
   if (view != 0) {
     DestroyWindow(view);
   }
-  if (active) {
-    presentActive(0, true);
-  } else {
-    if (shown->viewHwnd() != 0) {
-      ShowWindow(shown->viewHwnd(), SW_HIDE);
-    }
-    refreshTabBar();
-  }
-  showFrame();
+  refreshTabBar();
 }
 
 bool ShellWindow::onCommand(WPARAM wParam, LPARAM lParam)
@@ -3124,6 +3030,9 @@ bool ShellWindow::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
       return true;
     }
     m_closingFrame = true;
+    // The sessions close asynchronously: until the last one is gone, a tab
+    // that ends takes no Home back and the empty window is destroyed.
+    m_closeRequested = true;
     std::vector<ShellTab *> tabs;
     for (size_t i = 0; i < m_tabs.size(); i++) {
       tabs.push_back(m_tabs.at(i));

@@ -19,6 +19,7 @@
 // Added for FarSightVNC on 2026-12-24.
 // Modified for FarSightVNC on 2026-12-28: the parts of Home that can be hidden (HomePart).
 // Modified for FarSightVNC on 2026-12-28: the custom order of the favorites (FavoriteOrder, FavoriteSort).
+// Modified for FarSightVNC on 2026-12-30: an absent value takes the default of its part (showByDefault()).
 //
 
 #include "ShellPreferences.h"
@@ -46,26 +47,44 @@ static_assert(sizeof(kHomePartValues) / sizeof(kHomePartValues[0]) ==
               "every part of Home has a value");// More than any list of kMaxPinnedTabs entries: a larger value is not read.
 const DWORD kMaxPinnedBytes = 64 * 1024;
 
-// The value, or true when it is absent or not a DWORD.
-bool readShown(const wchar_t *name)
+// The stored value: false when it is absent or not a DWORD.
+bool readStored(const wchar_t *name, bool *shown)
 {
   HKEY key = 0;
   if (RegOpenKeyExW(HKEY_CURRENT_USER, kKeyPath, 0, KEY_QUERY_VALUE, &key) != ERROR_SUCCESS) {
-    return true;
+    return false;
   }
   DWORD value = 1;
   DWORD size = sizeof(value);
   DWORD type = 0;
   LONG status = RegQueryValueExW(key, name, 0, &type, reinterpret_cast<BYTE *>(&value), &size);
   RegCloseKey(key);
-  return status != ERROR_SUCCESS || type != REG_DWORD || value != 0;
+  if (status != ERROR_SUCCESS || type != REG_DWORD) {
+    return false;
+  }
+  *shown = value != 0;
+  return true;
 }
 
-void writeShown(const wchar_t *name, bool show)
+// The stored value, or byDefault when there is none.
+bool readShown(const wchar_t *name, bool byDefault)
 {
-  if (readShown(name) == show) {
+  bool shown = byDefault;
+  readStored(name, &shown);
+  return shown;
+}
+
+// Stores the choice of the user, also when it is the default, so that it
+// stays whatever the default becomes; the windows are told when what they
+// show changes.
+void writeShown(const wchar_t *name, bool show, bool byDefault)
+{
+  bool stored = false;
+  bool present = readStored(name, &stored);
+  if (present && stored == show) {
     return;
   }
+  bool changed = (present ? stored : byDefault) != show;
   HKEY key = 0;
   if (RegCreateKeyExW(HKEY_CURRENT_USER, kKeyPath, 0, 0, 0, KEY_SET_VALUE, 0, &key, 0) !=
       ERROR_SUCCESS) {
@@ -74,7 +93,9 @@ void writeShown(const wchar_t *name, bool show)
   DWORD value = show ? 1 : 0;
   RegSetValueExW(key, name, 0, REG_DWORD, reinterpret_cast<const BYTE *>(&value), sizeof(value));
   RegCloseKey(key);
-  postToProcessWindows(ShellPreferences::changedMessage());
+  if (changed) {
+    postToProcessWindows(ShellPreferences::changedMessage());
+  }
 }
 
 } // namespace
@@ -89,35 +110,36 @@ UINT changedMessage()
 
 bool showThemeButton()
 {
-  return readShown(kShowThemeButton);
+  return readShown(kShowThemeButton, kShowThemeButtonByDefault);
 }
 
 void setShowThemeButton(bool show)
 {
-  writeShown(kShowThemeButton, show);
+  writeShown(kShowThemeButton, show, kShowThemeButtonByDefault);
 }
 
 bool showConnectionOptions()
 {
-  return readShown(kShowConnectionOptions);
+  return readShown(kShowConnectionOptions, kShowConnectionOptionsByDefault);
 }
 
 void setShowConnectionOptions(bool show)
 {
-  writeShown(kShowConnectionOptions, show);
+  writeShown(kShowConnectionOptions, show, kShowConnectionOptionsByDefault);
 }
 
 bool showHomePart(HomePart part)
 {
   size_t index = static_cast<size_t>(part);
-  return index >= static_cast<size_t>(HomePart::Count) || readShown(kHomePartValues[index]);
+  return index >= static_cast<size_t>(HomePart::Count) ||
+         readShown(kHomePartValues[index], showByDefault(part));
 }
 
 void setShowHomePart(HomePart part, bool show)
 {
   size_t index = static_cast<size_t>(part);
   if (index < static_cast<size_t>(HomePart::Count)) {
-    writeShown(kHomePartValues[index], show);
+    writeShown(kHomePartValues[index], show, showByDefault(part));
   }
 }
 std::vector<std::wstring> loadFavoriteOrder()

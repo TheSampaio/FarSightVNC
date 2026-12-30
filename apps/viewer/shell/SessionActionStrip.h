@@ -39,6 +39,12 @@ const int ID_TOGGLE_FAVORITE = 0xA880;
 // Modified for FarSightVNC on 2026-12-24: "Block user input" (a FarSight
 // server locks its physical keyboard and mouse for this session).
 const int ID_TOGGLE_INPUT_LOCK = 0xA890;
+// Modified for FarSightVNC on 2026-12-30: the chat with the user of a
+// FarSight server (opens or closes the chat drawer of the session).
+const int ID_TOGGLE_CHAT = 0xA8A0;
+// Modified for FarSightVNC on 2026-12-30: privacy mode (a FarSight server
+// blacks out its monitors and blocks its keyboard and mouse).
+const int ID_TOGGLE_PRIVACY = 0xA8B0;
 
 // Actions of the session toolbars, in their order on the bar. The table that
 // maps them to commands, glyphs and tooltips is in SessionActionStrip.cpp
@@ -56,8 +62,10 @@ enum SessionAction
   SESSION_ACTION_KEYBOARD,      // Toggle: release the keyboard to this computer.
   SESSION_ACTION_SPECIAL_KEYS,  // Drop-down: key combinations.
   SESSION_ACTION_INPUT_LOCK,    // Windowed bar only, FarSight server only. Toggle: block user input.
+  SESSION_ACTION_PRIVACY,       // Windowed bar only, FarSight server only. Toggle: privacy mode.
   // Transfer.
   SESSION_ACTION_FILE_TRANSFER,
+  SESSION_ACTION_CHAT,          // Windowed bar only, FarSight server only. Toggle: the chat drawer.
   // Session.
   SESSION_ACTION_PAUSE,
   SESSION_ACTION_REFRESH,
@@ -104,6 +112,9 @@ struct SessionToolbarState
   // server), and whether there is one (LatencyDisplay.h).
   bool latencyKnown = false;
   unsigned long latencyUs = 0;
+  // Modified for FarSightVNC on 2026-12-30: messages of the remote user that
+  // arrived while the chat drawer was closed (a badge on the Chat button).
+  unsigned chatUnread = 0;
 
   bool operator==(const SessionToolbarState &other) const = default;
 };
@@ -153,6 +164,8 @@ public:
   // UiLanguage::changedMessage(): the tooltips in the new language (the
   // owner calls it, then repaints).
   void onLanguageChanged();
+  // Theme::changedMessage(): the tooltips take the new theme.
+  void onThemeChanged();
 
   // Returns true if the state changed (the strip is then invalidated).
   bool setState(const SessionToolbarState &state);
@@ -182,6 +195,8 @@ private:
 
   bool isPlaced(int index) const;
   void paintButton(int index);
+  // The count of unread chat messages on the Chat button.
+  void paintUnreadBadge();
   void createTooltips();
   // The tooltip of action index for its checked state.
   void updateTooltipText(int index);

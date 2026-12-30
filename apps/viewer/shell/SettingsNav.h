@@ -48,6 +48,9 @@ public:
   {
     wchar_t glyph;      // Codepoint of the system icon font, 0 for none.
     std::wstring label;
+    // Modified for FarSightVNC on 2026-12-30: a Lucide icon (RCDATA
+    // resource) drawn instead of glyph, 0 for none.
+    int icon = 0;
   };
 
   SettingsNav(HWND parent, UINT controlId, Mode mode, const std::vector<Item> &items);
@@ -58,6 +61,11 @@ public:
   void select(size_t index);
   // New labels for the items, in their order (the language changed).
   void setLabels(const std::vector<std::wstring> &labels);
+  // Modified for FarSightVNC on 2026-12-30: the items shown (the search box
+  // of the Settings page); the others leave no gap and the arrows skip them.
+  // Without any item shown the list shows emptyText.
+  void setShown(const std::vector<bool> &shown, const std::wstring &emptyText);
+  bool isShown(size_t index) const;
   void setDpi(UINT dpi);
   // Height in DIPs of all the items.
   float contentHeight() const;
@@ -73,6 +81,9 @@ private:
   LRESULT onMessage(UINT message, WPARAM wParam, LPARAM lParam);
   int hitTest(LPARAM lParam) const;
   D2D1_RECT_F itemRect(size_t index) const;
+  // Place of the item among the shown ones.
+  size_t row(size_t index) const;
+  size_t shownCount() const;
   void setHover(int item);
   void moveSelection(int index);
   void notify(UINT code);
@@ -83,6 +94,8 @@ private:
   UINT m_id;
   Mode m_mode;
   std::vector<Item> m_items;
+  std::vector<bool> m_shown;
+  std::wstring m_emptyText;
   size_t m_selected;
   int m_hover;
   int m_pressed;

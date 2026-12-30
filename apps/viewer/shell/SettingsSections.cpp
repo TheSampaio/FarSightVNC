@@ -27,6 +27,7 @@
 // Modified for FarSightVNC on 2026-12-24: Appearance follows the theme button of the title bar (refresh()).
 // Modified for FarSightVNC on 2026-12-24: Customize in Appearance (show the theme button, show Connection options).
 // Modified for FarSightVNC on 2026-12-28: Customize also shows or hides the parts of Home (ShellPreferences::HomePart).
+// Modified for FarSightVNC on 2026-12-30: Windows 10 style: the sections in the order of importance with Lucide icons, an Advanced section (listening port, logging) out of General, short descriptions under the groups and the texts the search box of the page looks at (searchTexts()).
 //
 
 #include "SettingsSections.h"
@@ -94,19 +95,50 @@ struct SectionInfo
 {
   T title;
   wchar_t glyph;
+  int icon;
 };
 
-// Segoe Fluent Icons / Segoe MDL2 Assets placeholders (Lucide: palette,
-// plug, keyboard, monitor, settings, refresh-cw, info).
+// In the order of SettingsSectionId: the Lucide icon, and the glyph of
+// Segoe Fluent Icons / Segoe MDL2 Assets when the icon cannot be drawn.
 const SectionInfo kSections[SETTINGS_SECTION_COUNT] = {
-  { T::SetSectionAppearance, 0xE790 },   // Color
-  { T::SetSectionConnection, 0xE703 },   // Connect
-  { T::SetSectionInput, 0xE765 },        // KeyboardClassic
-  { T::SetSectionDisplay, 0xE7F4 },      // TVMonitor
-  { T::SetSectionGeneral, 0xE713 },      // Setting
-  { T::SetSectionUpdates, 0xE895 },      // Sync
-  { T::SetSectionAbout, 0xE946 },        // Info
+  { T::SetSectionGeneral, 0xE713, IDR_LUCIDE_SETTINGS },      // Setting
+  { T::SetSectionAppearance, 0xE790, IDR_LUCIDE_PALETTE },    // Color
+  { T::SetSectionConnection, 0xE703, IDR_LUCIDE_LOG_IN },     // Connect
+  { T::SetSectionDisplay, 0xE7F4, IDR_LUCIDE_MONITOR },       // TVMonitor
+  { T::SetSectionInput, 0xE765, IDR_LUCIDE_KEYBOARD },        // KeyboardClassic
+  { T::SetSectionUpdates, 0xE895, IDR_LUCIDE_REFRESH_CW },    // Sync
+  { T::SetSectionAdvanced, 0xE9E9, IDR_LUCIDE_SLIDERS },      // Equalizer
+  { T::SetSectionAbout, 0xE946, IDR_LUCIDE_INFO },            // Info
 };
+
+// What the search box of the page looks at in each section, besides its
+// title: the headers and the labels of its settings.
+const T kGeneralTexts[] = { T::SetGeneralSubtitle, T::LanguageHeader, T::LanguageLabel, T::SetInterface,
+                            T::SetShowToolbar, T::SetHomePage, T::SetOnlineStatus, T::SetHistory,
+                            T::SetHistoryLimit, T::SetClearHistory };
+const T kAppearanceTexts[] = { T::SetAppearanceSubtitle, T::SetTheme, T::SetThemeAuto, T::SetThemeLight,
+                               T::SetThemeDark, T::SetCustomize, T::SetShowThemeButton,
+                               T::SetShowConnectionOptions, T::HomeMenuShowFavorites, T::HomeMenuShowRecent,
+                               T::HomeMenuShowStatusBar, T::HomeMenuShowSideFavorites,
+                               T::HomeMenuShowSideRecent, T::HomeMenuShowSideListening };
+const T kConnectionTexts[] = { T::SetConnectionSubtitle, T::OptEncoding, T::OptPreferredEncoding,
+                               T::OptEightBit, T::OptCompression, T::OptJpeg, T::OptCopyRect, T::OptSession,
+                               T::OptShared, T::OptFullScreen, T::OptDeiconify, T::OptRemoteCursor,
+                               T::OptTrackCursor, T::OptRemoteDraws, T::OptNoRemoteCursor, T::OptLocalCursor,
+                               T::OptNormalDot, T::OptSmallDot, T::OptArrow, T::OptNoLocalCursor };
+const T kDisplayTexts[] = { T::SetDisplaySubtitle, T::SetRenderer, T::SetRendererGdi, T::SetRendererAuto,
+                            T::SetRendererGpu, T::SetScaling };
+const T kInputTexts[] = { T::SetInputSubtitle, T::OptRestrictions, T::OptViewOnly, T::OptNoClipboard,
+                          T::SetFileTransfer, T::SetFtAsk, T::SetFtAllow, T::SetFtNever, T::OptMouse,
+                          T::OptSwapMouse, T::SetLocalShortcuts, T::SetLocalKeys, T::SetAddKey,
+                          T::SetClearKeys };
+const T kUpdatesTexts[] = { T::SetUpdatesSubtitle, T::SetThisVersion, T::SetInstalledVersion, T::SetChannel,
+                            T::SetLastCheck, T::SetCheckNow, T::SetOpenReleases, T::SetChecks,
+                            T::SetAutoCheck, T::SetPrereleases };
+const T kAdvancedTexts[] = { T::SetAdvancedSubtitle, T::SetListeningMode, T::SetListenPort, T::SetLogging,
+                             T::SetLogLevel, T::SetLogFile, T::SetLocateLog };
+const T kAboutTexts[] = { T::SetAboutSubtitle, T::SetVersion, T::SetBasedOn, T::SetLicense, T::SetProject,
+                          T::SetWebSite, T::SetGplLicense, T::SetThirdParty };
 
 // Controls of the sections that have no resource ID (0x5F00 and above are
 // not used by the resources).
@@ -641,12 +673,16 @@ private:
 
 // ------------------------------------------------------------------- General
 
+// General, and Advanced (advanced: the listening port and logging). Both
+// share the handling of their controls; a control a section does not have
+// is never found (SettingsForm::control() returns 0).
 class GeneralSection : public SettingsSection
 {
 public:
-  explicit GeneralSection(SettingsActions *actions)
+  GeneralSection(SettingsActions *actions, bool advanced)
   : m_form(0),
-    m_actions(actions)
+    m_actions(actions),
+    m_advanced(advanced)
   {
   }
 
@@ -654,6 +690,21 @@ public:
   {
     m_form = form;
     ViewerConfig *config = ViewerConfig::getInstance();
+    if (m_advanced) {
+      form->setHeading(SettingsSections::title(SETTINGS_ADVANCED), tr(T::SetAdvancedSubtitle));
+      form->header(tr(T::SetListeningMode));
+      form->note(tr(T::SetListeningNote));
+      setNumber(form->numberField(CTL_LISTEN_PORT, tr(T::SetListenPort), 1, 65535),
+                config->getListenPort());
+      form->header(tr(T::SetLogging));
+      form->note(tr(T::SetLoggingNote));
+      setNumber(form->numberField(CTL_LOG_LEVEL, tr(T::SetLogLevel), 0, 9),
+                config->getLogLevel());
+      SetWindowTextW(form->textField(CTL_LOG_FILE, tr(T::SetLogFile)), logFileName().c_str());
+      form->button(CTL_LOCATE_LOG, tr(T::SetLocateLog), true);
+      updateLocate();
+      return;
+    }
     form->setHeading(SettingsSections::title(SETTINGS_GENERAL), tr(T::SetGeneralSubtitle));
     // The language of the interface (FarSightVNC's own key).
     form->header(tr(T::LanguageHeader));
@@ -665,6 +716,7 @@ public:
     SendMessage(language, CB_SETCURSEL, static_cast<WPARAM>(UiLanguage::loadSetting()), 0);
     form->note(tr(T::LanguageNote));
     form->header(tr(T::SetInterface));
+    form->note(tr(T::SetInterfaceNote));
     check(form->checkBox(CTL_SHOW_TOOLBAR, tr(T::SetShowToolbar)),
           config->isToolbarShown());
     form->header(tr(T::SetHomePage));
@@ -676,15 +728,6 @@ public:
               config->getHistoryLimit());
     form->button(CTL_CLEAR_HISTORY, tr(T::SetClearHistory), true);
     form->note(tr(T::SetClearHistoryNote));
-    form->header(tr(T::SetListeningMode));
-    setNumber(form->numberField(CTL_LISTEN_PORT, tr(T::SetListenPort), 1, 65535),
-              config->getListenPort());
-    form->header(tr(T::SetLogging));
-    setNumber(form->numberField(CTL_LOG_LEVEL, tr(T::SetLogLevel), 0, 9),
-              config->getLogLevel());
-    SetWindowTextW(form->textField(CTL_LOG_FILE, tr(T::SetLogFile)), logFileName().c_str());
-    form->button(CTL_LOCATE_LOG, tr(T::SetLocateLog), true);
-    updateLocate();
   }
 
   virtual void onCommand(UINT controlId, UINT notification)
@@ -748,27 +791,33 @@ public:
     bool modified = false;
     int value;
     HWND field = m_form->control(CTL_HISTORY_LIMIT);
-    if (getNumber(field, &value) && value != config->getHistoryLimit()) {
-      int oldLimit = config->getHistoryLimit();
-      config->setHistoryLimit(value);
-      if (config->getHistoryLimit() < oldLimit) {
-        config->getConnectionHistory()->truncate();
+    if (field != 0) {
+      if (getNumber(field, &value) && value != config->getHistoryLimit()) {
+        int oldLimit = config->getHistoryLimit();
+        config->setHistoryLimit(value);
+        if (config->getHistoryLimit() < oldLimit) {
+          config->getConnectionHistory()->truncate();
+        }
+        modified = true;
       }
-      modified = true;
+      setNumber(field, config->getHistoryLimit());
     }
-    setNumber(field, config->getHistoryLimit());
     field = m_form->control(CTL_LISTEN_PORT);
-    if (getNumber(field, &value) && value >= 1 && value != config->getListenPort()) {
-      config->setListenPort(value);
-      modified = true;
+    if (field != 0) {
+      if (getNumber(field, &value) && value >= 1 && value != config->getListenPort()) {
+        config->setListenPort(value);
+        modified = true;
+      }
+      setNumber(field, config->getListenPort());
     }
-    setNumber(field, config->getListenPort());
     field = m_form->control(CTL_LOG_LEVEL);
-    if (getNumber(field, &value) && value != config->getLogLevel()) {
-      config->setLogLevel(value);
-      modified = true;
+    if (field != 0) {
+      if (getNumber(field, &value) && value != config->getLogLevel()) {
+        config->setLogLevel(value);
+        modified = true;
+      }
+      setNumber(field, config->getLogLevel());
     }
-    setNumber(field, config->getLogLevel());
     if (modified) {
       changed();
     }
@@ -814,6 +863,7 @@ private:
 
   SettingsForm *m_form;
   SettingsActions *m_actions;
+  bool m_advanced;
 };
 
 // ------------------------------------------------------------------- Updates
@@ -1000,6 +1050,52 @@ wchar_t SettingsSections::glyph(SettingsSectionId section)
   return section < SETTINGS_SECTION_COUNT ? kSections[section].glyph : 0;
 }
 
+int SettingsSections::icon(SettingsSectionId section)
+{
+  return section < SETTINGS_SECTION_COUNT ? kSections[section].icon : 0;
+}
+
+std::vector<std::wstring> SettingsSections::searchTexts(SettingsSectionId section)
+{
+  std::vector<std::wstring> texts;
+  if (section >= SETTINGS_SECTION_COUNT) {
+    return texts;
+  }
+  texts.push_back(tr(kSections[section].title));
+  auto add = [&texts](const T *list, size_t count) {
+    for (size_t i = 0; i < count; i++) {
+      texts.push_back(tr(list[i]));
+    }
+  };
+  switch (section) {
+  case SETTINGS_GENERAL:
+    add(kGeneralTexts, sizeof(kGeneralTexts) / sizeof(kGeneralTexts[0]));
+    break;
+  case SETTINGS_APPEARANCE:
+    add(kAppearanceTexts, sizeof(kAppearanceTexts) / sizeof(kAppearanceTexts[0]));
+    break;
+  case SETTINGS_CONNECTION:
+    add(kConnectionTexts, sizeof(kConnectionTexts) / sizeof(kConnectionTexts[0]));
+    break;
+  case SETTINGS_DISPLAY:
+    add(kDisplayTexts, sizeof(kDisplayTexts) / sizeof(kDisplayTexts[0]));
+    break;
+  case SETTINGS_INPUT:
+    add(kInputTexts, sizeof(kInputTexts) / sizeof(kInputTexts[0]));
+    break;
+  case SETTINGS_UPDATES:
+    add(kUpdatesTexts, sizeof(kUpdatesTexts) / sizeof(kUpdatesTexts[0]));
+    break;
+  case SETTINGS_ADVANCED:
+    add(kAdvancedTexts, sizeof(kAdvancedTexts) / sizeof(kAdvancedTexts[0]));
+    break;
+  default:
+    add(kAboutTexts, sizeof(kAboutTexts) / sizeof(kAboutTexts[0]));
+    break;
+  }
+  return texts;
+}
+
 std::unique_ptr<SettingsSection> SettingsSections::create(SettingsSectionId section,
                                                           ConnectionConfig *defaults,
                                                           SettingsActions *actions)
@@ -1013,7 +1109,9 @@ std::unique_ptr<SettingsSection> SettingsSections::create(SettingsSectionId sect
   case SETTINGS_DISPLAY:
     return std::unique_ptr<SettingsSection>(new DisplaySection());
   case SETTINGS_GENERAL:
-    return std::unique_ptr<SettingsSection>(new GeneralSection(actions));
+    return std::unique_ptr<SettingsSection>(new GeneralSection(actions, false));
+  case SETTINGS_ADVANCED:
+    return std::unique_ptr<SettingsSection>(new GeneralSection(actions, true));
   case SETTINGS_UPDATES:
     return std::unique_ptr<SettingsSection>(new UpdatesSection(actions));
   default:

@@ -41,6 +41,7 @@ add_executable(tvnviewer WIN32
   shell/NameLookup.cpp
   shell/PasswordPanel.cpp
   shell/SessionStatusPanel.cpp
+  shell/ChatDrawer.cpp
   shell/OptionsDrawer.cpp
   shell/ConnectionOptionsView.cpp
   shell/ConnectionOptionRows.cpp

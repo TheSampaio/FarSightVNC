@@ -22,9 +22,12 @@
 // the Home table, the "Last Connected" text and the table geometry, plus the
 // Favorites card grid at the widths of the reference window
 // (viewer/shell/HomeLayout.h). No window is created.
+// Modified for FarSightVNC on 2026-12-30: what a new user's Home shows
+// (ShellPreferences::showByDefault()).
 
 #include "viewer/shell/HomeLayout.h"
 #include "viewer/shell/HomeLists.h"
+#include "viewer/shell/ShellPreferences.h"
 
 using namespace fsv::shell;
 
@@ -262,6 +265,36 @@ void testFavoriteGrid(void (*check)(bool, const char *))
         "a fourth favorite starts a second row");
 }
 
+void testHomeDefaults(void (*check)(bool, const char *))
+{
+  using ShellPreferences::HomePart;
+  using ShellPreferences::showByDefault;
+  check(!showByDefault(HomePart::Favorites) && !showByDefault(HomePart::Recent),
+        "a new user's Home hides the Favorites and Recent sections");
+  check(!showByDefault(HomePart::StatusBar), "a new user's Home hides the status bar");
+  check(!ShellPreferences::kShowConnectionOptionsByDefault, "a new user's Home hides the Connection options row");
+  check(showByDefault(HomePart::SideFavorites) && showByDefault(HomePart::SideRecent) &&
+          showByDefault(HomePart::SideListening),
+        "the side panel entries stay by default");
+  check(ShellPreferences::kShowThemeButtonByDefault, "the theme button stays by default");
+}
+
+void testHomeSections(void (*check)(bool, const char *))
+{
+  HomeSections layout = homeSections(true, false, false, 3, 9);
+  check(layout.favorites && !layout.recent, "without search text Home shows the sections the user chose");
+  HomeSections none = homeSections(false, false, false, 3, 9);
+  check(!none.favorites && !none.recent, "without search text and sections, only the address field");
+  HomeSections both = homeSections(false, false, true, 2, 4);
+  check(both.favorites && both.recent, "search text shows the results of both lists even when they are hidden");
+  HomeSections recentOnly = homeSections(false, false, true, 0, 4);
+  check(!recentOnly.favorites && recentOnly.recent, "a hidden section without matches stays hidden");
+  HomeSections nothing = homeSections(false, false, true, 0, 0);
+  check(nothing.favorites && !nothing.recent, "no match at all: the Favorites section says so");
+  HomeSections kept = homeSections(true, true, true, 0, 0);
+  check(kept.favorites && kept.recent, "sections the user shows stay while searching");
+}
+
 }
 
 // Called by main() of FavoritesTest.cpp with its check().
@@ -274,4 +307,6 @@ void testHomeLists(void (*check)(bool, const char *))
   testLastConnectedText(check);
   testTableGeometry(check);
   testFavoriteGrid(check);
+  testHomeDefaults(check);
+  testHomeSections(check);
 }

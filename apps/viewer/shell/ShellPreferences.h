@@ -19,6 +19,8 @@
 // Added for FarSightVNC on 2026-12-24: what the user chose to show in the
 // title bar and on the Home page.
 // Modified for FarSightVNC on 2026-12-28: the parts of Home that can be hidden (HomePart).
+// Modified for FarSightVNC on 2026-12-30: the sections of Home, its status bar and the
+// Connection options row are hidden until the user shows them (showByDefault()).
 //
 
 #ifndef _SHELL_PREFERENCES_H_
@@ -35,7 +37,7 @@
 
 // Parts of the window the user can hide (right click on the title bar or on
 // the connect area of Home, or Settings > Appearance), stored as REG_DWORD
-// values (1 shown, 0 hidden; absent: shown) under
+// values (1 shown, 0 hidden; absent: the default of showByDefault()) under
 // HKCU\Software\FarSightVNC\Viewer, never in the TightVNC key:
 //  - ShowThemeButton: the sun/moon button of the title bar;
 //  - ShowConnectionOptions: the "Connection options" row of Home;
@@ -55,7 +57,7 @@ void setShowThemeButton(bool show);
 bool showConnectionOptions();
 void setShowConnectionOptions(bool show);
 
-// Parts of the Home page that can be hidden; all are shown by default.
+// Parts of the Home page that can be hidden.
 enum class HomePart
 {
   Favorites,
@@ -66,6 +68,18 @@ enum class HomePart
   SideListening,
   Count
 };
+
+// What a user who never chose sees: a clean Home, the address field alone
+// (its search still shows the favorites and the recent computers), so the
+// Favorites and Recent sections, the status bar and the Connection options
+// row are hidden; the side panel entries and the theme button are shown. A
+// stored value always wins.
+inline bool showByDefault(HomePart part)
+{
+  return part != HomePart::Favorites && part != HomePart::Recent && part != HomePart::StatusBar;
+}
+const bool kShowConnectionOptionsByDefault = false;
+const bool kShowThemeButtonByDefault = true;
 
 bool showHomePart(HomePart part);
 void setShowHomePart(HomePart part, bool show);

@@ -5,6 +5,8 @@ add_library(viewer-core STATIC
   CapsContainer.cpp
   ClipboardFilesCapability.cpp
   InputControlCapability.cpp
+  ChatCapability.cpp
+  PrivacyCapability.cpp
   ClipboardFilesHandshake.cpp
   CoreEventsAdapter.cpp
   CursorPainter.cpp

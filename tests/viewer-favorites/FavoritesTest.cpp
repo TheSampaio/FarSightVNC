@@ -85,8 +85,11 @@ void testReconnectPromptState(void (*check)(bool, const char *));
 void testUiText(void (*check)(bool, const char *));
 void testLatencyDisplay(void (*check)(bool, const char *));
 void testTabPins(void (*check)(bool, const char *));
-void testPinnedHomeInvariant(void (*check)(bool, const char *));
 void testFavoriteOrder(void (*check)(bool, const char *));
+// ListPagingTest.cpp.
+void testListPaging(void (*check)(bool, const char *));
+// SettingsSearchTest.cpp.
+void testSettingsSearch(void (*check)(bool, const char *));
 
 namespace {
 
@@ -371,7 +374,6 @@ int main()
   testTabModel(check);
   testTabOrder(check);
   testTabPins(check);
-  testPinnedHomeInvariant(check);
   testFavoriteOrder(check);
   testTabStripLayout(check);
   testFrameGeometry(check);
@@ -391,6 +393,8 @@ int main()
   testLatencyDisplay(check);
   testFileTransferText(check);
   testTabGroups(check);
+  testListPaging(check);
+  testSettingsSearch(check);
   printf("viewer-favorites-test: %d passed, %d failed\n", g_passed, g_failed);
   return g_failed == 0 ? 0 : 1;
 }

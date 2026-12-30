@@ -1,6 +1,7 @@
 # rfb-sconn: static library, ported from rfb-sconn.vcxproj (no PCH, like the project).
 add_library(rfb-sconn STATIC
   CapContainer.cpp
+  ChatExchange.cpp
   ClientInputHandler.cpp
   ClipboardExchange.cpp
   ClipboardFilesExchange.cpp
@@ -9,6 +10,7 @@ add_library(rfb-sconn STATIC
   Encoder.cpp
   EncoderStore.cpp
   InputControlExchange.cpp
+  PrivacyExchange.cpp
   HextileEncoder.cpp
   JpegCompressor.cpp
   JpegEncoder.cpp

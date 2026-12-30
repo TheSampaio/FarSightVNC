@@ -1,9 +1,9 @@
-FarSightVNC Viewer v1.13.0
+FarSightVNC Viewer v1.14.0
 =========================
 
 Cliente VNC para Windows baseado no TightVNC Viewer 2.8.90.
 Licença: GNU GPL versão 2 ou posterior (ver LICENSE.txt).
-Data: 2026-12-29 - branch develop.
+Data: 2026-12-30 - branch develop.
 
 
 Favoritos fixos na Home, captura de atalhos locais e botão para liberar o
@@ -14,7 +14,7 @@ Correções de segurança na transferência de arquivos e um interruptor
 para ela (v1.4.0a). Abas no estilo navegador e o visual novo em todas as
 janelas, inclusive a de senha (v1.5.0a). Janela única com a identidade do
 FarSightVNC, nova tela inicial e painéis dentro da janela (v1.6.0a). Tudo
-das versões anteriores continua aqui. Ver O QUE MUDOU NA v1.13.0 abaixo.
+das versões anteriores continua aqui. Ver O QUE MUDOU NA v1.14.0 abaixo.
 
 
 *** MUDANÇA INCOMPATÍVEL na v1.0.0a (continua valendo) ***
@@ -47,6 +47,12 @@ COMPATIBILIDADE
 Funciona com os servidores TightVNC existentes sem nenhuma mudança no
 servidor. O protocolo, a autenticação, as codificações, os arquivos .vnc e
 as configurações salvas no registro continuam iguais.
+
+O chat, o modo privacidade (tela preta), "Bloquear teclado e mouse do
+usuário remoto", o aviso de usuário local e a colagem de arquivos por
+Ctrl+V só funcionam quando o computador remoto roda o servidor FarSight.
+Com um servidor TightVNC os botões deles não aparecem e o viewer envia
+exatamente o que enviava antes.
 
 
 ATUALIZAÇÕES (novo na v1.0.0a)
@@ -92,6 +98,58 @@ pode ignorá-lo e manter os arquivos onde estão.
   como está.
 
 
+O QUE MUDOU NA v1.14.0
+----------------------
+- Fechar a janela voltou a funcionar. Na v1.13.0 o botão X, o Alt+F4 e a
+  barra de tarefas deixavam a janela aberta e o programa rodando, porque a
+  Home fixada se recusava a fechar.
+- As abas funcionam como num navegador e a Home fixada acabou. A janela
+  começa com uma aba Home. "+" e Ctrl+T abrem uma nova aba Home no fim.
+  Conectar a partir de uma aba Home transforma essa aba na sessão. Fechar a
+  única aba de uma sessão faz ela voltar a ser Home, fechar a última aba
+  Home fecha a janela, e fechar a última janela encerra o programa. Uma aba
+  arrastada para uma janela nova leva só ela. "Mover para nova janela" fica
+  cinza para a única aba de uma janela.
+- Home limpa. Até você mudar, a Home mostra só o campo de endereço:
+  Favoritos, Conexões recentes, a barra de status e a linha "Opções de
+  conexão" ficam desligados (ligue com o botão direito na Home, ou em
+  Configurações > Aparência > Personalizar). Uma escolha que você já fez
+  continua valendo.
+- Digitar no campo de endereço sempre lista os favoritos e os computadores
+  recentes que combinam, mesmo com essas seções escondidas.
+- Listas longas vêm em páginas: 24 cartões de favoritos ou 25 linhas de
+  recentes por página, com uma barra de páginas embaixo.
+- Configurações no estilo do Windows 10: Geral, Aparência, Conexão, Tela,
+  Entrada, Atualizações, Avançado (porta do modo de escuta e logs, que
+  saíram de Geral) e Sobre, uma caixa "Buscar configuração" e
+  interruptores no lugar das caixas de seleção. As configurações continuam
+  salvas do mesmo jeito.
+- Todo botão da barra da sessão e da barra de tela cheia tem uma dica que
+  diz o que ele faz.
+- Só com o servidor FarSight no computador remoto (nada disso aparece com
+  um servidor TightVNC):
+  - Chat. O botão Chat (um balão de conversa) abre um painel de chat à
+    direita da sessão: mensagens com quem enviou e a hora, uma caixa para
+    digitar, Enter envia. No computador remoto aparece uma janelinha de
+    chat por cima das outras janelas, em português ou inglês e clara ou
+    escura como o Windows de lá, e o usuário pode responder. Uma mensagem
+    que chega com o painel fechado põe um contador vermelho no botão e um
+    ponto na aba. Nada é salvo: o chat é apagado quando a sessão termina.
+    Sessões somente de visualização também podem conversar.
+  - Modo privacidade. O olho riscado apaga os monitores do computador
+    remoto, com a mensagem "Este computador está em atendimento remoto",
+    enquanto você continua vendo a área de trabalho de verdade. O teclado
+    e o mouse de lá ficam bloqueados ao mesmo tempo. Ele termina quando
+    você clica de novo no botão, quando a conexão termina, ou 15 segundos
+    depois que o viewer para de renová-lo. Precisa do Windows 10 versão
+    2004 ou mais novo no computador remoto; quando não dá para usar, o
+    viewer diz o motivo. O Ctrl+Alt+Del continua funcionando lá (o Windows
+    não deixa nenhum programa bloqueá-lo).
+  - "Bloquear teclado e mouse do usuário remoto": o botão do cadeado agora
+    diz isso, e o menu "..." também tem esse comando, junto com Chat e
+    Modo privacidade.
+
+
 O QUE MUDOU NA v1.13.0
 ----------------------
 - Ctrl+C e Ctrl+V voltaram a funcionar o tempo todo. A causa: a janela da
@@ -108,6 +166,7 @@ O QUE MUDOU NA v1.13.0
   aba" (uma Home comum, que fecha) depois das sessões, e conectar a partir
   dela transforma essa aba na sessão. Uma janela aberta pela linha de
   comando ou por um arquivo .vnc também ganha a sua Home atrás da sessão.
+  (Substituído na v1.14.0: as abas agora funcionam como num navegador.)
 - Personalizar a Home: com o botão direito na Home, ou em Configurações >
   Aparência > Personalizar, dá para esconder Favoritos, Conexões
   recentes, a barra de status e as entradas Favoritos, Recentes e Modo de
@@ -139,6 +198,7 @@ O QUE MUDOU NA v1.13.0
   sessão não reconecta: a conexão, a área de transferência e o teclado
   continuam. "Juntar esta janela com" leva todas as abas para outra
   janela; a Home que sobra é removida e a janela de destino mantém a sua.
+  (Desde a v1.14.0 a janela nova fica só com a aba movida, sem Home.)
 - Grupos de abas. No menu da aba: "Adicionar a um novo grupo",
   "Adicionar ao grupo" e "Remover do grupo". O grupo tem nome e cor.
   Clique no rótulo do grupo para recolher ou expandir; com o botão

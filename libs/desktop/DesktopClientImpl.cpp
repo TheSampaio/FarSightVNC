@@ -30,6 +30,7 @@
 #include "SasUserInput.h"
 #include "WindowsUserInput.h"
 #include "DesktopConfigLocal.h"
+#include "rfb/MsgDefs.h"
 
 DesktopClientImpl::DesktopClientImpl(ClipboardListener *extClipListener,
                        UpdateSendingListener *extUpdSendingListener,
@@ -45,6 +46,8 @@ DesktopClientImpl::DesktopClientImpl(ClipboardListener *extClipListener,
   m_userInputClient(0),
   m_deskConf(0),
   m_viewerLock(false),
+  m_assistClient(0),
+  m_privacyOn(false),
   m_gateKicker(0),
   m_log(log)
 {
@@ -85,6 +88,8 @@ DesktopClientImpl::DesktopClientImpl(ClipboardListener *extClipListener,
     m_deskConf = new DesktopConfigClient(m_clToSrvGate);
     m_log->debug(_T("DesktopClientImpl: Initializing GateKicker..."));
     m_gateKicker = new GateKicker(m_clToSrvGate);
+    m_log->debug(_T("DesktopClientImpl: Initializing AssistClient..."));
+    m_assistClient = new AssistClient(m_clToSrvGate, m_dispatcher, this, m_log);
     // Start dispatcher after handler registrations
     m_log->debug(_T("DesktopClientImpl: Resuming DesktopSrvDispatcher"));
     m_dispatcher->resume();
@@ -122,6 +127,7 @@ void DesktopClientImpl::freeResource()
   if (m_dispatcher) delete m_dispatcher;
 
   if (m_gateKicker) delete m_gateKicker;
+  if (m_assistClient) delete m_assistClient;
   if (m_updateHandler) delete m_updateHandler;
   if (m_deskConf) delete m_deskConf;
   if (m_userInput) delete m_userInput;
@@ -169,6 +175,13 @@ void DesktopClientImpl::onReconnect(Channel *newChannelTo, Channel *newChannelFr
       m_deskConf->setViewerLock(&gate, true);
     }
   }
+  // A new desktop server starts without the black screen.
+  if (m_assistClient != 0 && m_privacyOn) {
+    unsigned char result = m_assistClient->setPrivacy(&gate, true);
+    if (result != PrivacyDefs::PRIVACY_ANSWER) {
+      m_log->error(_T("The new desktop server refused privacy mode (%d)"), (int)result);
+    }
+  }
   if (m_updateHandler) {
     m_log->info(_T("try update remote UpdateHandler from the ")
               _T("DesktopClientImpl::onReconnect() function"));
@@ -212,6 +225,23 @@ void DesktopClientImpl::applyLocalInputLock(bool locked)
 {
   m_viewerLock = locked;
   m_deskConf->setViewerLock(m_clToSrvGate, locked);
+}
+
+void DesktopClientImpl::applyChatShow(const StringStorage *text)
+{
+  m_assistClient->showChat(text);
+}
+
+void DesktopClientImpl::applyChatReset()
+{
+  m_assistClient->resetChat();
+}
+
+unsigned char DesktopClientImpl::applyPrivacy(bool on)
+{
+  unsigned char result = m_assistClient->setPrivacy(m_clToSrvGate, on);
+  m_privacyOn = on && result == PrivacyDefs::PRIVACY_ANSWER;
+  return result;
 }
 
 void DesktopClientImpl::applyNewConfiguration()
