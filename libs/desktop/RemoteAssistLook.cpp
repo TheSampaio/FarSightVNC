@@ -25,6 +25,8 @@
 #include "util/Exception.h"
 #include "win-system/WTS.h"
 
+#include <string>
+
 namespace {
 
 struct TextPair
@@ -115,6 +117,17 @@ RemoteAssistLook RemoteAssistLook::read(LogWriter *log)
   }
   if (!done) {
     readFrom(HKEY_CURRENT_USER, &look, &languageFound);
+  }
+  // FARSIGHT_ASSIST_LOOK forces the look of the windows ("dark", "light",
+  // "pt", "en", comma separated) for the screenshot tests of the windows.
+  wchar_t forced[64];
+  DWORD forcedLength = GetEnvironmentVariableW(L"FARSIGHT_ASSIST_LOOK", forced, 64);
+  if (forcedLength > 0 && forcedLength < 64) {
+    std::wstring value(forced);
+    if (value.find(L"dark") != std::wstring::npos) look.dark = true;
+    if (value.find(L"light") != std::wstring::npos) look.dark = false;
+    if (value.find(L"pt") != std::wstring::npos) look.portuguese = true;
+    if (value.find(L"en") != std::wstring::npos) look.portuguese = false;
   }
   log->info(_T("Remote assist windows: %s theme, %s"), look.dark ? _T("dark") : _T("light"),
             look.portuguese ? _T("Portuguese") : _T("English"));
