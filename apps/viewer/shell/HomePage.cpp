@@ -168,6 +168,12 @@ const float kSeeAllSize = 15.0f;
 const float kListGap = 18.0f;
 const float kRecentGap = 32.0f;
 const float kTableGap = 12.0f;
+// The page bar under the cards or the table.
+const float kPagerGap = 16.0f;
+const float kPagerHeight = 36.0f;
+const float kPagerButton = 34.0f;
+const float kPagerSpacing = 4.0f;
+const float kPagerTextSize = 13.0f;
 // Favorite cards (their size is in HomeLayout.h).
 const float kCardRadius = 12.0f;
 const float kCardPadding = 20.0f;
@@ -427,6 +433,9 @@ HomePage::HomePage(HWND shell, HomeActions *actions)
   m_recentFilter(fsv::shell::StatusFilter::All),
   m_sort(fsv::shell::defaultSort()),
   m_favoriteSort(fsv::shell::FavoriteSort::Custom),
+  m_rowTotal(0),
+  m_favoritePage(0),
+  m_recentPage(0),
   m_dragCard(-1),
   m_dragging(false),
   m_dropSlot(0),
@@ -1310,6 +1319,19 @@ void HomePage::rebuildLists()
       m_rows.clear();
     }
   }
+  // The Favorites and Recent views show one page of what matches.
+  m_cardsAll = m_cards;
+  m_rowTotal = m_rows.size();
+  if (m_view == VIEW_FAVORITES) {
+    m_favoritePage = clampPage(m_favoritePage, m_cardsAll.size(), kFavoritesPerPage);
+    PageRange range = pageRange(m_favoritePage, m_cardsAll.size(), kFavoritesPerPage);
+    m_cards.assign(m_cardsAll.begin() + range.first, m_cardsAll.begin() + range.first + range.count);
+  } else if (m_view == VIEW_RECENT) {
+    m_recentPage = clampPage(m_recentPage, m_rowTotal, kRecentPerPage);
+    PageRange range = pageRange(m_recentPage, m_rowTotal, kRecentPerPage);
+    std::vector<size_t> page(m_rows.begin() + range.first, m_rows.begin() + range.first + range.count);
+    m_rows.swap(page);
+  }
   if (m_cardFocus >= m_cards.size()) {
     m_cardFocus = m_cards.empty() ? 0 : m_cards.size() - 1;
   }
@@ -1431,6 +1453,9 @@ void HomePage::layout()
   m_field = m_connect = m_options = m_optionsPanel = empty;
   m_favoritesHeader = m_searchBox = m_filter = m_grid = empty;
   m_recentHeader = m_seeAll = m_table = m_sortName = m_sortLast = empty;
+  m_pager = m_pagePrev = m_pageNext = empty;
+  m_pageButtons.clear();
+  m_pageButtonRects.clear();
 
   m_heading = D2D1::RectF(left, kHeadingTop, right, kHeadingTop + kHeadingHeight);
   m_subtitle = D2D1::RectF(left, m_heading.bottom + 2.0f, right,
@@ -1493,7 +1518,12 @@ void HomePage::layout()
                                                          m_columns, fsv::shell::kFavoriteCardHeight,
                                                          fsv::shell::kFavoriteCardGap);
     m_grid = D2D1::RectF(left, y, right, y + gridHeight);
-    y = m_grid.bottom + (showsRecent() ? kRecentGap : 0.0f);
+    y = m_grid.bottom;
+    if (m_view == VIEW_FAVORITES && fsv::shell::pageCount(m_cardsAll.size(), fsv::shell::kFavoritesPerPage) > 1) {
+      layoutPager(left, right, y + kPagerGap, m_cardsAll.size(), fsv::shell::kFavoritesPerPage);
+      y = m_pager.bottom;
+    }
+    y += showsRecent() ? kRecentGap : 0.0f;
   }
 
   // Recent Connections: the header (with See All on Home, the search and the
@@ -1526,6 +1556,10 @@ void HomePage::layout()
                                kSortIcon,
                              headerBottom - 3.0f);
     y = m_table.bottom;
+    if (m_view == VIEW_RECENT && fsv::shell::pageCount(m_rowTotal, fsv::shell::kRecentPerPage) > 1) {
+      layoutPager(left, right, y + kPagerGap, m_rowTotal, fsv::shell::kRecentPerPage);
+      y = m_pager.bottom;
+    }
   }
   m_content = y + kBottomMargin;
 
@@ -1794,7 +1828,14 @@ D2D1_RECT_F HomePage::itemRect(int item) const
     return m_listen;
   case ITEM_VERSION:
     return m_version;
+  case ITEM_PAGE_PREV:
+    return scrolled(m_pagePrev);
+  case ITEM_PAGE_NEXT:
+    return scrolled(m_pageNext);
   default:
+    if (isPageButton(item)) {
+      return scrolled(m_pageButtonRects[item - ITEM_FIRST_PAGE]);
+    }
     if (isCard(item)) {
       return scrolled(cardRect(item - ITEM_FIRST_CARD));
     }
@@ -1834,8 +1875,16 @@ bool HomePage::isFocusable(int item) const
     return m_sidebar.right > 0.0f && !isEmpty(itemRect(item));
   case ITEM_VERSION:
     return !isEmpty(m_version);
+  case ITEM_PAGE_PREV:
+    return !isEmpty(m_pager) && const_cast<HomePage *>(this)->currentPage() > 0;
+  case ITEM_PAGE_NEXT:
+    return !isEmpty(m_pager) &&
+           const_cast<HomePage *>(this)->currentPage() + 1 <
+             fsv::shell::pageCount(m_view == VIEW_RECENT ? m_rowTotal : m_cardsAll.size(),
+                                   m_view == VIEW_RECENT ? fsv::shell::kRecentPerPage
+                                                         : fsv::shell::kFavoritesPerPage);
   default:
-    return isCard(item) || isRow(item);
+    return isCard(item) || isRow(item) || isPageButton(item);
   }
 }
 
@@ -1865,6 +1914,20 @@ int HomePage::hitTest(LPARAM lParam, int *part) const
     }
   }
   float contentY = y - m_viewport.top + m_scroll;
+  if (contains(m_pager, x, contentY)) {
+    if (isFocusable(ITEM_PAGE_PREV) && contains(m_pagePrev, x, contentY)) {
+      return ITEM_PAGE_PREV;
+    }
+    if (isFocusable(ITEM_PAGE_NEXT) && contains(m_pageNext, x, contentY)) {
+      return ITEM_PAGE_NEXT;
+    }
+    for (size_t i = 0; i < m_pageButtonRects.size(); i++) {
+      if (isPageButton(ITEM_FIRST_PAGE + static_cast<int>(i)) && contains(m_pageButtonRects[i], x, contentY)) {
+        return ITEM_FIRST_PAGE + static_cast<int>(i);
+      }
+    }
+    return ITEM_NONE;
+  }
   if (contains(m_grid, x, contentY)) {
     int index = fsv::shell::gridCardAt(x - m_grid.left, contentY - m_grid.top,
                                        static_cast<int>(m_cards.size()), m_columns, m_cardWidth,
@@ -1956,8 +2019,24 @@ void HomePage::moveFocus(bool forward)
       stops.push_back(ITEM_FILTER);
     }
   }
+  // The page bar follows the cards or the table it pages.
+  std::vector<int> pager;
+  if (isFocusable(ITEM_PAGE_PREV)) {
+    pager.push_back(ITEM_PAGE_PREV);
+  }
+  for (size_t i = 0; i < m_pageButtons.size(); i++) {
+    if (isPageButton(ITEM_FIRST_PAGE + static_cast<int>(i))) {
+      pager.push_back(ITEM_FIRST_PAGE + static_cast<int>(i));
+    }
+  }
+  if (isFocusable(ITEM_PAGE_NEXT)) {
+    pager.push_back(ITEM_PAGE_NEXT);
+  }
   if (!m_cards.empty()) {
     stops.push_back(ITEM_FIRST_CARD + static_cast<int>(m_cardFocus));
+  }
+  if (m_view == VIEW_FAVORITES) {
+    stops.insert(stops.end(), pager.begin(), pager.end());
   }
   if (isFocusable(ITEM_SEE_ALL)) {
     stops.push_back(ITEM_SEE_ALL);
@@ -1976,6 +2055,9 @@ void HomePage::moveFocus(bool forward)
   }
   if (!m_rows.empty()) {
     stops.push_back(ITEM_FIRST_ROW + static_cast<int>(m_rowFocus));
+  }
+  if (m_view == VIEW_RECENT) {
+    stops.insert(stops.end(), pager.begin(), pager.end());
   }
   for (int item = ITEM_NAV_HOME; item <= ITEM_VERSION; item++) {
     if (isFocusable(item)) {
@@ -2078,8 +2160,14 @@ void HomePage::ensureVisible(int item)
   case ITEM_SORT_LAST:
     ensureContentVisible(m_sortName);
     return;
+  case ITEM_PAGE_PREV:
+  case ITEM_PAGE_NEXT:
+    ensureContentVisible(m_pager);
+    return;
   default:
-    if (isCard(item)) {
+    if (isPageButton(item)) {
+      ensureContentVisible(m_pager);
+    } else if (isCard(item)) {
       ensureContentVisible(cardRect(item - ITEM_FIRST_CARD));
     } else if (isRow(item)) {
       ensureContentVisible(rowRect(item - ITEM_FIRST_ROW));
@@ -2137,6 +2225,8 @@ void HomePage::activate(int item)
   case ITEM_SORT_LAST:
     m_sort = fsv::shell::clickSort(m_sort, item == ITEM_SORT_NAME ? fsv::shell::SortColumn::Name
                                                                   : fsv::shell::SortColumn::LastConnected);
+    // A new order starts on its first page.
+    m_recentPage = 0;
     rebuildLists();
     layout();
     break;
@@ -2160,8 +2250,22 @@ void HomePage::activate(int item)
     // The shell takes lParam - 1 as the section to open.
     PostMessage(m_shell, WM_COMMAND, IDS_TB_CONFIGURATION, SETTINGS_UPDATES + 1);
     break;
+  case ITEM_PAGE_PREV:
+    if (currentPage() > 0) {
+      setPage(currentPage() - 1);
+    }
+    break;
+  case ITEM_PAGE_NEXT:
+    if (isFocusable(ITEM_PAGE_NEXT)) {
+      setPage(currentPage() + 1);
+    }
+    break;
   default:
   {
+    if (isPageButton(item)) {
+      setPage(m_pageButtons[item - ITEM_FIRST_PAGE]);
+      break;
+    }
     const HostRow *row = hostOf(item);
     if (row != 0) {
       std::wstring host = row->host;
@@ -2369,7 +2473,11 @@ void HomePage::applyPreferences()
     endDrag(false);
   }
   m_favoriteOrder = ShellPreferences::loadFavoriteOrder();
-  m_favoriteSort = ShellPreferences::favoriteSort();
+  fsv::shell::FavoriteSort sort = ShellPreferences::favoriteSort();
+  if (sort != m_favoriteSort) {
+    m_favoritePage = 0;
+  }
+  m_favoriteSort = sort;
   if ((m_view == VIEW_FAVORITES && !shown(ShellPreferences::HomePart::SideFavorites)) ||
       (m_view == VIEW_RECENT && !shown(ShellPreferences::HomePart::SideRecent))) {
     showView(VIEW_HOME, false);
@@ -2681,8 +2789,147 @@ void HomePage::showFilterMenu()
                    : command == MENU_FILTER_OFFLINE ? StatusFilter::Offline : StatusFilter::All;
   m_cardFocus = 0;
   m_rowFocus = 0;
+  // The filter applies to the whole list: its first page.
+  currentPage() = 0;
   rebuildLists();
   layout();
+}
+
+size_t &HomePage::currentPage()
+{
+  return m_view == VIEW_RECENT ? m_recentPage : m_favoritePage;
+}
+
+size_t HomePage::pageFirst() const
+{
+  return m_view == VIEW_FAVORITES ? m_favoritePage * fsv::shell::kFavoritesPerPage : 0;
+}
+
+bool HomePage::isPageButton(int item) const
+{
+  if (item < ITEM_FIRST_PAGE || item >= ITEM_FIRST_CARD) {
+    return false;
+  }
+  size_t index = static_cast<size_t>(item - ITEM_FIRST_PAGE);
+  return index < m_pageButtons.size() && m_pageButtons[index] != fsv::shell::kPageGap;
+}
+
+void HomePage::setPage(size_t page)
+{
+  if (m_view == VIEW_HOME || page == currentPage()) {
+    return;
+  }
+  bool pagerFocused = m_focus == ITEM_PAGE_PREV || m_focus == ITEM_PAGE_NEXT || isPageButton(m_focus);
+  endLabelEdit(true);
+  currentPage() = page;
+  m_cardFocus = 0;
+  m_rowFocus = 0;
+  rebuildLists();
+  layout();
+  if (pagerFocused) {
+    // The keyboard stays on the page bar, on the number of the new page.
+    m_focus = isFocusable(m_focus) && !isPageButton(m_focus) ? m_focus : ITEM_PAGE_PREV;
+    for (size_t i = 0; i < m_pageButtons.size(); i++) {
+      if (m_pageButtons[i] == currentPage()) {
+        m_focus = ITEM_FIRST_PAGE + static_cast<int>(i);
+      }
+    }
+    ensureVisible(m_focus);
+  } else {
+    // The new page from its top.
+    const D2D1_RECT_F &header = m_view == VIEW_RECENT ? m_recentHeader : m_favoritesHeader;
+    scrollTo((std::max)(0.0f, header.top - 16.0f));
+  }
+  updateOnlineStatus(fsv::shell::ProbeTrigger::Shown);
+  invalidate();
+}
+
+void HomePage::layoutPager(float left, float right, float top, size_t total, size_t perPage)
+{
+  using namespace fsv::shell;
+  size_t page = clampPage(currentPage(), total, perPage);
+  size_t pages = pageCount(total, perPage);
+  PageRange range = pageRange(page, total, perPage);
+  wchar_t text[96];
+  swprintf_s(text, tr(T::HomePageRange), static_cast<unsigned>(range.first + 1),
+             static_cast<unsigned>(range.first + range.count), static_cast<unsigned>(total));
+  m_pagerText = text;
+  m_pager = D2D1::RectF(left, top, right, top + kPagerHeight);
+  m_pageButtons = pageButtons(page, pages);
+  // Right aligned: Previous, the numbers, Next.
+  std::vector<float> widths;
+  float width = 2.0f * kPagerButton;
+  for (size_t number : m_pageButtons) {
+    float w = kPagerButton;
+    if (number == kPageGap) {
+      w = 22.0f;
+    } else {
+      std::wstring label = std::to_wstring(number + 1);
+      w = (std::max)(kPagerButton, m_chrome.measureText(label.c_str(), kPagerTextSize) + 18.0f);
+    }
+    widths.push_back(w);
+    width += w;
+  }
+  width += kPagerSpacing * static_cast<float>(m_pageButtons.size() + 1);
+  float x = (std::max)(left, right - width);
+  float buttonTop = top + 1.0f;
+  float buttonBottom = top + kPagerHeight - 1.0f;
+  m_pagePrev = D2D1::RectF(x, buttonTop, x + kPagerButton, buttonBottom);
+  x = m_pagePrev.right + kPagerSpacing;
+  for (size_t i = 0; i < m_pageButtons.size(); i++) {
+    m_pageButtonRects.push_back(D2D1::RectF(x, buttonTop, x + widths[i], buttonBottom));
+    x += widths[i] + kPagerSpacing;
+  }
+  m_pageNext = D2D1::RectF(x, buttonTop, x + kPagerButton, buttonBottom);
+}
+
+void HomePage::paintPager()
+{
+  const ThemeTokens &theme = currentTheme();
+  D2D1_RECT_F bar = scrolled(m_pager);
+  bool focused = GetFocus() == m_hwnd;
+  // "25-48 of 130" at the left, when it does not run into the buttons.
+  D2D1_RECT_F prev = scrolled(m_pagePrev);
+  if (prev.left - bar.left > m_chrome.measureText(m_pagerText.c_str(), kPagerTextSize) + 12.0f) {
+    m_chrome.drawText(m_pagerText.c_str(), D2D1::RectF(bar.left + 2.0f, bar.top, prev.left - 8.0f, bar.bottom),
+                      theme.mutedText, kPagerTextSize);
+  }
+  auto button = [&](int item, const D2D1_RECT_F &rect, bool current, bool enabled) {
+    ThemeColor fill = current ? theme.selected : theme.field;
+    if (enabled && m_pressed == item) {
+      fill = theme.pressed;
+    } else if (enabled && m_hover == item) {
+      fill = current ? theme.selectedHover : theme.hover;
+    }
+    m_chrome.fillRoundRect(rect, kToolRadius, fill);
+    m_chrome.drawRoundRect(inflate(rect, -0.5f), kToolRadius, current ? theme.accent : theme.fieldBorder, 1.0f);
+    if (focused && m_focus == item) {
+      paintFocusRing(rect, kToolRadius);
+    }
+  };
+  bool hasPrev = isFocusable(ITEM_PAGE_PREV);
+  bool hasNext = isFocusable(ITEM_PAGE_NEXT);
+  button(ITEM_PAGE_PREV, prev, false, hasPrev);
+  paintIcon(IDR_LUCIDE_ARROW_LEFT, 0xE72B, centeredIn(prev, 16.0f), hasPrev ? theme.text : theme.mutedText, 14.0f);
+  D2D1_RECT_F next = scrolled(m_pageNext);
+  button(ITEM_PAGE_NEXT, next, false, hasNext);
+  paintIcon(IDR_LUCIDE_ARROW_RIGHT, kGlyphForward, centeredIn(next, 16.0f), hasNext ? theme.text : theme.mutedText,
+            14.0f);
+  for (size_t i = 0; i < m_pageButtons.size(); i++) {
+    D2D1_RECT_F rect = scrolled(m_pageButtonRects[i]);
+    if (m_pageButtons[i] == fsv::shell::kPageGap) {
+      m_chrome.drawText(L"\x2026", rect, theme.mutedText, kPagerTextSize, DWRITE_FONT_WEIGHT_NORMAL,
+                        DWRITE_TEXT_ALIGNMENT_CENTER);
+      continue;
+    }
+    bool current = m_pageButtons[i] == currentPage();
+    int item = ITEM_FIRST_PAGE + static_cast<int>(i);
+    button(item, rect, current, true);
+    std::wstring label = std::to_wstring(m_pageButtons[i] + 1);
+    m_chrome.drawText(label.c_str(), rect, current ? theme.selectedText : theme.text, kPagerTextSize,
+                      current ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_NORMAL,
+                      DWRITE_TEXT_ALIGNMENT_CENTER);
+  }
 }
 
 std::vector<size_t> HomePage::favoriteDisplayOrder() const
@@ -2716,7 +2963,14 @@ bool HomePage::canReorder() const
 
 void HomePage::moveCard(size_t index, size_t slot)
 {
-  if (!canReorder() || index >= m_cards.size()) {
+  // A card of the page moves among the cards of the page (a drop); in the
+  // whole list that is the same place.
+  moveListedCard(pageFirst() + index, pageFirst() + slot);
+}
+
+void HomePage::moveListedCard(size_t index, size_t slot)
+{
+  if (!canReorder() || index >= m_cardsAll.size()) {
     return;
   }
   std::vector<std::wstring> all;
@@ -2724,9 +2978,10 @@ void HomePage::moveCard(size_t index, size_t slot)
   for (size_t i = 0; i < order.size(); i++) {
     all.push_back(m_favoriteHosts[order[i]].orderKey);
   }
+  // Every card that matches, on every page.
   std::vector<std::wstring> shown;
-  for (size_t i = 0; i < m_cards.size(); i++) {
-    shown.push_back(m_favoriteHosts[m_cards[i]].orderKey);
+  for (size_t i = 0; i < m_cardsAll.size(); i++) {
+    shown.push_back(m_favoriteHosts[m_cardsAll[i]].orderKey);
   }
   std::wstring key = shown[index];
   std::vector<std::wstring> next = fsv::shell::moveFavorite(all, shown, index, slot);
@@ -2735,7 +2990,17 @@ void HomePage::moveCard(size_t index, size_t slot)
   }
   m_favoriteOrder = next;
   rebuildLists();
-  // The focus stays on the card that moved.
+  // The page of the card that moved (Alt+arrows across a page edge), and the
+  // focus stays on it.
+  for (size_t i = 0; i < m_cardsAll.size(); i++) {
+    if (m_favoriteHosts[m_cardsAll[i]].orderKey == key) {
+      if (m_view == VIEW_FAVORITES && fsv::shell::pageOf(i, fsv::shell::kFavoritesPerPage) != m_favoritePage) {
+        m_favoritePage = fsv::shell::pageOf(i, fsv::shell::kFavoritesPerPage);
+        rebuildLists();
+      }
+      break;
+    }
+  }
   for (size_t i = 0; i < m_cards.size(); i++) {
     if (m_favoriteHosts[m_cards[i]].orderKey == key) {
       m_cardFocus = i;
@@ -2755,14 +3020,17 @@ void HomePage::moveCard(size_t index, size_t slot)
 
 void HomePage::moveCardBy(size_t index, int dx, int dy)
 {
+  // In the whole list, so a card at the edge of a page goes to the next or
+  // the previous page.
   size_t columns = static_cast<size_t>((std::max)(1, m_columns));
-  size_t slot = fsv::shell::keyboardMoveSlot(index, m_cards.size(), columns, dx, dy);
-  if (slot == index) {
+  size_t listed = pageFirst() + index;
+  size_t slot = fsv::shell::keyboardMoveSlot(listed, m_cardsAll.size(), columns, dx, dy);
+  if (slot == listed) {
     MessageBeep(MB_OK);
     return;
   }
   m_focusCues = true;
-  moveCard(index, slot);
+  moveListedCard(listed, slot);
 }
 
 void HomePage::updateDrag(LPARAM lParam)
@@ -2842,6 +3110,8 @@ void HomePage::onSearchChanged()
   endLabelEdit(true);
   m_cardFocus = 0;
   m_rowFocus = 0;
+  // The search looks at every page: its results start on their first page.
+  currentPage() = 0;
   rebuildLists();
   layout();
 }
@@ -3386,20 +3656,24 @@ void HomePage::paintHome()
     }
   }
   if (!isEmpty(m_favoritesHeader)) {
-    paintSectionHeader(IDR_LUCIDE_STAR, kGlyphFavorite, true, tr(T::HomeFavoritesTitle), m_cards.size(),
+    // Every card that matches, on every page.
+    paintSectionHeader(IDR_LUCIDE_STAR, kGlyphFavorite, true, tr(T::HomeFavoritesTitle), m_cardsAll.size(),
                        m_favoritesHeader, true);
     paintCards();
   }
   if (!isEmpty(m_recentHeader)) {
     // Home counts the whole history, unless a search narrows the table.
     bool searching = !fsv::shell::searchQuery(fieldText()).empty();
-    size_t count = m_view == VIEW_HOME && !searching ? m_recentHosts.size() : m_rows.size();
+    size_t count = m_view == VIEW_HOME && !searching ? m_recentHosts.size() : m_rowTotal;
     paintSectionHeader(IDR_LUCIDE_CLOCK, kGlyphHistory, false, tr(T::HomeRecentTitle), count, m_recentHeader,
                        m_view == VIEW_RECENT);
     if (m_view == VIEW_HOME) {
       paintSeeAll();
     }
     paintTable();
+  }
+  if (!isEmpty(m_pager)) {
+    paintPager();
   }
 }
 

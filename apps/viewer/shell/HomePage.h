@@ -24,6 +24,7 @@
 #include "HomeActions.h"
 #include "FavoriteOrder.h"
 #include "HomeLists.h"
+#include "ListPaging.h"
 #include "NameLookup.h"
 #include "OnlineProbe.h"
 #include "OnlineProbeSchedule.h"
@@ -63,6 +64,9 @@ class HostMetadata;
 //   - Favorites: every favorite as a card, with the search and the filter;
 //   - Recent: every computer of the history in the table, with the search,
 //     the filter and the sortable Name and Last Connected columns.
+//   Both views show one page at a time (24 cards, 25 rows, ListPaging.h)
+//   with a page bar under the list; the search, the filter and the sort
+//   apply to the whole list first, and only the page on screen is probed.
 //
 // A card shows a monitor, the favorite star (a click removes the favorite),
 // the name (label, machine name or host), "host:port", the online status
@@ -135,6 +139,10 @@ private:
     ITEM_SEE_ALL,
     ITEM_SORT_NAME,
     ITEM_SORT_LAST,
+    // Modified for FarSightVNC on 2026-12-30: the page bar of the Favorites
+    // and Recent views (ListPaging.h).
+    ITEM_PAGE_PREV,
+    ITEM_PAGE_NEXT,
     ITEM_NAV_HOME,
     ITEM_NAV_FAVORITES,
     ITEM_NAV_RECENT,
@@ -142,6 +150,8 @@ private:
     ITEM_LISTEN,
     // "FarSightVNC v<version>" of the status bar: opens Settings > Updates.
     ITEM_VERSION,
+    // The page numbers of the page bar, by index into m_pageButtons.
+    ITEM_FIRST_PAGE = 500,
     ITEM_FIRST_CARD = 1000,
     ITEM_FIRST_ROW = 100000
   };
@@ -315,9 +325,21 @@ private:
   // Moves the card at index to the drop slot (FavoriteOrder.h) in the custom
   // order, saves the order and keeps the focus on the card.
   void moveCard(size_t index, size_t slot);
+  // The same in the whole list of the view (every page): index and slot
+  // count from its first card; the page follows the card.
+  void moveListedCard(size_t index, size_t slot);
   // Alt+arrows and the Move items of the menu of a card.
   void moveCardBy(size_t index, int dx, int dy);
   bool canReorder() const;
+  // Modified for FarSightVNC on 2026-12-30: the pages of the Favorites and
+  // Recent views. The page shown (of the view), its first item in the whole
+  // list, the page bar under the cards or the table, and a page item.
+  size_t &currentPage();
+  size_t pageFirst() const;
+  void setPage(size_t page);
+  void layoutPager(float left, float right, float top, size_t total, size_t perPage);
+  void paintPager();
+  bool isPageButton(int item) const;
   // Drag and drop of a card: the drop slot under a client point (pixels),
   // the end of the drag (drop: move the card) and the scrolling near the
   // edges of the viewport.
@@ -388,6 +410,22 @@ private:
   // m_recentHosts (table rows).
   std::vector<size_t> m_cards;
   std::vector<size_t> m_rows;
+  // Modified for FarSightVNC on 2026-12-30: on the Favorites and Recent views
+  // m_cards and m_rows hold one page; m_cardsAll every card that matches
+  // (every page) and m_rowTotal the number of rows that match.
+  std::vector<size_t> m_cardsAll;
+  size_t m_rowTotal;
+  size_t m_favoritePage;
+  size_t m_recentPage;
+  // The page bar (content coordinates; empty with one page): the bar, the
+  // previous and next buttons, the page numbers (kPageGap for a gap) and
+  // their rectangles, and "1-24 of 130".
+  D2D1_RECT_F m_pager;
+  D2D1_RECT_F m_pagePrev;
+  D2D1_RECT_F m_pageNext;
+  std::vector<size_t> m_pageButtons;
+  std::vector<D2D1_RECT_F> m_pageButtonRects;
+  std::wstring m_pagerText;
   // Search, filter and sort order.
   std::wstring m_favoriteSearch;
   std::wstring m_recentSearch;

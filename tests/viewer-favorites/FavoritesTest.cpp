@@ -86,6 +86,8 @@ void testUiText(void (*check)(bool, const char *));
 void testLatencyDisplay(void (*check)(bool, const char *));
 void testTabPins(void (*check)(bool, const char *));
 void testFavoriteOrder(void (*check)(bool, const char *));
+// ListPagingTest.cpp.
+void testListPaging(void (*check)(bool, const char *));
 
 namespace {
 
@@ -389,6 +391,7 @@ int main()
   testLatencyDisplay(check);
   testFileTransferText(check);
   testTabGroups(check);
+  testListPaging(check);
   printf("viewer-favorites-test: %d passed, %d failed\n", g_passed, g_failed);
   return g_failed == 0 ? 0 : 1;
 }
