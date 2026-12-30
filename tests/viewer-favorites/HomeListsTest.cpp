@@ -22,9 +22,12 @@
 // the Home table, the "Last Connected" text and the table geometry, plus the
 // Favorites card grid at the widths of the reference window
 // (viewer/shell/HomeLayout.h). No window is created.
+// Modified for FarSightVNC on 2026-12-30: what a new user's Home shows
+// (ShellPreferences::showByDefault()).
 
 #include "viewer/shell/HomeLayout.h"
 #include "viewer/shell/HomeLists.h"
+#include "viewer/shell/ShellPreferences.h"
 
 using namespace fsv::shell;
 
@@ -262,6 +265,20 @@ void testFavoriteGrid(void (*check)(bool, const char *))
         "a fourth favorite starts a second row");
 }
 
+void testHomeDefaults(void (*check)(bool, const char *))
+{
+  using ShellPreferences::HomePart;
+  using ShellPreferences::showByDefault;
+  check(!showByDefault(HomePart::Favorites) && !showByDefault(HomePart::Recent),
+        "a new user's Home hides the Favorites and Recent sections");
+  check(!showByDefault(HomePart::StatusBar), "a new user's Home hides the status bar");
+  check(!ShellPreferences::kShowConnectionOptionsByDefault, "a new user's Home hides the Connection options row");
+  check(showByDefault(HomePart::SideFavorites) && showByDefault(HomePart::SideRecent) &&
+          showByDefault(HomePart::SideListening),
+        "the side panel entries stay by default");
+  check(ShellPreferences::kShowThemeButtonByDefault, "the theme button stays by default");
+}
+
 }
 
 // Called by main() of FavoritesTest.cpp with its check().
@@ -274,4 +291,5 @@ void testHomeLists(void (*check)(bool, const char *))
   testLastConnectedText(check);
   testTableGeometry(check);
   testFavoriteGrid(check);
+  testHomeDefaults(check);
 }
