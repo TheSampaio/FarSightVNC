@@ -7,7 +7,8 @@
 add_executable(session-assist-test
   SessionAssistTest.cpp
   ChatTextTest.cpp
-  ChatSessionTest.cpp)
+  ChatSessionTest.cpp
+  ViewerAssistTest.cpp)
 
 fsv_configure_executable(session-assist-test)
 target_include_directories(session-assist-test PRIVATE ${FSV_INCLUDE_ROOTS})
