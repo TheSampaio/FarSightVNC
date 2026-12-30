@@ -30,6 +30,7 @@
 // Modified for FarSightVNC on 2026-12-28: one pinned Home per window (pin icon, never closed); "+" and Ctrl+T open a new-tab Home that the session replaces.
 // Modified for FarSightVNC on 2026-12-29: tabs are dragged in the strip, out of it into a new window and onto another window; the tab menu moves them and merges windows.
 // Modified for FarSightVNC on 2026-12-29: tab groups (tab menu, label chip, collapse, rename in place, colors).
+// Modified for FarSightVNC on 2026-12-29: closing the window (X, Alt+F4, the taskbar) closes the pinned Home too, so the window and the process go.
 //
 
 #include "ShellWindow.h"
@@ -337,6 +338,7 @@ ShellWindow::ShellWindow(const TCHAR *windowClassName, Logger *logger, HomeActio
   m_lastFocus(0),
   m_destroyed(false),
   m_closingFrame(false),
+  m_closeRequested(false),
   m_sessionWasShown(false),
   m_isFullscreen(false),
   m_chromeFullscreen(false),
@@ -2297,7 +2299,7 @@ void ShellWindow::removeTab(size_t index)
   // A pinned tab that is not connected is no session: its neighbour takes
   // over, as for a page.
   if (!tab->isHome() && tab != m_settings && !tab->isPlaceholder()) {
-    next = fsv::shell::afterSessionClosed(m_closingFrame, active, sessionCount(),
+    next = fsv::shell::afterSessionClosed(m_closingFrame || m_closeRequested, active, sessionCount(),
                                           homeTab != TabModel::npos);
   }
   if (tab == m_settings) {
@@ -2543,9 +2545,15 @@ void ShellWindow::closeTab(size_t index)
   if (tab == 0) {
     return;
   }
-  // The pinned Home of the window never closes (Ctrl+W, the middle button).
-  if (tab->isClosing() || tab->isPinnedHome()) {
+  // The pinned Home of the window never closes on its own (Ctrl+W, the
+  // middle button); it goes when the window closes.
+  if (tab->isClosing() || (tab->isPinnedHome() && !m_closingFrame)) {
     return;
+  }
+  if (!m_closingFrame) {
+    // A tab closed by itself after the window refused to close (a file
+    // transfer in progress): the window no longer goes with its last tab.
+    m_closeRequested = false;
   }
   tab->setClosing(true);
   if (tab->isPinned() && !m_closingFrame) {
@@ -2974,7 +2982,8 @@ void ShellWindow::frameSessionEnded(const ShellTab *tab, bool reconnecting)
   }
   ShellTab *ended = m_tabs.at(index);
   std::wstring pinnedHost = ended->isPinned() ? ended->connectionHost() : std::wstring();
-  if (!reconnecting && !ended->isClosing() && !m_closingFrame && !pinnedHost.empty()) {
+  if (!reconnecting && !ended->isClosing() && !m_closingFrame && !m_closeRequested &&
+      !pinnedHost.empty()) {
     // A pinned session ended by itself (the server closed it, the user
     // closed its end panel): the tab stays pinned and connects again when
     // the user opens it.
@@ -2997,7 +3006,8 @@ void ShellWindow::frameSessionEnded(const ShellTab *tab, bool reconnecting)
     InvalidateRect(m_hWnd, 0, FALSE);
     return;
   }
-  if (fsv::shell::endedSessionLeavesTab(reconnecting, ended->isClosing(), sessionCount(),
+  if (fsv::shell::endedSessionLeavesTab(reconnecting, ended->isClosing() || m_closeRequested,
+                                        sessionCount(),
                                         homeIndex() != TabModel::npos)) {
     removeTab(index);
     return;
@@ -3124,6 +3134,9 @@ bool ShellWindow::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
       return true;
     }
     m_closingFrame = true;
+    // The sessions close asynchronously: until the last one is gone, a tab
+    // that ends takes no Home back and the empty window is destroyed.
+    m_closeRequested = true;
     std::vector<ShellTab *> tabs;
     for (size_t i = 0; i < m_tabs.size(); i++) {
       tabs.push_back(m_tabs.at(i));

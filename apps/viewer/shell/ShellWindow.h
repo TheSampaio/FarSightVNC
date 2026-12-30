@@ -379,6 +379,9 @@ private:
   HWND m_lastFocus;
   bool m_destroyed;
   bool m_closingFrame;
+  // The user closed the window (WM_CLOSE): it goes with its last tab, even
+  // when a session ends after WM_CLOSE returned.
+  bool m_closeRequested;
   // The frame has already chosen its initial presentation.
   bool m_sessionWasShown;
 
