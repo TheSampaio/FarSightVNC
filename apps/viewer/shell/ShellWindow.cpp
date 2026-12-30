@@ -970,7 +970,10 @@ void ShellWindow::showTabMenu(size_t index, POINT screenPoint)
       AppendMenuW(menu, MF_SEPARATOR, 0, 0);
     }
     bool movable = canMoveTab(index);
-    AppendMenuW(menu, MF_STRING | (movable ? 0 : MF_GRAYED), kTabMenuNewWindow, tr(T::TabMenuMoveToNewWindow));
+    // The only tab of a window is already in a window of its own.
+    bool detachable = movable && m_tabs.size() > 1;
+    AppendMenuW(menu, MF_STRING | (detachable ? 0 : MF_GRAYED), kTabMenuNewWindow,
+                tr(T::TabMenuMoveToNewWindow));
     if (!others.empty()) {
       HMENU move = windowsMenu(kTabMenuMoveBase);
       AppendMenuW(menu, MF_POPUP | (movable ? 0 : MF_GRAYED), reinterpret_cast<UINT_PTR>(move),
