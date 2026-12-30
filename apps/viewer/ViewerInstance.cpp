@@ -137,6 +137,7 @@ void ViewerInstance::start()
   m_viewerWnd.setClipboardFiles(&m_clipboardFiles);
   m_viewerWnd.setInputControl(&m_inputControl);
   m_viewerWnd.setChat(&m_chat);
+  m_viewerWnd.setPrivacy(&m_privacy);
 
   m_vncAuthHandler.addAuthCapability(&m_viewerCore);
 
@@ -157,6 +158,8 @@ void ViewerInstance::start()
   m_inputControl.addCapabilities(&m_viewerCore);
   // Modified for FarSightVNC on 2026-12-30: the chat of the FarSight server.
   m_chat.addCapabilities(&m_viewerCore);
+  // Modified for FarSightVNC on 2026-12-30: privacy mode of the FarSight server.
+  m_privacy.addCapabilities(&m_viewerCore);
 
   if (m_socket) {
     m_viewerCore.start(m_socket,

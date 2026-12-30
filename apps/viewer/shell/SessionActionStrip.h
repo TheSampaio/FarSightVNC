@@ -42,6 +42,9 @@ const int ID_TOGGLE_INPUT_LOCK = 0xA890;
 // Modified for FarSightVNC on 2026-12-30: the chat with the user of a
 // FarSight server (opens or closes the chat drawer of the session).
 const int ID_TOGGLE_CHAT = 0xA8A0;
+// Modified for FarSightVNC on 2026-12-30: privacy mode (a FarSight server
+// blacks out its monitors and blocks its keyboard and mouse).
+const int ID_TOGGLE_PRIVACY = 0xA8B0;
 
 // Actions of the session toolbars, in their order on the bar. The table that
 // maps them to commands, glyphs and tooltips is in SessionActionStrip.cpp
@@ -59,6 +62,7 @@ enum SessionAction
   SESSION_ACTION_KEYBOARD,      // Toggle: release the keyboard to this computer.
   SESSION_ACTION_SPECIAL_KEYS,  // Drop-down: key combinations.
   SESSION_ACTION_INPUT_LOCK,    // Windowed bar only, FarSight server only. Toggle: block user input.
+  SESSION_ACTION_PRIVACY,       // Windowed bar only, FarSight server only. Toggle: privacy mode.
   // Transfer.
   SESSION_ACTION_FILE_TRANSFER,
   SESSION_ACTION_CHAT,          // Windowed bar only, FarSight server only. Toggle: the chat drawer.

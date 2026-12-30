@@ -125,6 +125,9 @@ ViewerWindow::ViewerWindow(WindowsApplication *application,
   m_localUserActive(false),
   m_inputLocked(false),
   m_chat(0),
+  m_privacy(0),
+  m_privacyOn(false),
+  m_privacyAsked(false),
   m_chatUnread(0),
   m_latencyKnown(false),
   m_latencyUs(0),
@@ -189,6 +192,9 @@ ViewerWindow::~ViewerWindow()
   if (m_chat != 0) {
     m_chat->setListener(0);
   }
+  if (m_privacy != 0) {
+    m_privacy->setListener(0);
+  }
   // Unregistration of keyboard hook.
   m_winHooks.unregisterKeyboardHook(this);
 
@@ -219,6 +225,71 @@ void ViewerWindow::setInputControl(InputControlCapability *inputControl)
 void ViewerWindow::setChat(ChatCapability *chat)
 {
   m_chat = chat;
+}
+
+void ViewerWindow::setPrivacy(PrivacyCapability *privacy)
+{
+  m_privacy = privacy;
+}
+
+void ViewerWindow::onPrivacyChanged(bool on, unsigned char reason)
+{
+  postMessage(WM_USER_PRIVACY, on ? 1 : 0, static_cast<LPARAM>(reason));
+}
+
+bool ViewerWindow::onPrivacyPosted(WPARAM on, LPARAM reasonParam)
+{
+  unsigned char reason = static_cast<unsigned char>(reasonParam & 0xff);
+  m_logWriter.info(_T("Privacy mode is %s (reason %d)"), on ? _T("on") : _T("off"), (int)reason);
+  bool asked = m_privacyAsked;
+  m_privacyAsked = false;
+  if (on != 0) {
+    m_privacyOn = true;
+    // The server ends privacy mode when it is not renewed: a viewer that
+    // hangs or vanishes never leaves the remote screen black.
+    SetTimer(m_hWnd, TIMER_PRIVACY_RENEW, PrivacyDefs::PRIVACY_RENEW_MS, (TIMERPROC)NULL);
+    updateToolbar();
+    return true;
+  }
+  clearPrivacy();
+  if (!asked || reason == PrivacyDefs::PRIVACY_ANSWER || reason == PrivacyDefs::PRIVACY_EXPIRED) {
+    return true;
+  }
+  // The answer to this viewer's request to start: the reason of the refusal.
+  T text = T::PrivacyRefusedFailed;
+  switch (reason) {
+  case PrivacyDefs::PRIVACY_REFUSED:
+    text = T::PrivacyRefusedViewOnly;
+    break;
+  case PrivacyDefs::PRIVACY_UNSUPPORTED_OS:
+    text = T::PrivacyRefusedOs;
+    break;
+  case PrivacyDefs::PRIVACY_UNSUPPORTED_CAPTURE:
+    text = T::PrivacyRefusedCapture;
+    break;
+  }
+  MessageBox(m_host->rootHwnd(), tr(text), tr(T::PrivacyRefusedTitle), MB_OK | MB_ICONWARNING);
+  return true;
+}
+
+void ViewerWindow::commandTogglePrivacy()
+{
+  if (m_privacy == 0 || !m_privacy->isSupported() || !m_isConnected ||
+      m_conConf->isViewOnly()) {
+    return;
+  }
+  // The button changes when the server answers (onPrivacyPosted()).
+  m_privacyAsked = !m_privacyOn;
+  m_privacy->requestPrivacy(!m_privacyOn);
+}
+
+void ViewerWindow::clearPrivacy()
+{
+  KillTimer(m_hWnd, TIMER_PRIVACY_RENEW);
+  if (m_privacyOn) {
+    m_privacyOn = false;
+    updateToolbar();
+  }
 }
 
 void ViewerWindow::onChatMessage(const std::wstring &text)
@@ -656,6 +727,8 @@ bool ViewerWindow::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
     return onInputControl(wParam, lParam);
   case WM_USER_CHAT:
     return onChatPosted();
+  case WM_USER_PRIVACY:
+    return onPrivacyPosted(wParam, lParam);
   case WM_CLOSE:
     return onClose();
   case WM_DESTROY:
@@ -833,6 +906,13 @@ bool ViewerWindow::onTimer(WPARAM idTimer)
       m_inputControl->requestInputLock(true);
     } else {
       KillTimer(m_hWnd, TIMER_INPUT_LOCK_RENEW);
+    }
+    return true;
+  case TIMER_PRIVACY_RENEW:
+    if (m_privacyOn && m_isConnected && m_privacy != 0) {
+      m_privacy->requestPrivacy(true);
+    } else {
+      KillTimer(m_hWnd, TIMER_PRIVACY_RENEW);
     }
     return true;
   default:
@@ -1218,6 +1298,9 @@ bool ViewerWindow::onCommand(WPARAM wParam, LPARAM lParam)
     case ID_TOGGLE_CHAT:
       commandToggleChat();
       return true;
+    case ID_TOGGLE_PRIVACY:
+      commandTogglePrivacy();
+      return true;
     case IDS_TB_CTRL:
       commandCtrl();
       return true;
@@ -1429,6 +1512,7 @@ bool ViewerWindow::onDestroy()
   fsv::wipeText(&m_retryPassword);
   KillTimer(m_hWnd, TIMER_DESKTOP_STATE);
   KillTimer(m_hWnd, TIMER_INPUT_LOCK_RENEW);
+  KillTimer(m_hWnd, TIMER_PRIVACY_RENEW);
   KillTimer(m_hWnd, TIMER_LATENCY);
   // Stops the staging thread of a clipboard file paste while the file
   // transfer and the viewer core are still alive.
@@ -2000,6 +2084,9 @@ bool ViewerWindow::onDisconnect()
   // releases the lock of a session that ends).
   m_localUserActive = false;
   clearInputLock();
+  // The server ends privacy mode of a session that ends.
+  m_privacyAsked = false;
+  clearPrivacy();
   // The chat lives as long as the connection.
   resetChat();
   stopLatency();
@@ -2061,6 +2148,8 @@ bool ViewerWindow::onAuthError(WPARAM wParam)
 bool ViewerWindow::onError()
 {
   resetChat();
+  m_privacyAsked = false;
+  clearPrivacy();
   stopLatency();
   updateToolbar();
   // Errors of an established session are not connection drops.
@@ -2292,6 +2381,12 @@ void ViewerWindow::onConnected(RfbOutputGate *output)
     m_chat->setOutput(output);
     m_chat->updateSupport(&clientMsgCodes, &serverMsgCodes);
   }
+  // Privacy mode of a FarSight server (only on request).
+  if (m_privacy != 0) {
+    m_privacy->setListener(this);
+    m_privacy->setOutput(output);
+    m_privacy->updateSupport(&clientMsgCodes, &serverMsgCodes);
+  }
 
   // This runs in the thread of the viewer core, which pumps no messages.
   // Full screen created the floating toolbar and the low level keyboard hook
@@ -2491,6 +2586,11 @@ SessionToolbarState ViewerWindow::toolbarState() const
   state.checked[SESSION_ACTION_INPUT_LOCK] = m_isConnected && m_inputLocked;
   // The chat only exists with a FarSight server that offers it. View-only
   // sessions may chat too (talking is not controlling).
+  // Privacy mode, the same: a FarSight server only, not in a view-only
+  // session.
+  state.hidden[SESSION_ACTION_PRIVACY] = m_privacy == 0 || !m_privacy->isSupported();
+  state.enabled[SESSION_ACTION_PRIVACY] = canType;
+  state.checked[SESSION_ACTION_PRIVACY] = m_isConnected && m_privacyOn;
   state.hidden[SESSION_ACTION_CHAT] = m_chat == 0 || !m_chat->isSupported() || !m_chatDrawerReady;
   state.enabled[SESSION_ACTION_CHAT] = m_isConnected;
   state.checked[SESSION_ACTION_CHAT] = m_chatDrawer.isShown();
@@ -2674,7 +2774,8 @@ HMENU ViewerWindow::createMoreMenu()
   // (nothing with a TightVNC server).
   bool chat = m_chat != 0 && m_chat->isSupported() && m_chatDrawerReady;
   bool inputLock = m_inputControl != 0 && m_inputControl->isInputLockSupported();
-  if (chat || inputLock) {
+  bool privacy = m_privacy != 0 && m_privacy->isSupported();
+  if (chat || inputLock || privacy) {
     AppendMenu(menu, MF_SEPARATOR, 0, 0);
   }
   if (inputLock) {
@@ -2682,6 +2783,12 @@ HMENU ViewerWindow::createMoreMenu()
     AppendMenu(menu, MF_STRING | (canType ? 0 : MF_GRAYED) |
                (m_isConnected && m_inputLocked ? MF_CHECKED : 0), ID_TOGGLE_INPUT_LOCK,
                tr(T::MenuInputLock));
+  }
+  if (privacy) {
+    bool canType = m_isConnected && !m_conConf->isViewOnly();
+    AppendMenu(menu, MF_STRING | (canType ? 0 : MF_GRAYED) |
+               (m_isConnected && m_privacyOn ? MF_CHECKED : 0), ID_TOGGLE_PRIVACY,
+               tr(T::MenuPrivacy));
   }
   if (chat) {
     AppendMenu(menu, MF_STRING | (m_isConnected ? 0 : MF_GRAYED) |
@@ -2727,6 +2834,9 @@ void ViewerWindow::onToolbarMenu(SessionAction action, const RECT &anchor)
   }
   if (!m_inputLocked) {
     icons.set(menu, ID_TOGGLE_INPUT_LOCK, IDR_LUCIDE_LOCK);
+  }
+  if (!m_privacyOn) {
+    icons.set(menu, ID_TOGGLE_PRIVACY, IDR_LUCIDE_EYE_OFF);
   }
   icons.set(menu, IDS_TB_CONNOPTIONS, IDR_LUCIDE_SLIDERS);
   icons.set(menu, IDS_TB_CONNINFO, IDR_LUCIDE_MONITOR);

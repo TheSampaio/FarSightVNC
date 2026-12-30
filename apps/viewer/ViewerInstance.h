@@ -78,6 +78,9 @@ protected:
   // Modified for FarSightVNC on 2026-12-30: chat with the user of a FarSight
   // server; declared before the window, which is its listener.
   ChatCapability m_chat;
+  // Modified for FarSightVNC on 2026-12-30: privacy mode of a FarSight
+  // server; declared before the window, which is its listener.
+  PrivacyCapability m_privacy;
   ViewerWindow m_viewerWnd;
   RemoteViewerCore m_viewerCore;
   ViewerVncAuthHandler m_vncAuthHandler;

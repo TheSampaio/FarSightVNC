@@ -542,6 +542,15 @@ enum class T : unsigned
   MenuChat,
   // "Block user input" in the session "More" menu.
   MenuInputLock,
+  // Privacy mode (black screen) of a FarSight server.
+  TipPrivacyOn,
+  TipPrivacyOff,
+  MenuPrivacy,
+  PrivacyRefusedTitle,
+  PrivacyRefusedViewOnly,
+  PrivacyRefusedOs,
+  PrivacyRefusedCapture,
+  PrivacyRefusedFailed,
 
   Count
 };
@@ -1510,6 +1519,30 @@ inline constexpr TextEntry kTexts[] = {
   { T::MenuInputLock,
     L"Block the remote user's keyboard and mouse",
     L"Bloquear teclado e mouse do usuário remoto" },
+  { T::TipPrivacyOn,
+    L"Privacy mode: black out the remote computer's screen (its keyboard and mouse are blocked too)",
+    L"Modo privacidade: apagar a tela do computador remoto (o teclado e o mouse dele também são bloqueados)" },
+  { T::TipPrivacyOff,
+    L"Turn off privacy mode: show the remote computer's screen again",
+    L"Desligar o modo privacidade: mostrar de novo a tela do computador remoto" },
+  { T::MenuPrivacy,
+    L"Privacy mode (black out the remote screen)",
+    L"Modo privacidade (apagar a tela remota)" },
+  { T::PrivacyRefusedTitle,
+    L"Privacy mode",
+    L"Modo privacidade" },
+  { T::PrivacyRefusedViewOnly,
+    L"The remote computer did not turn on privacy mode: this session is view-only.",
+    L"O computador remoto não ligou o modo privacidade: esta sessão é somente de visualização." },
+  { T::PrivacyRefusedOs,
+    L"The remote computer cannot use privacy mode: it needs Windows 10 version 2004 or later.",
+    L"O computador remoto não pode usar o modo privacidade: ele precisa do Windows 10 versão 2004 ou mais novo." },
+  { T::PrivacyRefusedCapture,
+    L"The remote computer cannot use privacy mode with its current screen capture (mirror driver): you would see the black screen too.",
+    L"O computador remoto não pode usar o modo privacidade com a captura de tela atual (driver espelho): você também veria a tela preta." },
+  { T::PrivacyRefusedFailed,
+    L"The remote computer could not turn on privacy mode.",
+    L"O computador remoto não conseguiu ligar o modo privacidade." },
 };
 // clang-format on
 
