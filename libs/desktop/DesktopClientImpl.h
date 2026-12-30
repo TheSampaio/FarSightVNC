@@ -32,6 +32,8 @@
 #include "desktop-ipc/BlockingGate.h"
 #include "desktop-ipc/GateKicker.h"
 #include "desktop-ipc/DesktopSrvDispatcher.h"
+// Modified for FarSightVNC on 2026-12-30: the chat window, in the desktop server.
+#include "desktop-ipc/AssistClient.h"
 #include "DesktopBaseImpl.h"
 #include "log-writer/LogWriter.h"
 
@@ -69,6 +71,10 @@ private:
   // Modified for FarSightVNC on 2026-12-24: locks of the viewers, sent to the
   // desktop server and sent again when it reconnects.
   virtual void applyLocalInputLock(bool locked);
+  // Modified for FarSightVNC on 2026-12-30: the chat window lives in the
+  // desktop server (the session of the user); the requests go over the pipe.
+  virtual void applyChatShow(const StringStorage *text);
+  virtual void applyChatReset();
 
   // Inter process transport
   ReconnectingChannel *m_clToSrvChan;
@@ -85,6 +91,8 @@ private:
   DesktopConfigClient *m_deskConf;
   // The last lock state sent to the desktop server (applyLocalInputLock()).
   volatile bool m_viewerLock;
+  // Modified for FarSightVNC on 2026-12-30: the chat window of the desktop server.
+  AssistClient *m_assistClient;
 
   LogWriter *m_log;
 };

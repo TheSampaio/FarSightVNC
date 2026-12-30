@@ -34,6 +34,8 @@
 #include "desktop-ipc/UserInputServer.h"
 #include "desktop-ipc/ConfigServer.h"
 #include "desktop-ipc/GateKickHandler.h"
+// Modified for FarSightVNC on 2026-12-30: windows for the user of the session.
+#include "desktop-ipc/AssistServer.h"
 #include "SessionChangesWatcher.h"
 #include "win-system/LocalWindowsApplication.h"
 #include "log-server/ClientLogger.h"
@@ -89,6 +91,8 @@ private:
   UpdateHandlerServer *m_updHandlerSrv;
   UserInputServer *m_uiSrv;
   ConfigServer *m_cfgServer;
+  // Modified for FarSightVNC on 2026-12-30: the chat window of the user.
+  AssistServer *m_assistSrv;
   GateKickHandler *m_gateKickHandler;
 
   SessionChangesWatcher *m_sessionChangesWatcher;

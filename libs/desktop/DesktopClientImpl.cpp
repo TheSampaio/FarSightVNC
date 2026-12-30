@@ -45,6 +45,7 @@ DesktopClientImpl::DesktopClientImpl(ClipboardListener *extClipListener,
   m_userInputClient(0),
   m_deskConf(0),
   m_viewerLock(false),
+  m_assistClient(0),
   m_gateKicker(0),
   m_log(log)
 {
@@ -85,6 +86,8 @@ DesktopClientImpl::DesktopClientImpl(ClipboardListener *extClipListener,
     m_deskConf = new DesktopConfigClient(m_clToSrvGate);
     m_log->debug(_T("DesktopClientImpl: Initializing GateKicker..."));
     m_gateKicker = new GateKicker(m_clToSrvGate);
+    m_log->debug(_T("DesktopClientImpl: Initializing AssistClient..."));
+    m_assistClient = new AssistClient(m_clToSrvGate, m_dispatcher, this, m_log);
     // Start dispatcher after handler registrations
     m_log->debug(_T("DesktopClientImpl: Resuming DesktopSrvDispatcher"));
     m_dispatcher->resume();
@@ -122,6 +125,7 @@ void DesktopClientImpl::freeResource()
   if (m_dispatcher) delete m_dispatcher;
 
   if (m_gateKicker) delete m_gateKicker;
+  if (m_assistClient) delete m_assistClient;
   if (m_updateHandler) delete m_updateHandler;
   if (m_deskConf) delete m_deskConf;
   if (m_userInput) delete m_userInput;
@@ -212,6 +216,16 @@ void DesktopClientImpl::applyLocalInputLock(bool locked)
 {
   m_viewerLock = locked;
   m_deskConf->setViewerLock(m_clToSrvGate, locked);
+}
+
+void DesktopClientImpl::applyChatShow(const StringStorage *text)
+{
+  m_assistClient->showChat(text);
+}
+
+void DesktopClientImpl::applyChatReset()
+{
+  m_assistClient->resetChat();
 }
 
 void DesktopClientImpl::applyNewConfiguration()

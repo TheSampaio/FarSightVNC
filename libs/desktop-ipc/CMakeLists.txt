@@ -5,6 +5,8 @@ add_library(desktop-ipc STATIC
   BlockingOutputGate.cpp
   ClientListener.cpp
   ConfigServer.cpp
+  AssistClient.cpp
+  AssistServer.cpp
   DesktopConfigClient.cpp
   DesktopServerProto.cpp
   DesktopSrvDispatcher.cpp

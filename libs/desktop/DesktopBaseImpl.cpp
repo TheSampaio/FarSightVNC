@@ -28,6 +28,9 @@
 
 #include "DesktopBaseImpl.h"
 #include "util/BrokenHandleException.h"
+// Modified for FarSightVNC on 2026-12-30: chat with the user of this machine.
+#include "thread/AutoLock.h"
+#include <algorithm>
 
 DesktopBaseImpl::DesktopBaseImpl(ClipboardListener *extClipListener,
                        UpdateSendingListener *extUpdSendingListener,
@@ -287,6 +290,56 @@ bool DesktopBaseImpl::isRemoteInputBlockedByLocalUser()
                  e.getMessage());
   }
   return false;
+}
+
+// Modified for FarSightVNC on 2026-12-30: chat of the viewers with the user
+// of this machine.
+void DesktopBaseImpl::addChatListener(LocalChatListener *listener)
+{
+  AutoLock al(&m_chatListenersMutex);
+  if (std::find(m_chatListeners.begin(), m_chatListeners.end(), listener) == m_chatListeners.end()) {
+    m_chatListeners.push_back(listener);
+  }
+  m_log->info(_T("Chat sessions: %u"), (unsigned int)m_chatListeners.size());
+}
+
+void DesktopBaseImpl::removeChatListener(LocalChatListener *listener)
+{
+  AutoLock al(&m_chatListenersMutex);
+  std::vector<LocalChatListener *>::iterator it =
+    std::find(m_chatListeners.begin(), m_chatListeners.end(), listener);
+  if (it == m_chatListeners.end()) {
+    return;
+  }
+  m_chatListeners.erase(it);
+  m_log->info(_T("Chat sessions: %u"), (unsigned int)m_chatListeners.size());
+  if (m_chatListeners.empty()) {
+    // Nothing is kept once the last chat session has ended.
+    try {
+      applyChatReset();
+    } catch (Exception &e) {
+      m_log->error(_T("Exception in DesktopBaseImpl::removeChatListener %s"), e.getMessage());
+    }
+  }
+}
+
+void DesktopBaseImpl::showChatToLocalUser(const StringStorage *text)
+{
+  try {
+    applyChatShow(text);
+  } catch (Exception &e) {
+    m_log->error(_T("Exception in DesktopBaseImpl::showChatToLocalUser %s"), e.getMessage());
+  }
+}
+
+void DesktopBaseImpl::onLocalChatMessage(const StringStorage *text)
+{
+  AutoLock al(&m_chatListenersMutex);
+  m_log->info(_T("The local user sent a chat message to %u session(s)"),
+              (unsigned int)m_chatListeners.size());
+  for (size_t i = 0; i < m_chatListeners.size(); i++) {
+    m_chatListeners[i]->onLocalChatMessage(text);
+  }
 }
 
 void DesktopBaseImpl::setLocalInputLock(bool acquire)

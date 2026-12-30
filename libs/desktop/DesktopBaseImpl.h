@@ -36,12 +36,16 @@
 // Modified for FarSightVNC on 2026-12-24: locks of the local input.
 #include "LocalInputLockCount.h"
 #include "thread/LocalMutex.h"
+// Modified for FarSightVNC on 2026-12-30: chat with the user of this machine.
+#include "LocalChatListener.h"
+#include <vector>
 
 // This class is a base class for different implemetations of desktops
 class DesktopBaseImpl : public Desktop,
                    public UpdateListener,
                    public ClipboardListener,
-                   public ConfigReloadListener
+                   public ConfigReloadListener,
+                   public LocalChatListener
 {
 public:
   DesktopBaseImpl(ClipboardListener *extClipListener,
@@ -77,6 +81,13 @@ public:
   // Modified for FarSightVNC on 2026-12-24: input control.
   virtual bool isRemoteInputBlockedByLocalUser();
   virtual void setLocalInputLock(bool acquire);
+  // Modified for FarSightVNC on 2026-12-30: chat.
+  virtual void addChatListener(LocalChatListener *listener);
+  virtual void removeChatListener(LocalChatListener *listener);
+  virtual void showChatToLocalUser(const StringStorage *text);
+  // LocalChatListener: the user of this machine typed a message; it goes to
+  // every session that enabled the chat.
+  virtual void onLocalChatMessage(const StringStorage *text);
 
 protected:
   // Calling when at least one update has been detected.
@@ -99,6 +110,11 @@ protected:
   // on top of the "block local input" setting. Called when the first lock is
   // taken and when the last one is given back.
   virtual void applyLocalInputLock(bool locked) = 0;
+  // Modified for FarSightVNC on 2026-12-30: shows a message of a technician
+  // in the chat window of the interactive user (empty: only shows it), and
+  // clears and hides that window.
+  virtual void applyChatShow(const StringStorage *text) = 0;
+  virtual void applyChatReset() = 0;
 
   virtual bool updateExternalFrameBuffer(FrameBuffer *fb, const Region *region,
                                          const Rect *viewPort);
@@ -123,6 +139,10 @@ protected:
   // the viewer sessions.
   LocalInputLockCount m_localInputLocks;
   LocalMutex m_localInputLocksMutex;
+
+  // Modified for FarSightVNC on 2026-12-30: the sessions that enabled the chat.
+  std::vector<LocalChatListener *> m_chatListeners;
+  LocalMutex m_chatListenersMutex;
 
   // External listeners
   UpdateSendingListener *m_extUpdSendingListener;

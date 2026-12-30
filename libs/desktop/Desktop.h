@@ -31,6 +31,8 @@
 #include "rfb/PixelFormat.h"
 #include "rfb/FrameBuffer.h"
 #include "fb-update-sender/UpdateRequestListener.h"
+// Modified for FarSightVNC on 2026-12-30: chat with the user of this machine.
+#include "desktop/LocalChatListener.h"
 #include <vector>
 
 // This class is a public interface to a desktop.
@@ -83,6 +85,18 @@ public:
   // injected and still passes. The locks are counted: the input stays locked
   // while any session holds one. Every acquire must be matched by a release.
   virtual void setLocalInputLock(bool acquire) = 0;
+
+  // Modified for FarSightVNC on 2026-12-30: chat of the FarSight viewers
+  // with the user of this machine (rfb-sconn/ChatExchange.h).
+  // A session that enabled the chat receives what the user types in the
+  // chat window of this machine until it is removed. When the last session
+  // is removed the chat window is cleared and hidden.
+  virtual void addChatListener(LocalChatListener *listener) = 0;
+  virtual void removeChatListener(LocalChatListener *listener) = 0;
+  // Shows a message of a technician (already cleaned, rfb/ChatText.h) in the
+  // chat window of the interactive user; an empty text only shows the
+  // window.
+  virtual void showChatToLocalUser(const StringStorage *text) = 0;
 
   // Updates external frame buffer pixels only for the region from view port
   // located at the place in a central frame buffer.

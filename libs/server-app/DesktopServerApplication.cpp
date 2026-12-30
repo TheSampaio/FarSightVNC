@@ -44,6 +44,7 @@ DesktopServerApplication::DesktopServerApplication(HINSTANCE appInstance,
   m_updHandlerSrv(0),
   m_uiSrv(0),
   m_cfgServer(0),
+  m_assistSrv(0),
   m_gateKickHandler(0),
   m_sessionChangesWatcher(0),
   m_configurator(true),
@@ -113,6 +114,7 @@ DesktopServerApplication::DesktopServerApplication(HINSTANCE appInstance,
     m_uiSrv = new UserInputServer(m_srvToClGate, m_dispatcher, this, &m_log);
     m_cfgServer = new ConfigServer(m_dispatcher, &m_log);
     m_gateKickHandler = new GateKickHandler(m_dispatcher);
+    m_assistSrv = new AssistServer(m_srvToClGate, m_dispatcher, &m_log);
 
     // Start servers
     m_dispatcher->resume();
@@ -155,6 +157,7 @@ void DesktopServerApplication::freeResources()
   if (m_dispatcher) delete m_dispatcher;
 
   if (m_gateKickHandler) delete m_gateKickHandler;
+  if (m_assistSrv) delete m_assistSrv;
   if (m_cfgServer) delete m_cfgServer;
   if (m_uiSrv) delete m_uiSrv;
   if (m_updHandlerSrv) delete m_updHandlerSrv;

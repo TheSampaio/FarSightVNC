@@ -44,6 +44,9 @@ add_library(desktop STATIC
   UpdateSendingListener.cpp
   UserInput.cpp
   WallpaperUtil.cpp
+  ChatWindow.cpp
+  RemoteAssistLook.cpp
+  RemoteAssistUi.cpp
   Win32MirrorScreenDriver.cpp
   Win32ScreenDriver.cpp
   Win32ScreenDriverBaseImpl.cpp

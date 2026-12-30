@@ -40,6 +40,7 @@ DesktopWinImpl::DesktopWinImpl(ClipboardListener *extClipListener,
 : DesktopBaseImpl(extClipListener, extUpdSendingListener, extDeskTermListener, log),
   m_wallPaper(0),
   m_deskConf(0),
+  m_assistUi(0),
   m_log(log),
   m_scrDriverFactory(Configurator::getInstance()->getServerConfig())
 {
@@ -55,6 +56,7 @@ DesktopWinImpl::DesktopWinImpl(ClipboardListener *extClipListener,
     applyNewConfiguration();
     m_wallPaper = new WallpaperUtil(m_log);
     m_wallPaper->updateWallpaper();
+    m_assistUi = new RemoteAssistUi(this, m_log);
 
     Configurator::getInstance()->addListener(this);
   } catch (Exception &ex) {
@@ -78,6 +80,9 @@ void DesktopWinImpl::freeResource()
 {
   Configurator::getInstance()->removeListener(this);
 
+  // The windows go first: they may still hand a message to this desktop.
+  if (m_assistUi) delete m_assistUi;
+  m_assistUi = 0;
   if (m_wallPaper) delete m_wallPaper;
 
   if (m_updateHandler) delete m_updateHandler;
@@ -113,6 +118,20 @@ bool DesktopWinImpl::isRemoteInputTempBlocked()
 void DesktopWinImpl::applyLocalInputLock(bool locked)
 {
   m_deskConf->setViewerLock(locked);
+}
+
+void DesktopWinImpl::applyChatShow(const StringStorage *text)
+{
+  if (m_assistUi != 0) {
+    m_assistUi->showChat(text);
+  }
+}
+
+void DesktopWinImpl::applyChatReset()
+{
+  if (m_assistUi != 0) {
+    m_assistUi->resetChat();
+  }
 }
 
 void DesktopWinImpl::applyNewConfiguration()

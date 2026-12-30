@@ -32,6 +32,8 @@
 #include "DesktopBaseImpl.h"
 #include "Win32ScreenDriverFactory.h"
 #include "log-writer/LogWriter.h"
+// Modified for FarSightVNC on 2026-12-30: windows for the user of this machine.
+#include "RemoteAssistUi.h"
 
 class DesktopWinImpl : public GuiThread, public DesktopBaseImpl
 {
@@ -56,12 +58,19 @@ private:
   virtual void applyNewConfiguration();
   // Modified for FarSightVNC on 2026-12-24: locks of the viewers.
   virtual void applyLocalInputLock(bool locked);
+  // Modified for FarSightVNC on 2026-12-30: the chat window, in this process.
+  virtual void applyChatShow(const StringStorage *text);
+  virtual void applyChatReset();
 
   Win32ScreenDriverFactory m_scrDriverFactory;
 
   WallpaperUtil *m_wallPaper;
 
   DesktopConfigLocal *m_deskConf;
+
+  // Modified for FarSightVNC on 2026-12-30: the chat window for the user of
+  // this machine (the server runs in that user's session).
+  RemoteAssistUi *m_assistUi;
 
   LogWriter *m_log;
 };
