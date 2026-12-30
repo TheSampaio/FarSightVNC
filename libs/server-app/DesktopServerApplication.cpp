@@ -114,7 +114,9 @@ DesktopServerApplication::DesktopServerApplication(HINSTANCE appInstance,
     m_uiSrv = new UserInputServer(m_srvToClGate, m_dispatcher, this, &m_log);
     m_cfgServer = new ConfigServer(m_dispatcher, &m_log);
     m_gateKickHandler = new GateKickHandler(m_dispatcher);
-    m_assistSrv = new AssistServer(m_srvToClGate, m_dispatcher, &m_log);
+    m_assistSrv = new AssistServer(m_srvToClGate, m_dispatcher,
+                                   [this]() { return m_updHandlerSrv->honoursCaptureExclusion(); },
+                                   &m_log);
 
     // Start servers
     m_dispatcher->resume();

@@ -85,6 +85,8 @@ public:
   virtual void addChatListener(LocalChatListener *listener);
   virtual void removeChatListener(LocalChatListener *listener);
   virtual void showChatToLocalUser(const StringStorage *text);
+  // Modified for FarSightVNC on 2026-12-30: privacy mode.
+  virtual unsigned char setPrivacyMode(bool acquire);
   // LocalChatListener: the user of this machine typed a message; it goes to
   // every session that enabled the chat.
   virtual void onLocalChatMessage(const StringStorage *text);
@@ -115,6 +117,10 @@ protected:
   // clears and hides that window.
   virtual void applyChatShow(const StringStorage *text) = 0;
   virtual void applyChatReset() = 0;
+  // Modified for FarSightVNC on 2026-12-30: shows (true) or removes the black
+  // screen of privacy mode, with the first hold and the last release. Returns
+  // PrivacyDefs::PRIVACY_ANSWER or the reason of a refusal.
+  virtual unsigned char applyPrivacy(bool on) = 0;
 
   virtual bool updateExternalFrameBuffer(FrameBuffer *fb, const Region *region,
                                          const Rect *viewPort);
@@ -143,6 +149,11 @@ protected:
   // Modified for FarSightVNC on 2026-12-30: the sessions that enabled the chat.
   std::vector<LocalChatListener *> m_chatListeners;
   LocalMutex m_chatListenersMutex;
+
+  // Modified for FarSightVNC on 2026-12-30: the holds of privacy mode (the
+  // same counting as the locks of the input).
+  LocalInputLockCount m_privacyHolds;
+  LocalMutex m_privacyMutex;
 
   // External listeners
   UpdateSendingListener *m_extUpdSendingListener;

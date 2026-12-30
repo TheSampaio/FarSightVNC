@@ -44,6 +44,10 @@ public:
   // Internal dispatcher
   virtual void onRequest(UINT8 reqCode, BlockingGate *backGate);
 
+  // Modified for FarSightVNC on 2026-12-30: privacy mode, the capture path of
+  // this desktop server (UpdateHandler::honoursCaptureExclusion()).
+  bool honoursCaptureExclusion() { return m_updateHandler->honoursCaptureExclusion(); }
+
 protected:
   virtual void onUpdate();
 

@@ -75,6 +75,9 @@ private:
   // desktop server (the session of the user); the requests go over the pipe.
   virtual void applyChatShow(const StringStorage *text);
   virtual void applyChatReset();
+  // Modified for FarSightVNC on 2026-12-30: the black screen lives in the
+  // desktop server; it is asked again when the desktop server reconnects.
+  virtual unsigned char applyPrivacy(bool on);
 
   // Inter process transport
   ReconnectingChannel *m_clToSrvChan;
@@ -93,6 +96,8 @@ private:
   volatile bool m_viewerLock;
   // Modified for FarSightVNC on 2026-12-30: the chat window of the desktop server.
   AssistClient *m_assistClient;
+  // The last privacy state asked of the desktop server (applyPrivacy()).
+  volatile bool m_privacyOn;
 
   LogWriter *m_log;
 };

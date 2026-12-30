@@ -28,6 +28,8 @@
 #include "desktop/RemoteAssistUi.h"
 #include "log-writer/LogWriter.h"
 
+#include <functional>
+
 // Runs in the desktop server (the session of the interactive user) and owns
 // the windows for that user (RemoteAssistUi). It takes the requests of the
 // service (AssistClient) and sends what the user typed in the chat window
@@ -43,7 +45,10 @@ public:
 
   // forwGate: the server -> client gate; dispatcher: the dispatcher of the
   // client -> server channel.
-  AssistServer(BlockingGate *forwGate, DesktopSrvDispatcher *dispatcher, LogWriter *log);
+  // honoursCaptureExclusion tells whether the screen capture of this
+  // desktop server leaves out the black screen of privacy mode.
+  AssistServer(BlockingGate *forwGate, DesktopSrvDispatcher *dispatcher,
+               std::function<bool()> honoursCaptureExclusion, LogWriter *log);
   virtual ~AssistServer();
 
 protected:
@@ -53,6 +58,7 @@ private:
   // LocalChatListener (thread of the windows).
   virtual void onLocalChatMessage(const StringStorage *text);
 
+  std::function<bool()> m_honoursCaptureExclusion;
   LogWriter *m_log;
   RemoteAssistUi *m_ui;
 };

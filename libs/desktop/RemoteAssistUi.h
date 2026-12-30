@@ -29,9 +29,10 @@
 #include "win-system/WindowsEvent.h"
 
 class ChatWindow;
+class PrivacyCurtain;
 
-// The thread that owns the chat window (ChatWindow) on the desktop of the
-// interactive user. It runs in the process that is in that user's session:
+// The thread that owns the chat window (ChatWindow) and the black screen of
+// privacy mode (PrivacyCurtain) on the desktop of the interactive user. It runs in the process that is in that user's session:
 // the server itself in application mode (DesktopWinImpl), the desktop
 // server of the service otherwise (desktop-ipc/AssistServer). The windows go
 // away with the process.
@@ -51,6 +52,10 @@ public:
   void showChat(const StringStorage *text);
   // The last chat session ended: the messages are cleared, the window hidden.
   void resetChat();
+  // Privacy mode: shows (on) or removes the black screen. Returns
+  // PrivacyDefs::PRIVACY_ANSWER or the reason of a refusal. Waits for the
+  // thread of the windows (at most a few seconds).
+  unsigned char setPrivacy(bool on);
 
 private:
   virtual void execute();
@@ -61,6 +66,10 @@ private:
 
   static const UINT WM_ASSIST_SHOW_CHAT = WM_APP + 1;
   static const UINT WM_ASSIST_RESET_CHAT = WM_APP + 2;
+  static const UINT WM_ASSIST_PRIVACY = WM_APP + 3;
+  static const UINT WM_ASSIST_DISPLAY_CHANGE = WM_APP + 4;
+  static const UINT_PTR TIMER_RAISE = 1;
+  static const UINT RAISE_MS = 1000;
 
   LocalChatListener *m_localChat;
   LogWriter *m_log;
@@ -68,6 +77,7 @@ private:
   HWND volatile m_window;
   WindowsEvent m_started;
   ChatWindow *m_chat;
+  PrivacyCurtain *m_curtain;
 };
 
 #endif // __REMOTEASSISTUI_H__

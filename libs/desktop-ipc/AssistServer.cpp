@@ -22,18 +22,21 @@
 
 #include "AssistServer.h"
 
+#include "rfb/MsgDefs.h"
 #include "thread/AutoLock.h"
 #include "util/Exception.h"
 
 AssistServer::AssistServer(BlockingGate *forwGate, DesktopSrvDispatcher *dispatcher,
-                           LogWriter *log)
+                           std::function<bool()> honoursCaptureExclusion, LogWriter *log)
 : DesktopServerProto(forwGate),
+  m_honoursCaptureExclusion(honoursCaptureExclusion),
   m_log(log),
   m_ui(0)
 {
   m_ui = new RemoteAssistUi(this, m_log);
   dispatcher->registerNewHandle(ASSIST_CHAT_SHOW_REQ, this);
   dispatcher->registerNewHandle(ASSIST_CHAT_RESET_REQ, this);
+  dispatcher->registerNewHandle(ASSIST_PRIVACY_REQ, this);
 }
 
 AssistServer::~AssistServer()
@@ -54,6 +57,19 @@ void AssistServer::onRequest(UINT8 reqCode, BlockingGate *backGate)
   case ASSIST_CHAT_RESET_REQ:
     m_ui->resetChat();
     break;
+  case ASSIST_PRIVACY_REQ:
+  {
+    bool on = backGate->readUInt8() != 0;
+    unsigned char result = PrivacyDefs::PRIVACY_ANSWER;
+    if (on && m_honoursCaptureExclusion && !m_honoursCaptureExclusion()) {
+      m_log->message(_T("Privacy mode refused: the mirror driver captures the black screen"));
+      result = PrivacyDefs::PRIVACY_UNSUPPORTED_CAPTURE;
+    } else {
+      result = m_ui->setPrivacy(on);
+    }
+    backGate->writeUInt8(result);
+    break;
+  }
   default:
     StringStorage errMess;
     errMess.format(_T("Unknown %d protocol code received by AssistServer"), (int)reqCode);

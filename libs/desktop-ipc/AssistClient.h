@@ -44,6 +44,10 @@ public:
 
   void showChat(const StringStorage *text);
   void resetChat();
+  // Privacy mode in the desktop server, over gate (the client -> server gate,
+  // or the gate of a new channel when the desktop server reconnects).
+  // Returns PrivacyDefs::PRIVACY_ANSWER or the reason of a refusal.
+  unsigned char setPrivacy(BlockingGate *gate, bool on);
 
 protected:
   virtual void onRequest(UINT8 reqCode, BlockingGate *backGate);

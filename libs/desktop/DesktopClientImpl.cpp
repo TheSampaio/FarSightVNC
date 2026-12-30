@@ -30,6 +30,7 @@
 #include "SasUserInput.h"
 #include "WindowsUserInput.h"
 #include "DesktopConfigLocal.h"
+#include "rfb/MsgDefs.h"
 
 DesktopClientImpl::DesktopClientImpl(ClipboardListener *extClipListener,
                        UpdateSendingListener *extUpdSendingListener,
@@ -46,6 +47,7 @@ DesktopClientImpl::DesktopClientImpl(ClipboardListener *extClipListener,
   m_deskConf(0),
   m_viewerLock(false),
   m_assistClient(0),
+  m_privacyOn(false),
   m_gateKicker(0),
   m_log(log)
 {
@@ -173,6 +175,13 @@ void DesktopClientImpl::onReconnect(Channel *newChannelTo, Channel *newChannelFr
       m_deskConf->setViewerLock(&gate, true);
     }
   }
+  // A new desktop server starts without the black screen.
+  if (m_assistClient != 0 && m_privacyOn) {
+    unsigned char result = m_assistClient->setPrivacy(&gate, true);
+    if (result != PrivacyDefs::PRIVACY_ANSWER) {
+      m_log->error(_T("The new desktop server refused privacy mode (%d)"), (int)result);
+    }
+  }
   if (m_updateHandler) {
     m_log->info(_T("try update remote UpdateHandler from the ")
               _T("DesktopClientImpl::onReconnect() function"));
@@ -226,6 +235,13 @@ void DesktopClientImpl::applyChatShow(const StringStorage *text)
 void DesktopClientImpl::applyChatReset()
 {
   m_assistClient->resetChat();
+}
+
+unsigned char DesktopClientImpl::applyPrivacy(bool on)
+{
+  unsigned char result = m_assistClient->setPrivacy(m_clToSrvGate, on);
+  m_privacyOn = on && result == PrivacyDefs::PRIVACY_ANSWER;
+  return result;
 }
 
 void DesktopClientImpl::applyNewConfiguration()

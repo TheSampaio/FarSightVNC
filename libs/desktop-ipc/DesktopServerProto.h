@@ -139,6 +139,9 @@ protected:
   // (StringUTF8, empty: only show the window), clear and hide it. No answer.
   static const UINT8 ASSIST_CHAT_SHOW_REQ = 53;
   static const UINT8 ASSIST_CHAT_RESET_REQ = 54;
+  // Modified for FarSightVNC on 2026-12-30: privacy mode, UINT8 0 or 1;
+  // answered with UINT8 PrivacyDefs::PRIVACY_* (rfb/MsgDefs.h).
+  static const UINT8 ASSIST_PRIVACY_REQ = 55;
 
 private:
   void checkPixelFormat(const PixelFormat *pf);

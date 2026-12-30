@@ -30,6 +30,7 @@
 #include "util/BrokenHandleException.h"
 // Modified for FarSightVNC on 2026-12-30: chat with the user of this machine.
 #include "thread/AutoLock.h"
+#include "rfb/MsgDefs.h"
 #include <algorithm>
 
 DesktopBaseImpl::DesktopBaseImpl(ClipboardListener *extClipListener,
@@ -340,6 +341,37 @@ void DesktopBaseImpl::onLocalChatMessage(const StringStorage *text)
   for (size_t i = 0; i < m_chatListeners.size(); i++) {
     m_chatListeners[i]->onLocalChatMessage(text);
   }
+}
+
+// Modified for FarSightVNC on 2026-12-30: privacy mode.
+unsigned char DesktopBaseImpl::setPrivacyMode(bool acquire)
+{
+  AutoLock al(&m_privacyMutex);
+  if (acquire) {
+    if (!m_privacyHolds.isLocked()) {
+      unsigned char result = PrivacyDefs::PRIVACY_FAILED;
+      try {
+        result = applyPrivacy(true);
+      } catch (Exception &e) {
+        m_log->error(_T("Exception in DesktopBaseImpl::setPrivacyMode %s"), e.getMessage());
+      }
+      if (result != PrivacyDefs::PRIVACY_ANSWER) {
+        return result;
+      }
+    }
+    m_privacyHolds.acquire();
+    m_log->info(_T("Privacy mode holds: %u"), m_privacyHolds.count());
+    return PrivacyDefs::PRIVACY_ANSWER;
+  }
+  if (m_privacyHolds.release()) {
+    try {
+      applyPrivacy(false);
+    } catch (Exception &e) {
+      m_log->error(_T("Exception in DesktopBaseImpl::setPrivacyMode %s"), e.getMessage());
+    }
+  }
+  m_log->info(_T("Privacy mode holds: %u"), m_privacyHolds.count());
+  return PrivacyDefs::PRIVACY_ANSWER;
 }
 
 void DesktopBaseImpl::setLocalInputLock(bool acquire)

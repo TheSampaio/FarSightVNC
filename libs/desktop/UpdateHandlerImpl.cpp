@@ -196,3 +196,10 @@ void UpdateHandlerImpl::setExcludedRegion(const Region *excludedRegion)
 {
   m_updateKeeper.setExcludedRegion(excludedRegion);
 }
+
+// Modified for FarSightVNC on 2026-12-30: privacy mode. The driver is
+// created once, in the constructor.
+bool UpdateHandlerImpl::honoursCaptureExclusion()
+{
+  return m_screenDriver == 0 || m_screenDriver->honoursCaptureExclusion();
+}

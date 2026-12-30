@@ -94,6 +94,13 @@ public:
   // by concrete implementation.
   // Implementions will not ensure that this function is thread safety.
   virtual Region getVideoRegion() = 0;
+
+  // Modified for FarSightVNC on 2026-12-30: privacy mode. True when the
+  // frames of this driver leave out the windows excluded from capture
+  // (SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)): GDI BitBlt and the
+  // desktop duplication do, a mirror driver (which receives the drawing
+  // itself) does not.
+  virtual bool honoursCaptureExclusion() { return true; }
 };
 
 #endif // __SCREENDRIVER_H__

@@ -32,6 +32,7 @@
 #include "WindowsUserInput.h"
 #include "win-system/Environment.h"
 #include "win-system/WindowsDisplays.h"
+#include "rfb/MsgDefs.h"
 
 DesktopWinImpl::DesktopWinImpl(ClipboardListener *extClipListener,
                        UpdateSendingListener *extUpdSendingListener,
@@ -132,6 +133,19 @@ void DesktopWinImpl::applyChatReset()
   if (m_assistUi != 0) {
     m_assistUi->resetChat();
   }
+}
+
+unsigned char DesktopWinImpl::applyPrivacy(bool on)
+{
+  if (m_assistUi == 0) {
+    return on ? PrivacyDefs::PRIVACY_FAILED : PrivacyDefs::PRIVACY_ANSWER;
+  }
+  // A capture path that would show the black screen to the viewers refuses.
+  if (on && !m_updateHandler->honoursCaptureExclusion()) {
+    m_log->message(_T("Privacy mode refused: the mirror driver captures the black screen"));
+    return PrivacyDefs::PRIVACY_UNSUPPORTED_CAPTURE;
+  }
+  return m_assistUi->setPrivacy(on);
 }
 
 void DesktopWinImpl::applyNewConfiguration()

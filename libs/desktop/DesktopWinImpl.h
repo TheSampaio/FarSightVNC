@@ -61,6 +61,8 @@ private:
   // Modified for FarSightVNC on 2026-12-30: the chat window, in this process.
   virtual void applyChatShow(const StringStorage *text);
   virtual void applyChatReset();
+  // Modified for FarSightVNC on 2026-12-30: the black screen, in this process.
+  virtual unsigned char applyPrivacy(bool on);
 
   Win32ScreenDriverFactory m_scrDriverFactory;
 

@@ -23,6 +23,7 @@
 #include "AssistClient.h"
 
 #include "AssistServer.h"
+#include "rfb/MsgDefs.h"
 #include "thread/AutoLock.h"
 #include "util/Exception.h"
 
@@ -58,6 +59,19 @@ void AssistClient::resetChat()
   } catch (Exception &e) {
     m_log->error(_T("Cannot reset the chat of the desktop server: %s"), e.getMessage());
   }
+}
+
+unsigned char AssistClient::setPrivacy(BlockingGate *gate, bool on)
+{
+  try {
+    AutoLock al(gate);
+    gate->writeUInt8(ASSIST_PRIVACY_REQ);
+    gate->writeUInt8(on ? 1 : 0);
+    return gate->readUInt8();
+  } catch (Exception &e) {
+    m_log->error(_T("Privacy request to the desktop server failed: %s"), e.getMessage());
+  }
+  return on ? PrivacyDefs::PRIVACY_FAILED : PrivacyDefs::PRIVACY_ANSWER;
 }
 
 void AssistClient::onRequest(UINT8 reqCode, BlockingGate *backGate)

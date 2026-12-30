@@ -98,6 +98,15 @@ public:
   // window.
   virtual void showChatToLocalUser(const StringStorage *text) = 0;
 
+  // Modified for FarSightVNC on 2026-12-30: privacy mode of the FarSight
+  // viewers (rfb-sconn/PrivacyExchange.h). A session takes (true) or gives
+  // back (false) a hold of the black screen on the monitors of this machine,
+  // excluded from capture. The holds are counted: the screen stays black
+  // while any session holds one. Returns PrivacyDefs::PRIVACY_ANSWER, or the
+  // reason why a first hold was refused (rfb/MsgDefs.h), in which case
+  // nothing is held. Every successful acquire must be matched by a release.
+  virtual unsigned char setPrivacyMode(bool acquire) = 0;
+
   // Updates external frame buffer pixels only for the region from view port
   // located at the place in a central frame buffer.
   // If view port is out of central frame buffer bounds the function will return false.

@@ -45,6 +45,7 @@ add_library(desktop STATIC
   UserInput.cpp
   WallpaperUtil.cpp
   ChatWindow.cpp
+  PrivacyCurtain.cpp
   RemoteAssistLook.cpp
   RemoteAssistUi.cpp
   Win32MirrorScreenDriver.cpp

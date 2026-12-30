@@ -22,6 +22,8 @@
 #include "RemoteAssistUi.h"
 
 #include "ChatWindow.h"
+#include "PrivacyCurtain.h"
+#include "rfb/MsgDefs.h"
 
 #include <string>
 
@@ -35,7 +37,8 @@ RemoteAssistUi::RemoteAssistUi(LocalChatListener *localChat, LogWriter *log)
 : m_localChat(localChat),
   m_log(log),
   m_window(0),
-  m_chat(0)
+  m_chat(0),
+  m_curtain(0)
 {
   resume();
   // The window exists (or failed) before the first call is handed over.
@@ -64,6 +67,20 @@ void RemoteAssistUi::resetChat()
   if (m_window != 0) {
     PostMessageW(m_window, WM_ASSIST_RESET_CHAT, 0, 0);
   }
+}
+
+unsigned char RemoteAssistUi::setPrivacy(bool on)
+{
+  if (m_window == 0) {
+    return on ? PrivacyDefs::PRIVACY_FAILED : PrivacyDefs::PRIVACY_ANSWER;
+  }
+  DWORD_PTR result = PrivacyDefs::PRIVACY_FAILED;
+  if (!SendMessageTimeoutW(m_window, WM_ASSIST_PRIVACY, on ? 1 : 0, 0,
+                           SMTO_BLOCK | SMTO_ABORTIFHUNG, 5000, &result)) {
+    m_log->error(_T("The remote assist thread did not answer the privacy request"));
+    return on ? PrivacyDefs::PRIVACY_FAILED : PrivacyDefs::PRIVACY_ANSWER;
+  }
+  return static_cast<unsigned char>(result);
 }
 
 void RemoteAssistUi::onTerminate()
@@ -97,6 +114,7 @@ void RemoteAssistUi::execute()
     StringStorage message(text.c_str());
     m_localChat->onLocalChatMessage(&message);
   }, m_log);
+  m_curtain = new PrivacyCurtain(window, WM_ASSIST_DISPLAY_CHANGE, m_log);
   m_window = window;
   m_started.notify();
 
@@ -110,6 +128,9 @@ void RemoteAssistUi::execute()
   }
 
   m_window = 0;
+  // The black screen never outlives the thread.
+  delete m_curtain;
+  m_curtain = 0;
   delete m_chat;
   m_chat = 0;
   DestroyWindow(window);
@@ -155,6 +176,45 @@ LRESULT RemoteAssistUi::onMessage(HWND hwnd, UINT message, WPARAM wParam, LPARAM
       m_chat->reset();
     }
     return 0;
+  case WM_ASSIST_PRIVACY:
+  {
+    if (m_curtain == 0) {
+      return wParam != 0 ? PrivacyDefs::PRIVACY_FAILED : PrivacyDefs::PRIVACY_ANSWER;
+    }
+    if (wParam == 0) {
+      m_curtain->hide();
+      KillTimer(hwnd, TIMER_RAISE);
+      return PrivacyDefs::PRIVACY_ANSWER;
+    }
+    unsigned char result = m_curtain->show();
+    if (result == PrivacyDefs::PRIVACY_ANSWER) {
+      // The chat window stays above the black screen: the user can read the
+      // technician while the screen is black.
+      if (m_chat != 0) {
+        m_chat->raise();
+      }
+      SetTimer(hwnd, TIMER_RAISE, RAISE_MS, 0);
+    }
+    return result;
+  }
+  case WM_ASSIST_DISPLAY_CHANGE:
+    if (m_curtain != 0) {
+      m_curtain->onDisplayChange();
+      if (m_chat != 0) {
+        m_chat->raise();
+      }
+    }
+    return 0;
+  case WM_TIMER:
+    if (wParam == TIMER_RAISE && m_curtain != 0 && m_curtain->isShown()) {
+      // Another topmost window may have come above the black screen.
+      m_curtain->raise();
+      if (m_chat != 0) {
+        m_chat->raise();
+      }
+      return 0;
+    }
+    break;
   }
   return DefWindowProcW(hwnd, message, wParam, lParam);
 }

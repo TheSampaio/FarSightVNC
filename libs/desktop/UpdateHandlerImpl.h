@@ -42,6 +42,8 @@ public:
   bool checkForUpdates(Region *region);
 
   virtual void setExcludedRegion(const Region *excludedRegion);
+  // Modified for FarSightVNC on 2026-12-30: the capture path of the driver.
+  virtual bool honoursCaptureExclusion();
 
 private:
   virtual void executeDetectors();
