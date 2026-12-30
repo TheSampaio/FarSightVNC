@@ -398,7 +398,6 @@ enum class T : unsigned
 
   // Home tabs (ShellWindow.cpp)
   TabNewTab,
-  TabMenuPinnedHome,
 
   // Parts of Home (HomePage.cpp, Settings > Appearance)
   HomeMenuShowFavorites,
@@ -1086,9 +1085,6 @@ inline constexpr TextEntry kTexts[] = {
   { T::TabNewTab,
     L"New tab",
     L"Nova aba" },
-  { T::TabMenuPinnedHome,
-    L"Pinned",
-    L"Fixada" },
   // Parts of Home (HomePage.cpp, Settings > Appearance)
   { T::HomeMenuShowFavorites,
     L"Show Favorites on Home",

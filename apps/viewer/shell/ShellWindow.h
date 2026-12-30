@@ -88,17 +88,16 @@ public:
   // Creates the tab of a session that is about to start, to be passed to its
   // ViewerInstance as the host, and then shown with attachSession(). With
   // replaceId the session takes the place of the tab with that id (the tab
-  // of a session that ended to reconnect); else it is a new tab right after
-  // the active one (a session started from Home leaves the Home tab alone).
+  // of a session that ended to reconnect, a Home tab that connects); else it
+  // is a new tab at the end of the strip.
   SessionTab *beginSessionTab(unsigned replaceId = 0);
   // Shows the session of instance in tab, which beginSessionTab() returned.
   void attachSession(SessionTab *tab, ViewerInstance *instance);
-  // Shows the pinned Home of the window (adds it when there is none, as the
-  // first tab), opening the frame if necessary.
+  // Gives a window without tabs its Home tab, opening the frame if
+  // necessary.
   void showHome();
   // The id of the tab a connection from the Home page replaces: the active
-  // tab when it is a new-tab Home, else 0 (the pinned Home stays, the
-  // session opens in a tab of its own).
+  // tab when it is a Home tab (the session takes its place), else 0.
   unsigned homeConnectTabId() const;
   // The shell has a tab with this id.
   bool hasTab(unsigned id) const;
@@ -130,8 +129,8 @@ public:
   // Opens or activates the Settings tab and selects its section.
   void openSettings(SettingsSectionId section);
 
-  // Tab commands (title bar, keyboard shortcuts). newTab() ("+", Ctrl+T): on
-  // a Home tab its address field; else a new-tab Home after the sessions.
+  // Tab commands (title bar, keyboard shortcuts). newTab() ("+", Ctrl+T): a
+  // new Home tab at the end, its address field focused.
   void newTab();
   void activateTab(size_t index);
   // Activates tab, a tab of this window (a merged tab stays the open one).
@@ -139,7 +138,8 @@ public:
   void activateNextTab();
   void activatePreviousTab();
   // Closes the tab: a Home tab at once, a session through its window (it may
-  // refuse).
+  // refuse). The last tab of a connection turns into Home; the last Home tab
+  // closes the window (TabClosePolicy.h).
   void closeTab(size_t index);
   void closeActiveTab();
   // Ctrl+T, Ctrl+W, Ctrl+Tab and Ctrl+Shift+Tab (ShellShortcuts.h) while the
@@ -154,30 +154,29 @@ public:
   // Modified for FarSightVNC on 2026-12-24: pinned tabs. Pins or unpins the
   // tab at index (TabPlacement.h, pinTargetIndex()).
   void togglePin(size_t index);
-  // Adds the pinned tabs kept from the last run as placeholders after Home
-  // and the pinned tabs there are; none of them connects, the active tab
-  // stays.
+  // Adds the pinned tabs kept from the last run as placeholders after the
+  // pinned tabs there are; none of them connects, the active tab stays.
   void restorePinnedTabs(const std::vector<fsv::shell::PinnedTab> &tabs);
   // The pinned tabs with an address, in their order, to be kept.
   std::vector<fsv::shell::PinnedTab> pinnedTabs() const;
 
   // Tabs that move between windows, browser style. A session moves with its
-  // view and its connection (nothing reconnects); a new-tab Home starts
-  // again empty in the other window. The pinned Home of a window never
-  // moves on its own, nor does the Settings tab or a session that is
-  // reconnecting.
+  // view and its connection (nothing reconnects); a Home tab starts again
+  // empty in the other window. The Settings tab and a session that is
+  // reconnecting never move.
   bool canMoveTab(size_t index) const;
-  // The tab goes to a new window of its own, which gets its pinned Home at
-  // index 0; screenPoint (null: near this window) is where it was dropped.
+  // The tab goes to a new window of its own, which holds that tab only;
+  // screenPoint (null: near this window) is where it was dropped. The only
+  // tab of a window does not move (the window is already its own).
   void moveTabToNewWindow(size_t index, const POINT *screenPoint);
   // The tab goes to target, at insertion (an index of the tab strip of
-  // target, TabModel::npos: after its sessions), and becomes its active tab.
+  // target, TabModel::npos: at its end), and becomes its active tab. A
+  // window left without tabs closes.
   // hovered: the tab of target under the pointer of a drop (its group).
   void moveTabToWindow(size_t index, ShellWindow *target, size_t insertion,
                        size_t hovered = TabModel::npos);
-  // Every tab of this window, its pinned Home included, goes to target; the
-  // target then counts two pinned Home tabs and removes the most recent one
-  // (normalizePinnedHome()), keeping its own at index 0. This window closes.
+  // Every tab of this window goes to target, its groups with them (Settings
+  // closes). This window closes.
   bool canMergeInto() const;
   void mergeInto(ShellWindow *target);
   // A tab group of the window. Groups are not kept for the next start (the
@@ -226,7 +225,8 @@ private:
   // Takes the tab at index out of the shell for another window: its view
   // stays alive (hidden), the next tab is shown.
   std::unique_ptr<ShellTab> releaseTab(size_t index);
-  // A new window of a detached tab: its pinned Home, windowed at point.
+  // A new window of a detached tab, windowed at point, shown with the tabs
+  // it was given.
   void showAsDetached(POINT point, SIZE size);
   // The other open windows, for the tab menu.
   std::vector<ShellWindow *> otherWindows() const;
@@ -237,9 +237,8 @@ private:
   void updateTabDrag(POINT screen);
   void endTabDrag(bool drop, POINT screen);
   void clearDragTarget();
-  // After a tab moved away: a window left with nothing but its pinned Home
-  // closes (when another window remains).
-  void closeIfOnlyHome();
+  // After a tab moved away: a window left without tabs closes.
+  void closeIfEmpty();
 
   // Tab groups (TabGroups.h).
   std::vector<fsv::shell::TabSlot> tabSlots() const;
@@ -267,12 +266,8 @@ private:
   // active one, or the frame has no other tab, or was never shown.
   bool isFrameOwner(const ShellTab *tab) const;
   size_t indexOfId(unsigned id) const;
-  // Index of the pinned Home, TabModel::npos without one.
-  size_t homeIndex() const;
-  // A Home tab: the pinned Home of the window or a new-tab Home.
-  std::unique_ptr<HomeTab> makeHome(bool pinned);
-  // Adds the pinned Home, not active, when the window has tabs but no Home.
-  void addMissingPinnedHome();
+  // A new Home tab of this window.
+  std::unique_ptr<HomeTab> makeHome();
   // Where tab goes in the order of the tabs (TabPlacement.h).
   fsv::shell::TabKind tabKind(const ShellTab *tab) const;
   // Adds tab in its place (newTabIndex()) and shows it, or puts it in the place of

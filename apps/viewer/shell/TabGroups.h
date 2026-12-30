@@ -19,6 +19,8 @@
 // Added for FarSightVNC on 2026-12-29: tab groups (Chrome and Edge style) and
 // the order of the tabs when they are dragged, grouped or move between
 // windows.
+// Modified for FarSightVNC on 2026-12-30: no pinned Home any more (any Home tab
+// can be grouped, dragged and moved like a session).
 //
 
 #ifndef _TAB_GROUPS_H_
@@ -34,12 +36,11 @@
 // The rules of the tab groups, without any window so that they can be tested
 // (TabGroupsTest.cpp). A tab is described by its kind (TabPlacement.h) and
 // the id of its group, 0 when it has none. The rules:
-//  - the pinned Home is never in a group, nor is a pinned tab (pinning a tab
-//    takes it out of its group, as in Chrome);
+//  - a pinned tab is never in a group (pinning a tab takes it out of its
+//    group, as in Chrome), nor is Settings;
 //  - the tabs of a group are always next to each other: a tab that joins a
 //    group goes to its end, a tab that leaves it goes right after it;
-//  - the pinned Home stays first and the pinned tabs stay right after it,
-//    whatever is dragged where.
+//  - the pinned tabs stay first, whatever is dragged where.
 namespace fsv::shell {
 
 // What the rules need to know of a tab.
@@ -50,21 +51,21 @@ struct TabSlot
 };
 
 // A tab of this kind can be in a group: a session (or one that waits to
-// reconnect) and a new-tab Home. The Settings page stays out, so that a new
-// session, which goes after the last session, never lands inside a group.
+// reconnect) and a Home tab. The Settings page stays out, so that a new
+// session, which goes at the end of the strip, never lands inside a group.
 inline bool canGroup(TabKind kind)
 {
-  return kind == TabKind::Session || kind == TabKind::NewTabHome;
+  return kind == TabKind::Session || kind == TabKind::Home;
 }
 
 namespace tab_groups_detail {
 
 inline bool pinnedKind(TabKind kind)
 {
-  return kind == TabKind::PinnedHome || kind == TabKind::PinnedSession;
+  return kind == TabKind::PinnedSession;
 }
 
-// Index right after the pinned Home and the pinned tabs (skip: a tab that
+// Index right after the pinned tabs (skip: a tab that
 // does not count).
 inline size_t afterPinned(const std::vector<TabSlot> &tabs, size_t skip)
 {
@@ -132,8 +133,8 @@ inline size_t leaveGroupIndex(const std::vector<TabSlot> &tabs, size_t from)
 // Where a dragged tab may land among the tabs, given where it was dropped
 // (an insertion point: 0 is before the first tab, tabs.size() after the
 // last one, counted without the dragged tab) and the index it comes from
-// (npos: it comes from another window). The pinned Home is never passed; a
-// pinned tab stays among the pinned tabs, any other tab stays after them.
+// (npos: it comes from another window). A pinned tab stays among the pinned
+// tabs, any other tab stays after them.
 // Returns the insertion point, counted without the dragged tab.
 inline size_t clampDropIndex(const std::vector<TabSlot> &tabs, size_t from, TabKind kind, size_t drop)
 {
@@ -144,14 +145,10 @@ inline size_t clampDropIndex(const std::vector<TabSlot> &tabs, size_t from, TabK
     }
   }
   size_t pinnedEnd = tab_groups_detail::afterPinned(others, static_cast<size_t>(-1));
-  size_t homeEnd = !others.empty() && others[0].kind == TabKind::PinnedHome ? 1 : 0;
   if (drop > others.size()) {
     drop = others.size();
   }
   if (kind == TabKind::PinnedSession) {
-    if (drop < homeEnd) {
-      drop = homeEnd;
-    }
     if (drop > pinnedEnd) {
       drop = pinnedEnd;
     }
@@ -195,7 +192,7 @@ inline bool groupsContiguous(const std::vector<TabSlot> &tabs)
   return true;
 }
 
-// No pinned Home and no pinned tab is in a group.
+// No pinned tab (nor Settings) is in a group.
 inline bool pinnedUngrouped(const std::vector<TabSlot> &tabs)
 {
   for (const TabSlot &tab : tabs) {
@@ -207,8 +204,7 @@ inline bool pinnedUngrouped(const std::vector<TabSlot> &tabs)
 }
 
 // The tab to activate when group is collapsed while the active tab is in
-// it: the first tab after the group, else the last one before it (the
-// pinned Home at worst). Returns active when the active tab is not in the
+// it: the first tab after the group, else the last one before it. Returns active when the active tab is not in the
 // group.
 inline size_t activeAfterCollapse(const std::vector<TabSlot> &tabs, size_t active, unsigned group)
 {

@@ -16,52 +16,42 @@
 // with this program; if not, write to the Free Software Foundation, Inc.,
 // 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 //
+// Modified for FarSightVNC on 2026-12-30: the browser model (afterTabClosed()):
+// the last session tab turns into Home, the last Home tab closes the window.
+//
 
 #ifndef _TAB_CLOSE_POLICY_H_
 #define _TAB_CLOSE_POLICY_H_
 
-#include <cstddef>
-
-// What the tabs of a shell window do when a session goes away, without any
-// window so that it can be tested. A session opened from Home sits in a tab
-// of its own to the right of the Home tab, which stays.
+// What a shell window does when one of its tabs goes away, without any
+// window so that it can be tested. As in a browser, there is no permanent
+// Home tab: a window ends with its last tab when that tab is a Home page;
+// closing the only tab of a connection (or Settings) brings Home back in its
+// place instead.
 namespace fsv::shell {
 
-enum class AfterSessionClosed
+enum class AfterTabClosed
 {
   // The neighbour of the closed tab takes over (TabModel::remove()).
   ActivateNeighbour,
-  // The Home tab is activated.
-  ActivateHome,
-  // There is no Home tab: a new one is shown.
-  ShowHome
+  // The window keeps going with a Home tab in the place of the closed one.
+  ShowHome,
+  // The window has nothing left and closes (the application ends with its
+  // last window).
+  CloseWindow
 };
 
-// What follows the removal of a session tab. sessionCount counts the sessions
-// before the removal (this one included).
-inline AfterSessionClosed afterSessionClosed(bool closingFrame, bool wasActive,
-                                             size_t sessionCount, bool homeExists)
+// What follows the removal of a tab. closingWindow: the user closed the
+// window (X, Alt+F4, the taskbar, WM_CLOSE), so every tab goes. lastTab: the
+// tab was the only one of the window. homePage: the tab was a Home page (not
+// a session, connected, connecting, reconnecting or the place of a pinned
+// one, nor Settings).
+inline AfterTabClosed afterTabClosed(bool closingWindow, bool lastTab, bool homePage)
 {
-  if (closingFrame) {
-    return AfterSessionClosed::ActivateNeighbour;
+  if (!lastTab) {
+    return AfterTabClosed::ActivateNeighbour;
   }
-  if (homeExists && (wasActive || sessionCount == 1)) {
-    return AfterSessionClosed::ActivateHome;
-  }
-  if (!homeExists && sessionCount == 1) {
-    return AfterSessionClosed::ShowHome;
-  }
-  return AfterSessionClosed::ActivateNeighbour;
-}
-
-// A session that ended by itself (the server closed it, an error, a cancelled
-// reconnection) leaves its tab when the tab was being closed, when it was the
-// last session or when there is a Home tab to go back to; otherwise (several
-// sessions and no Home) the tab turns into a Home tab. A session that is
-// reconnecting always keeps its tab.
-inline bool endedSessionLeavesTab(bool reconnecting, bool closing, size_t sessionCount, bool homeExists)
-{
-  return !reconnecting && (closing || sessionCount == 1 || homeExists);
+  return homePage || closingWindow ? AfterTabClosed::CloseWindow : AfterTabClosed::ShowHome;
 }
 
 } // namespace fsv::shell

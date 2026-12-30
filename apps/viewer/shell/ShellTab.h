@@ -21,6 +21,7 @@
 // Modified for FarSightVNC on 2026-12-24: pinned tabs (isPinned(), isPlaceholder(), connectionHost()).
 // Modified for FarSightVNC on 2026-12-28: isPinnedHome().
 // Modified for FarSightVNC on 2026-12-29: group() (tab groups).
+// Modified for FarSightVNC on 2026-12-30: no pinned Home any more (isPinnedHome() removed).
 //
 
 #ifndef _SHELL_TAB_H_
@@ -48,11 +49,9 @@ public:
   void setId(unsigned id) { m_id = id; }
   // The tab as a session tab, or 0 when it is not one.
   virtual SessionTab *asSession() { return 0; }
-  // The tab is a Home page: the pinned Home of the window or a new-tab Home.
+  // The tab is a Home page ("+", Ctrl+T, a new window), which becomes the
+  // session the user connects to from it.
   virtual bool isHome() const { return false; }
-  // The tab is the pinned Home of the window (TabKind::PinnedHome): always
-  // the first tab, never closed.
-  virtual bool isPinnedHome() const { return false; }
 
   // Titles of the tab: windowTitle names the frame while the tab is the
   // active one (taskbar, Alt+Tab), tabTitle is the label in the title bar.
@@ -68,7 +67,7 @@ public:
   bool isClosing() const { return m_closing; }
   void setClosing(bool closing) { m_closing = closing; }
 
-  // The tab is pinned: compact, right after Home, no close button. Only a
+  // The tab is pinned: compact, first in the strip, no close button. Only a
   // session (or the place of one) is ever pinned.
   bool isPinned() const { return m_pinned; }
   void setPinned(bool pinned) { m_pinned = pinned; }
