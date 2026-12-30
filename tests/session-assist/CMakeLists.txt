@@ -8,6 +8,7 @@ add_executable(session-assist-test
   SessionAssistTest.cpp
   ChatTextTest.cpp
   ChatSessionTest.cpp
+  PrivacySessionTest.cpp
   ViewerAssistTest.cpp)
 
 fsv_configure_executable(session-assist-test)

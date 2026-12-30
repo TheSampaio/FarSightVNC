@@ -40,12 +40,14 @@ void check(bool ok, const char *what)
 
 void testChatText(void (*check)(bool, const char *));
 void testChatSession(void (*check)(bool, const char *));
+void testPrivacySession(void (*check)(bool, const char *));
 void testViewerAssist(void (*check)(bool, const char *));
 
 int main()
 {
   testChatText(check);
   testChatSession(check);
+  testPrivacySession(check);
   testViewerAssist(check);
   printf("session-assist-test: %d passed, %d failed\n", g_passed, g_failed);
   return g_failed == 0 ? 0 : 1;

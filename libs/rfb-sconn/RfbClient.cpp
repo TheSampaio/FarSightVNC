@@ -33,6 +33,8 @@
 #include "InputControlExchange.h"
 // Modified for FarSightVNC on 2026-12-30: chat (ChatExchange).
 #include "ChatExchange.h"
+// Modified for FarSightVNC on 2026-12-30: privacy mode (PrivacyExchange).
+#include "PrivacyExchange.h"
 #include "network/socket/SocketStream.h"
 #include "RfbInitializer.h"
 #include "ClientAuthListener.h"
@@ -195,6 +197,7 @@ void RfbClient::execute()
   ClipboardFilesExchange *clipboardFiles = 0;
   InputControlExchange *inputControl = 0;
   ChatExchange *chat = 0;
+  PrivacyExchange *privacy = 0;
 
   RfbInitializer rfbInitializer(&sockStream, m_extAuthListener, this,
                                 !m_isOutgoing);
@@ -277,6 +280,11 @@ void RfbClient::execute()
     // Chat with the user of this machine: offered to every session, view-only
     // ones included. The session leaves the chat when it is deleted below.
     chat = new ChatExchange(&codeRegtor, m_desktop, &output, &peerStr, m_log);
+    // Privacy mode (black screen, with the local input locked): only for a
+    // session that may use the input. It ends when the session is deleted
+    // below, after the connection has ended.
+    privacy = new PrivacyExchange(&codeRegtor, m_desktop, &output, !m_viewOnly,
+                                  [this]() { return m_viewOnly; }, &peerStr, m_log);
     // echo extension initialization
     echoExtension = new EchoExtensionRequestHandler(&codeRegtor, &output, m_log);
     m_log->debug(_T("Echo extension handler has been created"));
@@ -313,6 +321,7 @@ void RfbClient::execute()
   // After this call, we are guaranteed not to be used by other threads.
   notifyAbStateChanging(IN_PENDING_TO_REMOVE);
 
+  if (privacy)              delete privacy;
   if (chat)                 delete chat;
   if (inputControl)         delete inputControl;
   if (clipboardFiles)       delete clipboardFiles;

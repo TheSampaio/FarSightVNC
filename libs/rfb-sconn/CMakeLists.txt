@@ -10,6 +10,7 @@ add_library(rfb-sconn STATIC
   Encoder.cpp
   EncoderStore.cpp
   InputControlExchange.cpp
+  PrivacyExchange.cpp
   HextileEncoder.cpp
   JpegCompressor.cpp
   JpegEncoder.cpp
