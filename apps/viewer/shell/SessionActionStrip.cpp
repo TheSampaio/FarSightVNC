@@ -457,6 +457,16 @@ void SessionActionStrip::createTooltips()
     tool.lpszText = const_cast<wchar_t *>(tr(tooltipOf(i, m_state)));
     SendMessage(m_tooltip, TTM_ADDTOOLW, 0, reinterpret_cast<LPARAM>(&tool));
   }
+  // Modified for FarSightVNC on 2026-12-30: the tooltips follow the theme
+  // (light or dark), in the session toolbar and in the full screen pill.
+  Theme::applyControlTheme(m_tooltip);
+}
+
+void SessionActionStrip::onThemeChanged()
+{
+  if (m_tooltip != 0) {
+    Theme::applyControlTheme(m_tooltip);
+  }
 }
 
 void SessionActionStrip::onLanguageChanged()
@@ -485,6 +495,9 @@ void SessionActionStrip::updateTooltipRects()
   if (m_tooltip == 0) {
     return;
   }
+  // The longer tooltips wrap at 360 DIPs instead of running across the
+  // screen.
+  SendMessage(m_tooltip, TTM_SETMAXTIPWIDTH, 0, m_chrome->dipsToPixels(360.0f));
   for (int i = 0; i < SESSION_ACTION_COUNT; i++) {
     if (!isPlaced(i)) {
       continue;

@@ -153,6 +153,8 @@ public:
   // UiLanguage::changedMessage(): the tooltips in the new language (the
   // owner calls it, then repaints).
   void onLanguageChanged();
+  // Theme::changedMessage(): the tooltips take the new theme.
+  void onThemeChanged();
 
   // Returns true if the state changed (the strip is then invalidated).
   bool setState(const SessionToolbarState &state);
