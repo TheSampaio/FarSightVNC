@@ -1,9 +1,9 @@
-FarSightVNC Viewer v1.13.0
+FarSightVNC Viewer v1.14.0
 =========================
 
 VNC client for Windows based on TightVNC Viewer 2.8.90.
 License: GNU GPL version 2 or later (see LICENSE.txt).
-Date: 2026-12-29 - branch develop.
+Date: 2026-12-30 - branch develop.
 
 
 Pinned favorites on Home, local shortcut capture and a button to release
@@ -14,7 +14,7 @@ Security fixes in file transfer, and a switch for it (v1.4.0a).
 Browser-style tabs and the new look in every window, the password prompt
 included (v1.5.0a). Single window with the FarSightVNC identity, a new
 start page and panels inside the window (v1.6.0a). Everything from earlier
-versions is retained. See CHANGES IN v1.13.0 below.
+versions is retained. See CHANGES IN v1.14.0 below.
 
 
 *** BREAKING CHANGE in v1.0.0a (still applies) ***
@@ -45,6 +45,11 @@ COMPATIBILITY
 Works with existing TightVNC servers with no change on the server side. The
 protocol, authentication, encodings, .vnc files and the settings stored in
 the registry are unchanged.
+
+Chat, privacy mode (black screen), "Block the remote user's keyboard and
+mouse", the local user notice and file paste with Ctrl+V only work when the
+remote computer runs the FarSight server. With a TightVNC server their
+buttons do not appear and the viewer sends exactly what it sent before.
 
 
 UPDATES (new in v1.0.0a)
@@ -87,6 +92,54 @@ can ignore it and keep the files where they are.
   as it is.
 
 
+CHANGES IN v1.14.0
+------------------
+- Closing the window works again. In v1.13.0 the X button, Alt+F4 and the
+  taskbar left the window open and the program running, because the
+  pinned Home refused to close.
+- Tabs work like a browser and the pinned Home is gone. A window starts
+  with one Home tab. "+" and Ctrl+T open a new Home tab at the end.
+  Connecting from a Home tab turns that tab into the session. Closing the
+  only tab of a session turns it back into Home, closing the last Home tab
+  closes the window, and closing the last window ends the program. A tab
+  dragged out to a new window takes only itself there. "Move to new
+  window" is grayed for the only tab of a window.
+- A clean Home. Until you change it, Home shows only the address field:
+  Favorites, Recent connections, the status bar and the "Connection
+  options" row are off (turn them on with a right-click on Home, or in
+  Settings > Appearance > Customize). A choice you already made is kept.
+- Typing in the address field always lists the matching favorites and
+  recent computers, even when those sections are hidden.
+- Long lists come in pages: 24 favorite cards or 25 recent rows per page,
+  with a page bar under the list.
+- Settings in the style of Windows 10: General, Appearance, Connection,
+  Display, Input, Updates, Advanced (listening port and logging, moved
+  from General) and About, a "Find a setting" box and switches instead of
+  check boxes. Your settings are stored as before.
+- Every button of the session toolbar and of the full screen bar has a
+  tooltip that says what it does.
+- With the FarSight server on the remote computer only (nothing of this
+  appears with a TightVNC server):
+  - Chat. The Chat button (a speech bubble) opens a chat panel at the
+    right of the session: messages with the sender and the time, a box to
+    type in, Enter sends. On the remote computer a small chat window
+    appears on top of the other windows, in English or Portuguese and
+    light or dark like Windows there, and the user can answer. A message
+    that arrives while the panel is closed puts a red counter on the
+    button and a dot on the tab. Nothing is saved: the chat is cleared
+    when the session ends. View-only sessions can chat too.
+  - Privacy mode. The crossed-out eye blacks out the monitors of the
+    remote computer, with the message "This computer is being serviced
+    remotely", while you keep seeing the real desktop. Its keyboard and
+    mouse are blocked at the same time. It ends when you click the button
+    again, when the connection ends, or 15 seconds after the viewer stops
+    renewing it. It needs Windows 10 version 2004 or later on the remote
+    computer; when it cannot be used, the viewer says why. Ctrl+Alt+Del
+    still works there (Windows does not let a program block it).
+  - "Block the remote user's keyboard and mouse": the lock button now says
+    so, and the "..." menu has it too, with Chat and Privacy mode.
+
+
 CHANGES IN v1.13.0
 ------------------
 - Ctrl+C and Ctrl+V work all the time again. The cause: the session
@@ -102,7 +155,7 @@ CHANGES IN v1.13.0
   "New tab" (an ordinary Home that closes) after the sessions, and
   connecting from it turns that tab into the session. A window opened
   from the command line or a .vnc file also gets its Home behind the
-  session.
+  session. (Replaced in v1.14.0: tabs now work like a browser.)
 - Customize Home: right-click Home, or use Settings > Appearance >
   Customize, to hide Favorites, Recent connections, the status bar and the
   Favorites, Recent and Listening Mode entries of the side panel.
@@ -132,6 +185,7 @@ CHANGES IN v1.13.0
   session does not reconnect: the connection, the clipboard and the
   keyboard carry on. "Merge this window into" moves every tab to another
   window; the extra Home is removed and the target keeps its own.
+  (Since v1.14.0 a new window holds only the moved tab, with no Home.)
 - Tab groups. In the tab menu: "Add to new group", "Add to group" and
   "Remove from group". A group has a name and a color. Click the group
   label to collapse or expand it; right-click it to rename it, change its
