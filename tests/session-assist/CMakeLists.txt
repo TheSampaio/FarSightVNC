@@ -6,7 +6,8 @@
 # and PrivacyCapability) against a fake server in memory.
 add_executable(session-assist-test
   SessionAssistTest.cpp
-  ChatTextTest.cpp)
+  ChatTextTest.cpp
+  ChatSessionTest.cpp)
 
 fsv_configure_executable(session-assist-test)
 target_include_directories(session-assist-test PRIVATE ${FSV_INCLUDE_ROOTS})

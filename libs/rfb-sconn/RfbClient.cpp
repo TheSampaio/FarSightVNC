@@ -31,6 +31,8 @@
 // Modified for FarSightVNC on 2026-12-24: input control (InputControlExchange).
 #include "ClipboardFilesExchange.h"
 #include "InputControlExchange.h"
+// Modified for FarSightVNC on 2026-12-30: chat (ChatExchange).
+#include "ChatExchange.h"
 #include "network/socket/SocketStream.h"
 #include "RfbInitializer.h"
 #include "ClientAuthListener.h"
@@ -192,6 +194,7 @@ void RfbClient::execute()
   EchoExtensionRequestHandler *echoExtension = 0;
   ClipboardFilesExchange *clipboardFiles = 0;
   InputControlExchange *inputControl = 0;
+  ChatExchange *chat = 0;
 
   RfbInitializer rfbInitializer(&sockStream, m_extAuthListener, this,
                                 !m_isOutgoing);
@@ -271,6 +274,9 @@ void RfbClient::execute()
     // deleted below, after the connection has ended.
     inputControl = new InputControlExchange(&codeRegtor, m_desktop, &output, !m_viewOnly,
                                             [this]() { return m_viewOnly; }, &peerStr, m_log);
+    // Chat with the user of this machine: offered to every session, view-only
+    // ones included. The session leaves the chat when it is deleted below.
+    chat = new ChatExchange(&codeRegtor, m_desktop, &output, &peerStr, m_log);
     // echo extension initialization
     echoExtension = new EchoExtensionRequestHandler(&codeRegtor, &output, m_log);
     m_log->debug(_T("Echo extension handler has been created"));
@@ -307,6 +313,7 @@ void RfbClient::execute()
   // After this call, we are guaranteed not to be used by other threads.
   notifyAbStateChanging(IN_PENDING_TO_REMOVE);
 
+  if (chat)                 delete chat;
   if (inputControl)         delete inputControl;
   if (clipboardFiles)       delete clipboardFiles;
   if (fileTransfer)         delete fileTransfer;
