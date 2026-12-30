@@ -63,3 +63,4 @@ bitmaps, `libs/gui/d2d/MenuIcons.cpp`).
 | `icons/group.svg` | `group` ("Add to new group" of the menu of a tab) |
 | `icons/ungroup.svg` | `ungroup` ("Remove from group" of the menu of a tab, "Ungroup" of the menu of a group) |
 | `icons/palette.svg` | `palette` ("Color" of the menu of a group) |
+| `icons/message-square.svg` | `message-square` (Chat button of the session toolbar and the "Chat" entry of the session "More" menu) |
