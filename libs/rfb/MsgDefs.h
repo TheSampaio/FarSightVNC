@@ -48,6 +48,9 @@ public:
   // InputControlDefs below for the wire format.
   static const UINT32 LOCAL_ACTIVITY_ENABLE = 0xFC000402;
   static const UINT32 INPUT_LOCK_REQUEST = 0xFC000403;
+  // Modified for FarSightVNC on 2026-12-30: chat, see ChatDefs below for the
+  // wire format.
+  static const UINT32 CHAT_MESSAGE = 0xFC000404;
 };
 
 class ServerMsgDefs
@@ -64,6 +67,8 @@ public:
   // Modified for FarSightVNC on 2026-12-24: input control.
   static const UINT32 LOCAL_ACTIVITY_STATE = 0xFC000401;
   static const UINT32 INPUT_LOCK_STATE = 0xFC000402;
+  // Modified for FarSightVNC on 2026-12-30: chat.
+  static const UINT32 CHAT_MESSAGE = 0xFC000403;
 };
 
 class Utf8CutTextDefs
@@ -183,5 +188,51 @@ public:
 
   static const unsigned int INPUT_LOCK_RENEW_MS = 5000;
   static const unsigned int INPUT_LOCK_LEASE_MS = 15000;
+};
+
+// Modified for FarSightVNC on 2026-12-30: chat between the technician (a
+// FarSight viewer) and the user of the FarSight server machine.
+//
+// One capability, a client message and a server message with the same
+// layout, advertised with the FarSight vendor signature (VendorDefs::FARSIGHT,
+// "FSVC") to every session, view-only ones included (talking is not
+// controlling). It is used only when both messages were matched, so a
+// FarSight viewer connected to a TightVNC server (which announces neither)
+// never sends one, and the server never sends CHAT_MESSAGE to a session
+// before that session sent one (a stock TightVNC viewer never does).
+//
+// CHAT_MESSAGE (client -> server, 0xFC000404)
+// CHAT_MESSAGE (server -> client, 0xFC000403)
+//   UINT8  kind            CHAT_ENABLE (0): the viewer takes chat messages
+//                          (sent once, right after the connection; no
+//                          effect on the screen of the server machine);
+//                          CHAT_OPEN (1): the technician opened the chat:
+//                          the server shows its chat window;
+//                          CHAT_TEXT (2): a message.
+//                          The server sends only CHAT_TEXT. A kind that is
+//                          not known is read in full and ignored.
+//   UINT32 length          size of text in bytes, at most CHAT_MAX_BYTES
+//                          (rfb/ChatText.h, 4096); 0 for the kinds without
+//                          text. A larger length is a protocol error and
+//                          ends the connection.
+//   UINT8  text[length]    UTF-8, no terminator. Plain text: it is never
+//                          interpreted as markup. Text that is not valid
+//                          UTF-8, or that is empty once cleaned
+//                          (ChatText::clean()), is dropped.
+//
+// The server shows the messages of every session in one chat window on the
+// desktop of the interactive user, and sends what the user types there to
+// every session that enabled the chat. Nothing is stored: the window is
+// cleared when the last of those sessions ends, the viewer clears its panel
+// when its connection ends.
+class ChatDefs
+{
+public:
+  static const char *const CHAT_MESSAGE_CLIENT_SIG;
+  static const char *const CHAT_MESSAGE_SERVER_SIG;
+
+  static const unsigned char CHAT_ENABLE = 0;
+  static const unsigned char CHAT_OPEN = 1;
+  static const unsigned char CHAT_TEXT = 2;
 };
 #endif // __RFB_MSG_DEFS_H_INCLUDED__

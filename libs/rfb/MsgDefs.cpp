@@ -41,3 +41,7 @@ const char *const InputControlDefs::LOCAL_ACTIVITY_ENABLE_SIG = "FSVCLAEN";
 const char *const InputControlDefs::LOCAL_ACTIVITY_STATE_SIG = "FSVCLAST";
 const char *const InputControlDefs::INPUT_LOCK_REQUEST_SIG = "FSVCILRQ";
 const char *const InputControlDefs::INPUT_LOCK_STATE_SIG = "FSVCILST";
+
+// Modified for FarSightVNC on 2026-12-30: chat.
+const char *const ChatDefs::CHAT_MESSAGE_CLIENT_SIG = "FSVCCHTC";
+const char *const ChatDefs::CHAT_MESSAGE_SERVER_SIG = "FSVCCHTS";
