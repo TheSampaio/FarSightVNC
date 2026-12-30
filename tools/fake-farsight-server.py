@@ -11,7 +11,7 @@ without a password. The framebuffer is a still picture sent with Raw encoding.
 --mode farsight   also advertises the input control capabilities of the
                   FarSight server (vendor FSVC, see libs/rfb/MsgDefs.h,
                   InputControlDefs): local activity reports and the input lock,
-                  and the chat (ChatDefs).
+                  the chat (ChatDefs) and the privacy mode (PrivacyDefs).
 
 --ft DIR          also advertises the TightVNC file transfer (vendor TGHT, the
                   same capabilities and messages as a TightVNC 2.8 server,
@@ -25,7 +25,9 @@ without a password. The framebuffer is a still picture sent with Raw encoding.
 In farsight mode the server answers LOCAL_ACTIVITY_ENABLE with the state
 given by --activity (a list of "on@SECONDS" / "off@SECONDS" steps counted
 from the request) and answers each INPUT_LOCK_REQUEST as --lock-reply says
-(confirm, refuse or none). It never locks anything: it is a fake.
+(confirm, refuse or none), and each PRIVACY_REQUEST as --privacy-reply says
+(confirm, or one of the refusals view-only, os, capture, failed). It never
+locks or blanks anything: it is a fake.
 
 In farsight mode every CHAT_MESSAGE of the viewer is logged with its kind and
 text; after the first one the server sends the messages of --chat (a list of
@@ -63,6 +65,9 @@ INPUT_LOCK_STATE = 0xFC000402
 CHAT_MESSAGE_CLIENT = 0xFC000404
 CHAT_MESSAGE_SERVER = 0xFC000403
 CHAT_TEXT = 2
+PRIVACY_REQUEST = 0xFC000405
+PRIVACY_STATE = 0xFC000404
+PRIVACY_REFUSALS = {'view-only': 1, 'os': 3, 'capture': 4, 'failed': 5}
 
 # TightVNC file transfer (libs/ft-common/FTMessage.h): request, reply, name.
 FT_CAPS = [
@@ -353,10 +358,12 @@ class Server:
         if self.args.mode == 'farsight':
             server_caps += [cap(LOCAL_ACTIVITY_STATE, b'FSVC', b'FSVCLAST'),
                             cap(INPUT_LOCK_STATE, b'FSVC', b'FSVCILST'),
-                            cap(CHAT_MESSAGE_SERVER, b'FSVC', b'FSVCCHTS')]
+                            cap(CHAT_MESSAGE_SERVER, b'FSVC', b'FSVCCHTS'),
+                            cap(PRIVACY_STATE, b'FSVC', b'FSVCPRST')]
             client_caps += [cap(LOCAL_ACTIVITY_ENABLE, b'FSVC', b'FSVCLAEN'),
                             cap(INPUT_LOCK_REQUEST, b'FSVC', b'FSVCILRQ'),
-                            cap(CHAT_MESSAGE_CLIENT, b'FSVC', b'FSVCCHTC')]
+                            cap(CHAT_MESSAGE_CLIENT, b'FSVC', b'FSVCCHTC'),
+                            cap(PRIVACY_REQUEST, b'FSVC', b'FSVCPRRQ')]
         if self.args.ft:
             server_caps += [cap(reply, b'TGHT', name) for _, reply, _, name in FT_CAPS]
             client_caps += [cap(request, b'TGHT', name) for request, _, name, _ in FT_CAPS
@@ -485,6 +492,15 @@ class Server:
                 if not chat_started:
                     chat_started = True
                     threading.Thread(target=self.play_chat, args=(send,), daemon=True).start()
+            elif code == PRIVACY_REQUEST and self.args.mode == 'farsight':
+                on = recv_exact(sock, 1)[0] != 0
+                entry['on'] = on
+                if not on or self.args.privacy_reply == 'confirm':
+                    send(struct.pack('>IBB', PRIVACY_STATE, 1 if on else 0, 0),
+                         'PRIVACY_STATE %d' % (1 if on else 0))
+                else:
+                    reason = PRIVACY_REFUSALS[self.args.privacy_reply]
+                    send(struct.pack('>IBB', PRIVACY_STATE, 0, reason), 'PRIVACY_STATE 0 reason %d' % reason)
             elif code == INPUT_LOCK_REQUEST and self.args.mode == 'farsight':
                 lock = recv_exact(sock, 1)[0] != 0
                 entry['lock'] = lock
@@ -540,6 +556,8 @@ def main():
     parser.add_argument('--name', default='FAKE-PC')
     parser.add_argument('--activity', default='', help='e.g. "on@1,off@30" (farsight mode)')
     parser.add_argument('--chat', default='', help='e.g. "Hi@1|Thanks, bye@5" (farsight mode)')
+    parser.add_argument('--privacy-reply', choices=('confirm', 'view-only', 'os', 'capture', 'failed'),
+                        default='confirm')
     parser.add_argument('--lock-reply', choices=('confirm', 'refuse', 'none'), default='confirm')
     parser.add_argument('--duration', type=float, default=120, help='seconds before the server exits')
     parser.add_argument('--log', default=None, help='JSON log of what the viewer sent')
