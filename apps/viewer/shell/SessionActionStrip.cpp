@@ -105,6 +105,8 @@ const ActionInfo kActions[SESSION_ACTION_COUNT] = {
 
   { SESSION_ACTION_FILE_TRANSFER, GROUP_TRANSFER, KIND_BUTTON, PLACE_BOTH, IDS_TB_TRANSFER, 0xE8B7,
     L"Files", 28.0f, T::TipFiles },
+  { SESSION_ACTION_CHAT, GROUP_TRANSFER, KIND_TOGGLE, PLACE_BAR, ID_TOGGLE_CHAT, 0,
+    L"Chat", 28.0f, T::TipChat, IDR_LUCIDE_MESSAGE_SQUARE, T::TipChatClose },
 
   { SESSION_ACTION_PAUSE, GROUP_SESSION, KIND_TOGGLE, PLACE_BOTH, IDS_TB_PAUSE, 0xE769,
     L"||", 28.0f, T::TipPause },
@@ -366,6 +368,31 @@ void SessionActionStrip::paint()
   for (int i = 0; i < SESSION_ACTION_COUNT; i++) {
     paintButton(i);
   }
+  paintUnreadBadge();
+}
+
+void SessionActionStrip::paintUnreadBadge()
+{
+  const D2D1_RECT_F &rect = m_buttons[SESSION_ACTION_CHAT];
+  if (m_state.chatUnread == 0 || !isPlaced(SESSION_ACTION_CHAT) || isEmpty(rect) ||
+      m_state.hidden.test(SESSION_ACTION_CHAT)) {
+    return;
+  }
+  // A small red counter on the top right corner of the button.
+  const ThemeTokens &theme = currentTheme();
+  wchar_t count[8];
+  if (m_state.chatUnread > 9) {
+    wcscpy_s(count, L"9+");
+  } else {
+    swprintf_s(count, L"%u", m_state.chatUnread);
+  }
+  float size = 14.0f;
+  float width = m_state.chatUnread > 9 ? 20.0f : size;
+  D2D1_RECT_F badge = D2D1::RectF(rect.right - width + 4.0f, rect.top - 3.0f, rect.right + 4.0f,
+                                  rect.top - 3.0f + size);
+  m_chrome->fillRoundRect(badge, size / 2.0f, theme.danger);
+  m_chrome->drawText(count, badge, 0xFFFFFF, 9.0f, DWRITE_FONT_WEIGHT_BOLD,
+                     DWRITE_TEXT_ALIGNMENT_CENTER);
 }
 
 void SessionActionStrip::paintButton(int index)

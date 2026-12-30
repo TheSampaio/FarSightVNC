@@ -112,6 +112,9 @@ public:
   // The tabs (their titles and icons, one TitleBarTabIcon each), which ones
   // are pinned (compact: the icon only, no close button; the title is the
   // tooltip) and the active one; lays the strip out again.
+  // Modified for FarSightVNC on 2026-12-30: the tabs with a badge (unseen
+  // chat messages), before setTabs().
+  void setAttention(const std::vector<bool> &attention) { m_attention = attention; }
   void setTabs(const std::vector<std::wstring> &titles, const std::vector<int> &icons,
                const std::vector<bool> &pinned, size_t active);
   // The groups (before setTabs()): the group of each tab (an index of
@@ -174,6 +177,7 @@ private:
   std::vector<std::wstring> m_titles;
   std::vector<int> m_icons;
   std::vector<bool> m_pinned;
+  std::vector<bool> m_attention;
   std::vector<int> m_groupOf;
   std::vector<TitleBarGroup> m_groups;
   size_t m_activeTab;

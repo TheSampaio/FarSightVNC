@@ -40,7 +40,7 @@ class SessionTab;
 class ShellTab
 {
 public:
-  ShellTab() : m_id(0), m_closing(false), m_pinned(false), m_group(0) {}
+  ShellTab() : m_id(0), m_closing(false), m_pinned(false), m_attention(false), m_group(0) {}
   virtual ~ShellTab() {}
 
   // Identity of the tab in its shell, given by the shell when it creates the
@@ -71,6 +71,10 @@ public:
   // session (or the place of one) is ever pinned.
   bool isPinned() const { return m_pinned; }
   void setPinned(bool pinned) { m_pinned = pinned; }
+  // Modified for FarSightVNC on 2026-12-30: the session of the tab has
+  // something unseen (chat messages): a badge on the tab.
+  bool hasAttention() const { return m_attention; }
+  void setAttention(bool attention) { m_attention = attention; }
   // The id of the group of the tab (TabGroups.h), 0 when it is in none.
   // Group ids are unique in the process, so a tab keeps its group when the
   // whole group moves to another window.
@@ -125,6 +129,7 @@ private:
   unsigned m_id;
   bool m_closing;
   bool m_pinned;
+  bool m_attention;
   unsigned m_group;
   StringStorage m_windowTitle;
   std::wstring m_tabTitle;

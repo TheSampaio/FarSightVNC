@@ -84,6 +84,7 @@ public:
   virtual void openMaximized();
   virtual void onSessionEnded(bool reconnecting);
   virtual void openSettings(SettingsSectionId section);
+  virtual void setAttention(bool attention);
   virtual unsigned tabId() const;
 
 private:

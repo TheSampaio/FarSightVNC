@@ -478,6 +478,13 @@ void TitleBar::paintTab(ChromeRenderer *renderer, size_t index, bool active, flo
       }
     }
   }
+  // Modified for FarSightVNC on 2026-12-30: a red dot on the icon of a tab
+  // with unseen chat messages.
+  if (index < m_attention.size() && m_attention[index]) {
+    D2D1_POINT_2F center = D2D1::Point2F(iconBox.right - 1.0f, iconBox.top + 1.0f);
+    renderer->fillEllipse(center, 4.5f, 4.5f, selected ? theme.background : theme.tabInactive);
+    renderer->fillEllipse(center, 3.5f, 3.5f, theme.danger);
+  }
   if (compact) {
     return;
   }

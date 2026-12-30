@@ -75,6 +75,9 @@ protected:
   // Modified for FarSightVNC on 2026-12-24: input control of a FarSight
   // server; declared before the window, which is its listener.
   InputControlCapability m_inputControl;
+  // Modified for FarSightVNC on 2026-12-30: chat with the user of a FarSight
+  // server; declared before the window, which is its listener.
+  ChatCapability m_chat;
   ViewerWindow m_viewerWnd;
   RemoteViewerCore m_viewerCore;
   ViewerVncAuthHandler m_vncAuthHandler;

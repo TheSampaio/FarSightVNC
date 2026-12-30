@@ -2554,8 +2554,10 @@ void ShellWindow::refreshTabBar()
   std::vector<std::wstring> titles;
   std::vector<int> icons;
   std::vector<bool> pinned;
+  std::vector<bool> attention;
   for (size_t i = 0; i < m_tabs.size(); i++) {
     const ShellTab *tab = m_tabs.at(i);
+    attention.push_back(tab->hasAttention());
     std::wstring title = tab->tabTitle();
     if (title.empty()) {
       title = toWide(tab->windowTitle().getString());
@@ -2596,6 +2598,7 @@ void ShellWindow::refreshTabBar()
     groupOf.push_back(static_cast<int>(at));
   }
   m_titleBar.setGroups(groupOf, bar);
+  m_titleBar.setAttention(attention);
   m_titleBar.setTabs(titles, icons, pinned, m_tabs.empty() ? 0 : m_tabs.activeIndex());
   updateTooltipRect();
   updateTabTooltip();
@@ -2692,6 +2695,16 @@ void ShellWindow::frameSetTitle(const ShellTab *tab, const StringStorage *window
   if (m_tabs.at(index)->isPinned() && !m_closingFrame && before != m_tabs.at(index)->tabTitle()) {
     m_home->pinnedTabsChanged();
   }
+}
+
+void ShellWindow::frameSetAttention(const ShellTab *tab, bool attention)
+{
+  size_t index = m_tabs.indexOf(tab);
+  if (index == TabModel::npos || m_tabs.at(index)->hasAttention() == attention) {
+    return;
+  }
+  m_tabs.at(index)->setAttention(attention);
+  refreshTabBar();
 }
 
 void ShellWindow::frameEnterFullscreen(const ShellTab *tab, const RECT &monitorRect)

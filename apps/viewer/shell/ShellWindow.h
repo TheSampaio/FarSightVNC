@@ -120,6 +120,9 @@ public:
   void frameShow(const ShellTab *tab);
   void frameSetTitle(const ShellTab *tab, const StringStorage *windowTitle,
                      const StringStorage *tabTitle);
+  // Modified for FarSightVNC on 2026-12-30: the badge of a tab (unseen chat
+  // messages of its session).
+  void frameSetAttention(const ShellTab *tab, bool attention);
   void frameEnterFullscreen(const ShellTab *tab, const RECT &monitorRect);
   void frameExitFullscreen(const ShellTab *tab);
   bool frameIsFullscreen(const ShellTab *tab) const;

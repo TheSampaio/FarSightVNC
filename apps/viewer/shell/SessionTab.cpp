@@ -220,6 +220,13 @@ void SessionTab::onSessionEnded(bool reconnecting)
   }
 }
 
+void SessionTab::setAttention(bool attention)
+{
+  if (m_shell != 0) {
+    m_shell->frameSetAttention(this, attention);
+  }
+}
+
 void SessionTab::openSettings(SettingsSectionId section)
 {
   if (m_shell != 0) {

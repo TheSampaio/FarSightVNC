@@ -529,6 +529,17 @@ enum class T : unsigned
   GroupColorPink,
   GroupColorPurple,
   GroupColorCyan,
+  // Chat with the user of a FarSight server (ChatDrawer.cpp, the session
+  // toolbar and its "More" menu).
+  TipChat,
+  TipChatClose,
+  ChatTitle,
+  ChatPlaceholder,
+  ChatSend,
+  ChatYou,
+  ChatRemoteUser,
+  ChatEmpty,
+  MenuChat,
 
   Count
 };
@@ -1467,6 +1478,33 @@ inline constexpr TextEntry kTexts[] = {
   { T::GroupColorCyan,
     L"Cyan",
     L"Ciano" },
+  { T::TipChat,
+    L"Chat with the remote user",
+    L"Conversar com o usuário remoto" },
+  { T::TipChatClose,
+    L"Close the chat",
+    L"Fechar o chat" },
+  { T::ChatTitle,
+    L"Chat",
+    L"Chat" },
+  { T::ChatPlaceholder,
+    L"Type a message",
+    L"Digite uma mensagem" },
+  { T::ChatSend,
+    L"Send",
+    L"Enviar" },
+  { T::ChatYou,
+    L"You",
+    L"Você" },
+  { T::ChatRemoteUser,
+    L"Remote user",
+    L"Usuário remoto" },
+  { T::ChatEmpty,
+    L"Messages you send appear in a chat window on the remote computer. Nothing is saved: the chat is cleared when the session ends.",
+    L"As mensagens que você enviar aparecem numa janela de chat no computador remoto. Nada é salvo: o chat é apagado quando a sessão termina." },
+  { T::MenuChat,
+    L"Chat with the remote user",
+    L"Conversar com o usuário remoto" },
 };
 // clang-format on
 
