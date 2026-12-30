@@ -51,6 +51,9 @@ public:
   // Modified for FarSightVNC on 2026-12-30: chat, see ChatDefs below for the
   // wire format.
   static const UINT32 CHAT_MESSAGE = 0xFC000404;
+  // Modified for FarSightVNC on 2026-12-30: privacy mode, see PrivacyDefs
+  // below for the wire format.
+  static const UINT32 PRIVACY_REQUEST = 0xFC000405;
 };
 
 class ServerMsgDefs
@@ -69,6 +72,8 @@ public:
   static const UINT32 INPUT_LOCK_STATE = 0xFC000402;
   // Modified for FarSightVNC on 2026-12-30: chat.
   static const UINT32 CHAT_MESSAGE = 0xFC000403;
+  // Modified for FarSightVNC on 2026-12-30: privacy mode.
+  static const UINT32 PRIVACY_STATE = 0xFC000404;
 };
 
 class Utf8CutTextDefs
@@ -234,5 +239,63 @@ public:
   static const unsigned char CHAT_ENABLE = 0;
   static const unsigned char CHAT_OPEN = 1;
   static const unsigned char CHAT_TEXT = 2;
+};
+
+// Modified for FarSightVNC on 2026-12-30: privacy mode ("black screen"): the
+// physical monitors of the server machine go black while the technician
+// still sees the real desktop.
+//
+// One capability, a client message and a server message, advertised with the
+// FarSight vendor signature (VendorDefs::FARSIGHT, "FSVC") only to a session
+// that is not view-only, and used only when both messages were matched. The
+// server never sends PRIVACY_STATE before the viewer sent a PRIVACY_REQUEST,
+// so a stock TightVNC viewer never receives one, and a FarSight viewer
+// connected to a TightVNC server never sends one.
+//
+// The server covers every monitor of the interactive desktop with a black
+// topmost window that is excluded from screen capture
+// (SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE), Windows 10 version 2004
+// or later), so its own screen grabber still reads the desktop below it.
+// While privacy mode is on the physical keyboard and mouse are locked too
+// (as with INPUT_LOCK_REQUEST): a user who cannot see the screen must not
+// act on it blindly. The input of the viewers still passes.
+//
+// PRIVACY_REQUEST (client -> server, 0xFC000405)
+//   UINT8 on        1 = blank the screen, 0 = show it again. While it is on
+//                   the viewer repeats the request with on = 1 at least
+//                   every PRIVACY_RENEW_MS; the server ends privacy mode of
+//                   a session that did not renew it for PRIVACY_LEASE_MS,
+//                   and when the session ends.
+//
+// PRIVACY_STATE (server -> client, 0xFC000404)
+//   UINT8 on        1 = the screen of the server machine is black for this
+//                   session.
+//   UINT8 reason    PRIVACY_ANSWER (0): the answer to a request;
+//                   PRIVACY_REFUSED (1): refused, the session is view-only;
+//                   PRIVACY_EXPIRED (2): the server ended it by itself (no
+//                   renewal, or the session became view-only);
+//                   PRIVACY_UNSUPPORTED_OS (3): refused, Windows is older
+//                   than Windows 10 version 2004 (no exclusion from capture);
+//                   PRIVACY_UNSUPPORTED_CAPTURE (4): refused, the server
+//                   captures the screen in a way that would show the black
+//                   screen to the viewers (mirror driver);
+//                   PRIVACY_FAILED (5): refused, the black screen could not
+//                   be shown (no interactive desktop, a system error).
+//                   A viewer shows an unknown reason as a refusal.
+class PrivacyDefs
+{
+public:
+  static const char *const PRIVACY_REQUEST_SIG;
+  static const char *const PRIVACY_STATE_SIG;
+
+  static const unsigned char PRIVACY_ANSWER = 0;
+  static const unsigned char PRIVACY_REFUSED = 1;
+  static const unsigned char PRIVACY_EXPIRED = 2;
+  static const unsigned char PRIVACY_UNSUPPORTED_OS = 3;
+  static const unsigned char PRIVACY_UNSUPPORTED_CAPTURE = 4;
+  static const unsigned char PRIVACY_FAILED = 5;
+
+  static const unsigned int PRIVACY_RENEW_MS = 5000;
+  static const unsigned int PRIVACY_LEASE_MS = 15000;
 };
 #endif // __RFB_MSG_DEFS_H_INCLUDED__

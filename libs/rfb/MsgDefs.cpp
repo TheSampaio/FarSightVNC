@@ -45,3 +45,7 @@ const char *const InputControlDefs::INPUT_LOCK_STATE_SIG = "FSVCILST";
 // Modified for FarSightVNC on 2026-12-30: chat.
 const char *const ChatDefs::CHAT_MESSAGE_CLIENT_SIG = "FSVCCHTC";
 const char *const ChatDefs::CHAT_MESSAGE_SERVER_SIG = "FSVCCHTS";
+
+// Modified for FarSightVNC on 2026-12-30: privacy mode.
+const char *const PrivacyDefs::PRIVACY_REQUEST_SIG = "FSVCPRRQ";
+const char *const PrivacyDefs::PRIVACY_STATE_SIG = "FSVCPRST";
