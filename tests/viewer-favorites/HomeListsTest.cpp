@@ -279,6 +279,22 @@ void testHomeDefaults(void (*check)(bool, const char *))
   check(ShellPreferences::kShowThemeButtonByDefault, "the theme button stays by default");
 }
 
+void testHomeSections(void (*check)(bool, const char *))
+{
+  HomeSections layout = homeSections(true, false, false, 3, 9);
+  check(layout.favorites && !layout.recent, "without search text Home shows the sections the user chose");
+  HomeSections none = homeSections(false, false, false, 3, 9);
+  check(!none.favorites && !none.recent, "without search text and sections, only the address field");
+  HomeSections both = homeSections(false, false, true, 2, 4);
+  check(both.favorites && both.recent, "search text shows the results of both lists even when they are hidden");
+  HomeSections recentOnly = homeSections(false, false, true, 0, 4);
+  check(!recentOnly.favorites && recentOnly.recent, "a hidden section without matches stays hidden");
+  HomeSections nothing = homeSections(false, false, true, 0, 0);
+  check(nothing.favorites && !nothing.recent, "no match at all: the Favorites section says so");
+  HomeSections kept = homeSections(true, true, true, 0, 0);
+  check(kept.favorites && kept.recent, "sections the user shows stay while searching");
+}
+
 }
 
 // Called by main() of FavoritesTest.cpp with its check().
@@ -292,4 +308,5 @@ void testHomeLists(void (*check)(bool, const char *))
   testTableGeometry(check);
   testFavoriteGrid(check);
   testHomeDefaults(check);
+  testHomeSections(check);
 }

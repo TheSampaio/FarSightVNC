@@ -123,6 +123,10 @@ const float kStatusDot = 9.0f;
 // Content.
 const float kContentMargin = 28.0f;
 const float kContentMaxWidth = 1400.0f;
+// The connect area of a Home without its sections: its width at most, and
+// where it sits (the share of the free height above it).
+const float kCenteredMaxWidth = 760.0f;
+const float kCenteredLift = 0.42f;
 const float kHeadingTop = 28.0f;
 const float kHeadingSize = 26.0f;
 const float kHeadingHeight = 36.0f;
@@ -430,6 +434,8 @@ HomePage::HomePage(HWND shell, HomeActions *actions)
   m_optionsEdited(false),
   m_optionsExpanded(false),
   m_showOptions(ShellPreferences::showConnectionOptions()),
+  m_homeFavorites(false),
+  m_homeRecent(false),
   m_columns(1),
   m_cardWidth(0.0f),
   m_content(0.0f),
@@ -1263,6 +1269,11 @@ void HomePage::rebuildLists()
   StatusFilter recentFilter = m_showStatus ? m_recentFilter : StatusFilter::All;
   m_cards.clear();
   m_rows.clear();
+  // Home: while the address field has text the matches show even in a
+  // section the user hid (homeSections()).
+  bool homeSearch = m_view == VIEW_HOME && !searchQuery(fieldText()).empty();
+  m_homeFavorites = shown(ShellPreferences::HomePart::Favorites) || homeSearch;
+  m_homeRecent = shown(ShellPreferences::HomePart::Recent) || homeSearch;
   if (showsFavorites()) {
     // In the order chosen (the custom order by default), then searched and
     // filtered; m_cards keeps indices into m_favoriteHosts.
@@ -1285,6 +1296,19 @@ void HomePage::rebuildLists()
     }
     m_rows = m_view == VIEW_HOME ? homeRecentRows(entries, fieldText(), m_sort)
                                  : recentPageRows(entries, m_recentSearch, recentFilter, m_sort);
+  }
+  if (m_view == VIEW_HOME) {
+    HomeSections sections = homeSections(shown(ShellPreferences::HomePart::Favorites),
+                                         shown(ShellPreferences::HomePart::Recent), homeSearch,
+                                         m_cards.size(), m_rows.size());
+    m_homeFavorites = sections.favorites;
+    m_homeRecent = sections.recent;
+    if (!m_homeFavorites) {
+      m_cards.clear();
+    }
+    if (!m_homeRecent) {
+      m_rows.clear();
+    }
   }
   if (m_cardFocus >= m_cards.size()) {
     m_cardFocus = m_cards.empty() ? 0 : m_cards.size() - 1;
@@ -1392,6 +1416,16 @@ void HomePage::layout()
   float right = (std::min)(m_viewport.right - kContentMargin, left + kContentMaxWidth);
   right = (std::max)(right, left + 120.0f);
   float viewportHeight = m_viewport.bottom - m_viewport.top;
+  // Home without its sections (the default): the connect area alone, in a
+  // narrower column in the middle of the view; while a search shows
+  // results the column goes up to its usual place, the results under it.
+  bool centered = m_view == VIEW_HOME && !shown(ShellPreferences::HomePart::Favorites) &&
+                  !shown(ShellPreferences::HomePart::Recent);
+  if (centered && right - left > kCenteredMaxWidth) {
+    float middle = (m_viewport.left + m_viewport.right) / 2.0f;
+    left = middle - kCenteredMaxWidth / 2.0f;
+    right = middle + kCenteredMaxWidth / 2.0f;
+  }
 
   D2D1_RECT_F empty = D2D1::RectF();
   m_field = m_connect = m_options = m_optionsPanel = empty;
@@ -1418,6 +1452,20 @@ void HomePage::layout()
                                                          kOptionsPanelMin, kOptionsPanelMax);
       m_optionsPanel = D2D1::RectF(left, y, right, y + panelHeight);
       y += panelHeight;
+    }
+    if (centered && !showsFavorites() && !showsRecent()) {
+      // A little above the middle, where the eye expects it; never above
+      // the usual place in a short window.
+      float block = y - kHeadingTop;
+      float shift = (std::max)(0.0f, (viewportHeight - block) * kCenteredLift - kHeadingTop);
+      D2D1_RECT_F *moved[] = { &m_heading, &m_subtitle, &m_field, &m_connect, &m_options, &m_optionsPanel };
+      for (D2D1_RECT_F *rect : moved) {
+        if (!isEmpty(*rect)) {
+          rect->top += shift;
+          rect->bottom += shift;
+        }
+      }
+      y += shift;
     }
     if (showsFavorites() || showsRecent()) {
       y += kSectionGap;
@@ -2304,12 +2352,12 @@ bool HomePage::shown(ShellPreferences::HomePart part) const
 
 bool HomePage::showsFavorites() const
 {
-  return m_view == VIEW_FAVORITES || (m_view == VIEW_HOME && shown(ShellPreferences::HomePart::Favorites));
+  return m_view == VIEW_FAVORITES || (m_view == VIEW_HOME && m_homeFavorites);
 }
 
 bool HomePage::showsRecent() const
 {
-  return m_view == VIEW_RECENT || (m_view == VIEW_HOME && shown(ShellPreferences::HomePart::Recent));
+  return m_view == VIEW_RECENT || (m_view == VIEW_HOME && m_homeRecent);
 }
 
 void HomePage::applyPreferences()

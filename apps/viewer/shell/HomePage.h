@@ -292,7 +292,8 @@ private:
   void loadHomeParts();
   bool shown(ShellPreferences::HomePart part) const;
   // The view has the Favorites cards / the Recent table: their own pages
-  // always, Home unless the user hid the section.
+  // always, Home when the user shows the section or it has results of the
+  // search typed in the address field.
   bool showsFavorites() const;
   bool showsRecent() const;
   // The options of the next connection, from the ones saved for the host in
@@ -421,6 +422,11 @@ private:
   // (ShellPreferences::HomePart), by index.
   static constexpr size_t kHomePartCount = static_cast<size_t>(ShellPreferences::HomePart::Count);
   bool m_showPart[kHomePartCount];
+  // Modified for FarSightVNC on 2026-12-30: the sections the Home view shows
+  // now: the ones the user shows, and while the address field has text the
+  // ones with results of the search (HomeLists.h, homeSections()).
+  bool m_homeFavorites;
+  bool m_homeRecent;
 
   // Chrome, page coordinates (DIPs). The panel rectangles are empty when the
   // panel is hidden.

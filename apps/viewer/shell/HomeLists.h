@@ -253,6 +253,33 @@ inline std::vector<size_t> homeRecentRows(const std::vector<HostListEntry> &entr
   return sortRows(entries, filterRows(entries, search, StatusFilter::All), order);
 }
 
+// The sections the Home view shows.
+struct HomeSections
+{
+  bool favorites;
+  bool recent;
+};
+
+// Which sections the Home view shows: the ones the user shows; while the
+// address field has search text, also a hidden one that has matches (the
+// results of the search), and the Favorites section with its "no match"
+// line when nothing matches in a hidden section and no section would show.
+// Without search text, the layout the user chose.
+inline HomeSections homeSections(bool showFavorites, bool showRecent, bool searching,
+                                 size_t favoriteMatches, size_t recentMatches)
+{
+  HomeSections sections = { showFavorites, showRecent };
+  if (!searching) {
+    return sections;
+  }
+  sections.favorites = sections.favorites || favoriteMatches > 0;
+  sections.recent = sections.recent || recentMatches > 0;
+  if (!sections.favorites && !sections.recent) {
+    sections.favorites = true;
+  }
+  return sections;
+}
+
 // The Recent page: every host that matches, in the order chosen.
 inline std::vector<size_t> recentPageRows(const std::vector<HostListEntry> &entries,
                                           const std::wstring &search, StatusFilter filter,
