@@ -25,6 +25,10 @@
   <a href="#license-and-credits">License</a>
 </p>
 
+## Showcase
+
+![FarSightVNC home screen with favorite and recent connections](docs/media/showcase-home.webp)
+
 ## What is FarSightVNC?
 
 FarSightVNC is a **fork of TightVNC 2.8.90**, focused on improving the Windows Viewer: keyboard handling, display scaling, input responsiveness, connection management and stability.
