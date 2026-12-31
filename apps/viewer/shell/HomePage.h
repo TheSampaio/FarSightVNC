@@ -20,7 +20,6 @@
 #ifndef _HOME_PAGE_H_
 #define _HOME_PAGE_H_
 
-#include "ConnectionOptionsView.h"
 #include "HomeActions.h"
 #include "FavoriteOrder.h"
 #include "HomeLists.h"
@@ -44,17 +43,16 @@ class HostMetadata;
 
 // Start screen of a shell window (the Home tab), drawn with ChromeRenderer:
 //
-// - a navigation panel on the left (hidden in a very narrow window): the
+// - a navigation panel on the left (icon rail in narrow windows): the
 //   logo, "FarSightVNC" and "Remote desktop viewer", the Home, Favorites and
 //   Recent views (the selected one is a pill), a divider, Settings, and at
 //   the bottom Listening Mode with its switch;
-// - a status bar along the whole bottom: "FarSightVNC v<version>" (opens
+// - a status bar along the whole bottom: "v<version>" (opens
 //   Settings > Updates) and, while listening, "Listening on :<port>";
 // - the content of the view, which scrolls as a whole:
 //   - Home: the heading, the address field (a native borderless EDIT inside
 //     a drawn box with a monitor icon, for IME and accessibility), the
-//     Connect button, the "Connection options" row (expands the options of
-//     the Options dialog in place, ConnectionOptionsView), the Favorites
+//     Connect button, the Favorites
 //     section (the All/Online/Offline filter, then a grid of cards) and the
 //     Recent Connections table (the five most recent computers, "See All"
 //     opens the Recent view). The address field is also the search of Home:
@@ -86,15 +84,14 @@ class HostMetadata;
 // nickname, the machine name, the host and the address; on Home it searches
 // the favorites and the whole history.
 //
-// Keyboard: Tab and Shift+Tab move between the field, the buttons, the
-// options (when expanded), the search box, the filter, the card grid and
+// Keyboard: Tab and Shift+Tab move between the field, the buttons, the search box, the filter, the card grid and
 // the table (one tab stop each), the column headers and the panel; the
 // arrows, Home and End move in the grid and the table; Enter connects
 // (field, Connect, a card or a row) or runs the focused button, Space runs
 // buttons too; the menu key and Shift+F10 open the menu of a host; Esc
-// collapses the options or clears the search; Page Up and Page Down scroll;
+// clears the search; Page Up and Page Down scroll;
 // Ctrl+N opens a new window on Home.
-class HomePage : private ConnectionOptionsViewListener
+class HomePage
 {
 public:
   // Creates the page as a child of shell.
@@ -131,9 +128,6 @@ private:
     ITEM_NONE = -1,
     ITEM_ADDRESS,
     ITEM_CONNECT,
-    ITEM_OPTIONS,
-    // The tab stops of the expanded options (one item for all of them).
-    ITEM_OPTIONS_FORM,
     ITEM_SEARCH,
     ITEM_FILTER,
     ITEM_SEE_ALL,
@@ -143,12 +137,13 @@ private:
     // and Recent views (ListPaging.h).
     ITEM_PAGE_PREV,
     ITEM_PAGE_NEXT,
+    ITEM_SIDEBAR,
     ITEM_NAV_HOME,
     ITEM_NAV_FAVORITES,
     ITEM_NAV_RECENT,
     ITEM_SETTINGS,
     ITEM_LISTEN,
-    // "FarSightVNC v<version>" of the status bar: opens Settings > Updates.
+    // "v<version>" of the status bar: opens Settings > Updates.
     ITEM_VERSION,
     // The page numbers of the page bar, by index into m_pageButtons.
     ITEM_FIRST_PAGE = 500,
@@ -213,8 +208,11 @@ private:
   fsv::shell::HostStatus statusOf(const HostRow &row) const;
   void layout();
   // The navigation panel and the status bar for a page of width x height
-  // DIPs; the panel is empty when the window is too narrow for it.
+  // DIPs. Narrow windows use an icon rail.
   void layoutChrome(float width, float height);
+  void toggleSidebar(bool fromPointer);
+  void stepSidebar();
+  void updateSidebarTips();
   // Width of the search box of a section header titled title, between left
   // and right.
   float searchWidth(const wchar_t *title, float left, float right);
@@ -222,7 +220,6 @@ private:
   // coordinates), clipped to the viewport.
   void placeChild(HWND child, const D2D1_RECT_F &contentRect, bool show);
   void placeEdits();
-  void placeOptionsView();
   void placeLabelEdit();
   void paint();
   void paintSidebar();
@@ -230,7 +227,6 @@ private:
   void paintHome();
   void paintField();
   void paintConnect();
-  void paintOptionsRow();
   void paintSectionHeader(int iconId, wchar_t glyph, bool filledIcon, const wchar_t *title,
                           size_t count, const D2D1_RECT_F &row, bool tools);
   void paintSearchBox();
@@ -283,15 +279,13 @@ private:
   // The host of a card or a row item, 0 for another item.
   HostRow *hostOf(int item);
   const HostRow *hostOf(int item) const;
-  void toggleOptions();
-  void setOptionsExpanded(bool expanded);
   // Modified for FarSightVNC on 2026-12-24: the menu of the connect area
-  // ("Show Connection options"), at a screen point or under the focus.
+  // at a screen point or under the focus.
   void showConnectAreaMenu(const POINT *screenPoint);
   // The point (client pixels) is in the connect area of the Home view: the
-  // heading, the address field, Connect and the options row.
+  // heading, the address field and Connect.
   bool isInConnectArea(int x, int y) const;
-  // ShellPreferences changed: the options row, the sections, the status bar
+  // ShellPreferences changed: the sections, the status bar
   // and the entries of the side panel come or go.
   void applyPreferences();
   // The point (client pixels) is on a part of Home whose right click shows
@@ -306,16 +300,6 @@ private:
   // search typed in the address field.
   bool showsFavorites() const;
   bool showsRecent() const;
-  // The options of the next connection, from the ones saved for the host in
-  // the field until the user changes one.
-  void loadOptions();
-  // ConnectionOptionsViewListener.
-  virtual void onOptionsChanged();
-  virtual bool onOptionsKey(HWND control, WPARAM key);
-  bool optionsHaveFocus() const;
-  // The modal Options dialog: the fallback when the inline options cannot
-  // be created.
-  void showOptionsDialog();
   void showHostMenu(int item, const POINT *screenPoint);
   void showFilterMenu();
   // Modified for FarSightVNC on 2026-12-28: the custom order of the
@@ -446,16 +430,6 @@ private:
   size_t m_dropSlot;
   int m_dragScroll;
 
-  // Options set with "Connection options" for the next connection typed in
-  // the field; otherwise the options saved for the host are used.
-  ConnectionConfig m_connectionConfig;
-  bool m_optionsEdited;
-  // Inline options (created when first expanded), shown under their row.
-  std::unique_ptr<ConnectionOptionsView> m_optionsView;
-  bool m_optionsExpanded;
-  // Modified for FarSightVNC on 2026-12-24: the "Connection options" row is
-  // shown (ShellPreferences; right click on the connect area hides it).
-  bool m_showOptions;
   // Modified for FarSightVNC on 2026-12-28: the parts of Home shown
   // (ShellPreferences::HomePart), by index.
   static constexpr size_t kHomePartCount = static_cast<size_t>(ShellPreferences::HomePart::Count);
@@ -468,7 +442,14 @@ private:
 
   // Chrome, page coordinates (DIPs). The panel rectangles are empty when the
   // panel is hidden.
+  HWND m_sidebarTips = nullptr;
+  bool m_sidebarCollapsed = false;
+  float m_sidebarWidth = 0.0f;
+  float m_sidebarStartWidth = 0.0f;
+  DWORD m_sidebarStart = 0;
+  bool m_sidebarAnimating = false;
   D2D1_RECT_F m_sidebar;
+  D2D1_RECT_F m_sidebarButton;
   D2D1_RECT_F m_logo;
   D2D1_RECT_F m_appName;
   D2D1_RECT_F m_appSubtitle;
@@ -488,8 +469,6 @@ private:
   D2D1_RECT_F m_subtitle;
   D2D1_RECT_F m_field;
   D2D1_RECT_F m_connect;
-  D2D1_RECT_F m_options;
-  D2D1_RECT_F m_optionsPanel;
   D2D1_RECT_F m_favoritesHeader;
   D2D1_RECT_F m_searchBox;
   D2D1_RECT_F m_filter;

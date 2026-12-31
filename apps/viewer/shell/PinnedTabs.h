@@ -37,6 +37,7 @@ struct PinnedTab
 {
   std::wstring host;
   std::wstring title;
+  bool home = false;
 };
 
 // At most this many are kept; longer hosts or titles are not.
@@ -76,6 +77,13 @@ inline std::vector<PinnedTab> normalizePinnedTabs(const std::vector<PinnedTab> &
 {
   std::vector<PinnedTab> result;
   for (const PinnedTab &tab : tabs) {
+    if (tab.home) {
+      result.push_back(PinnedTab{ {}, {}, true });
+      if (result.size() == kMaxPinnedTabs) {
+        break;
+      }
+      continue;
+    }
     PinnedTab entry;
     entry.host = pinned_tabs_detail::clean(tab.host);
     entry.title = pinned_tabs_detail::clean(tab.title);
@@ -88,7 +96,7 @@ inline std::vector<PinnedTab> normalizePinnedTabs(const std::vector<PinnedTab> &
     }
     bool seen = false;
     for (const PinnedTab &kept : result) {
-      seen = seen || pinned_tabs_detail::sameHost(kept.host, entry.host);
+      seen = seen || (!kept.home && pinned_tabs_detail::sameHost(kept.host, entry.host));
     }
     if (!seen) {
       result.push_back(entry);
@@ -101,7 +109,8 @@ inline std::vector<PinnedTab> normalizePinnedTabs(const std::vector<PinnedTab> &
 }
 
 // The REG_MULTI_SZ value: one string per tab, "host<TAB>title", each ended
-// by a NUL, and a NUL after the last one.
+// by a NUL, and a NUL after the last one. A pinned Home is a single tab
+// character, which older viewers skip as a session with an empty host.
 inline std::wstring formatPinnedTabs(const std::vector<PinnedTab> &tabs)
 {
   std::wstring value;
@@ -126,6 +135,10 @@ inline std::vector<PinnedTab> parsePinnedTabs(const wchar_t *value, size_t chars
       std::wstring entry(value + start, value + i);
       start = i + 1;
       if (entry.empty()) {
+        continue;
+      }
+      if (entry == L"\t") {
+        tabs.push_back(PinnedTab{ {}, {}, true });
         continue;
       }
       PinnedTab tab;

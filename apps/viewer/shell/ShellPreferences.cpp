@@ -28,8 +28,8 @@
 namespace {
 
 const wchar_t kKeyPath[] = L"Software\\FarSightVNC\\Viewer";
+const wchar_t kSidebarCollapsed[] = L"SidebarCollapsed";
 const wchar_t kShowThemeButton[] = L"ShowThemeButton";
-const wchar_t kShowConnectionOptions[] = L"ShowConnectionOptions";
 const wchar_t kPinnedTabs[] = L"PinnedTabs";
 const wchar_t kFavoriteOrder[] = L"FavoriteOrder";
 const wchar_t kFavoriteSort[] = L"FavoriteSort";
@@ -118,14 +118,14 @@ void setShowThemeButton(bool show)
   writeShown(kShowThemeButton, show, kShowThemeButtonByDefault);
 }
 
-bool showConnectionOptions()
+bool sidebarCollapsed()
 {
-  return readShown(kShowConnectionOptions, kShowConnectionOptionsByDefault);
+  return readShown(kSidebarCollapsed, false);
 }
 
-void setShowConnectionOptions(bool show)
+void setSidebarCollapsed(bool collapsed)
 {
-  writeShown(kShowConnectionOptions, show, kShowConnectionOptionsByDefault);
+  writeShown(kSidebarCollapsed, collapsed, false);
 }
 
 bool showHomePart(HomePart part)

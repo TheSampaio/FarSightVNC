@@ -7,6 +7,8 @@
 
 #include "Language.h"
 #include "PanelChrome.h"
+#include "HomeLayout.h"
+#include "UiMotion.h"
 #include "gui/DpiUtils.h"
 #include "gui/d2d/Theme.h"
 #include "rfb/ChatText.h"
@@ -27,7 +29,10 @@ const wchar_t kGlyphClose = 0xE711;  // Cancel
 
 // Layout in DIPs.
 const float kWidth = 360.0f;
-const float kMinWidth = 280.0f;
+const float kMinWidth = 270.0f;
+const UINT_PTR kEntranceTimer = 1;
+const DWORD kEntranceDuration = 220;
+const float kEntranceShift = 24.0f;
 const float kPadding = 20.0f;
 const float kHeaderHeight = 76.0f;
 const float kTitleTop = 18.0f;
@@ -273,10 +278,10 @@ int ChatDrawer::preferredWidth(int availableWidth) const
 {
   int width = m_chrome.dipsToPixels(kWidth);
   int minimum = m_chrome.dipsToPixels(kMinWidth);
-  if (availableWidth < width + minimum / 2) {
-    width = availableWidth;
-  }
-  return (std::max)(0, width);
+  // Keep the remote screen visible alongside the conversation, even when
+  // the session occupies one quarter of the monitor.
+  int target = (std::max)(minimum, (std::min)(width, availableWidth * 2 / 3));
+  return (std::max)(0, (std::min)(target, availableWidth));
 }
 
 void ChatDrawer::show(const std::wstring &host)
@@ -288,10 +293,11 @@ void ChatDrawer::show(const std::wstring &host)
   m_hover = ITEM_NONE;
   m_pressed = ITEM_NONE;
   m_sendFocused = false;
-  m_scroll = 0.0f;
   m_shown = true;
-  SetWindowPos(m_hwnd, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
-  layout();
+  m_laidOut = false;
+  m_entranceStart = GetTickCount();
+  m_entering = fsv::shell::clientAnimationsEnabled() &&
+               SetTimer(m_hwnd, kEntranceTimer, 15, nullptr) != 0;
 }
 
 void ChatDrawer::hide()
@@ -300,7 +306,35 @@ void ChatDrawer::hide()
     return;
   }
   m_shown = false;
+  m_entering = false;
+  KillTimer(m_hwnd, kEntranceTimer);
   ShowWindow(m_hwnd, SW_HIDE);
+}
+
+void ChatDrawer::place(HWND after, const RECT &bounds)
+{
+  m_bounds = bounds;
+  m_laidOut = true;
+  int offset = m_entering ? m_chrome.dipsToPixels(kEntranceShift) : 0;
+  SetWindowPos(m_hwnd, after, bounds.left + offset, bounds.top,
+               bounds.right - bounds.left, bounds.bottom - bounds.top,
+               SWP_NOACTIVATE | SWP_SHOWWINDOW);
+}
+
+void ChatDrawer::stepEntrance()
+{
+  if (!m_entering || !m_laidOut) {
+    return;
+  }
+  float progress = static_cast<float>(GetTickCount() - m_entranceStart) / kEntranceDuration;
+  if (progress >= 1.0f || !IsWindowVisible(m_hwnd)) {
+    m_entering = false;
+    KillTimer(m_hwnd, kEntranceTimer);
+    progress = 1.0f;
+  }
+  int offset = m_chrome.dipsToPixels(kEntranceShift * (1.0f - fsv::shell::easeOut(progress)));
+  SetWindowPos(m_hwnd, nullptr, m_bounds.left + offset, m_bounds.top, 0, 0,
+               SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
 void ChatDrawer::addMessage(bool mine, const std::wstring &text)
@@ -309,9 +343,14 @@ void ChatDrawer::addMessage(bool mine, const std::wstring &text)
   entry.mine = mine;
   entry.text = text;
   entry.time = timeNow();
+  // Preserve what is being read when a message arrives above the composer.
+  float previousHeight = m_scroll > 0.0f && !mine ? contentHeight() : 0.0f;
   m_entries.push_back(entry);
-  // The newest message is shown.
-  m_scroll = 0.0f;
+  if (previousHeight > 0.0f) {
+    m_scroll += contentHeight() - previousHeight;
+  } else {
+    m_scroll = 0.0f;
+  }
   invalidate();
 }
 
@@ -360,6 +399,12 @@ LRESULT ChatDrawer::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
     return 0;
   }
   switch (message) {
+  case WM_TIMER:
+    if (wParam == kEntranceTimer) {
+      stepEntrance();
+      return 0;
+    }
+    break;
   case WM_SIZE:
     m_chrome.resize(LOWORD(lParam), HIWORD(lParam));
     layout();
@@ -567,8 +612,8 @@ void ChatDrawer::layout()
   float left = kPadding;
   float right = width - kPadding;
   m_close = D2D1::RectF(right - kCloseBox, kTitleTop - 4.0f, right, kTitleTop - 4.0f + kCloseBox);
-  m_title = D2D1::RectF(left, kTitleTop, m_close.left - 8.0f, kTitleTop + kTitleHeight);
-  m_subtitle = D2D1::RectF(left, m_title.bottom + 2.0f, m_close.left - 8.0f,
+  m_title = D2D1::RectF(left + 30.0f, kTitleTop, m_close.left - 8.0f, kTitleTop + kTitleHeight);
+  m_subtitle = D2D1::RectF(m_title.left, m_title.bottom + 2.0f, m_close.left - 8.0f,
                            m_title.bottom + 2.0f + kSubtitleHeight);
   float footerTop = (std::max)(kHeaderHeight, height - kFooterHeight);
   m_body = D2D1::RectF(0.0f, kHeaderHeight, width, footerTop);
@@ -690,6 +735,11 @@ void ChatDrawer::paint()
   m_chrome.fillRect(D2D1::RectF(1.0f, m_body.top, width, m_body.top + 1.0f), theme.border);
   m_chrome.fillRect(D2D1::RectF(1.0f, m_footer.top, width, m_footer.top + 1.0f), theme.border);
 
+  D2D1_RECT_F badge = D2D1::RectF(m_title.left - 30.0f, m_title.top + 2.0f,
+                                 m_title.left - 10.0f, m_title.top + 22.0f);
+  if (!m_chrome.drawSvgIcon(IDR_LUCIDE_MESSAGE_SQUARE, badge, theme.accent)) {
+    m_chrome.drawIconGlyph(0xE8F2, badge, theme.accent, 18.0f);
+  }
   m_chrome.drawText(tr(T::ChatTitle), m_title, theme.text, kTitleSize, DWRITE_FONT_WEIGHT_SEMI_BOLD);
   m_chrome.drawText(m_host.c_str(), m_subtitle, theme.mutedText, theme.fontSizeBody);
 
@@ -755,6 +805,18 @@ void ChatDrawer::paint()
     }
   }
   m_chrome.popClip();
+  if (m_scroll > 0.0f) {
+    float total = contentHeight();
+    float visible = list.bottom - list.top;
+    float thumbTop = 0.0f;
+    float thumbHeight = 0.0f;
+    if (fsv::shell::scrollThumb(total - visible - m_scroll, total, visible, 24.0f,
+                               &thumbTop, &thumbHeight)) {
+      m_chrome.fillRoundRect(D2D1::RectF(width - 6.0f, list.top + thumbTop,
+                                         width - 3.0f, list.top + thumbTop + thumbHeight),
+                              1.5f, theme.mutedText);
+    }
+  }
 
   // The input box: a rounded box around the borderless EDIT, and Send.
   bool fieldFocused = m_edit != 0 && GetFocus() == m_edit;

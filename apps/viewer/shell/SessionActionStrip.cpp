@@ -114,8 +114,8 @@ const ActionInfo kActions[SESSION_ACTION_COUNT] = {
     L"||", 28.0f, T::TipPause },
   { SESSION_ACTION_REFRESH, GROUP_SESSION, KIND_BUTTON, PLACE_BOTH, IDS_TB_REFRESH, 0xE72C,
     L"R", 28.0f, T::TipRefresh },
-  { SESSION_ACTION_FAVORITE, GROUP_SESSION, KIND_TOGGLE, PLACE_BAR, ID_TOGGLE_FAVORITE, 0,
-    L"Fav", 28.0f, T::TipFavoriteAdd, IDR_LUCIDE_STAR, T::TipFavoriteRemove, true },
+  { SESSION_ACTION_FAVORITE, GROUP_SESSION, KIND_TOGGLE, PLACE_BAR, ID_TOGGLE_FAVORITE, 0xE734,
+    L"\x2606", 28.0f, T::TipFavoriteAdd, IDR_LUCIDE_STAR, T::TipFavoriteRemove, true },
 
   { SESSION_ACTION_MORE, GROUP_OVERFLOW, KIND_OVERFLOW, PLACE_BOTH, 0, 0xE712,
     L"...", 28.0f, T::TipMore },
@@ -458,8 +458,10 @@ void SessionActionStrip::paintButton(int index)
       return;
     }
   }
-  if (info.glyph == 0 || !m_chrome->drawIconGlyph(info.glyph, icon, glyph, theme.glyphSize)) {
-    m_chrome->drawText(info.label, icon, glyph, theme.fontSizeSmall,
+  bool favorite = index == SESSION_ACTION_FAVORITE && checked;
+  wchar_t iconGlyph = favorite ? 0xE735 : info.glyph;
+  if (iconGlyph == 0 || !m_chrome->drawIconGlyph(iconGlyph, icon, glyph, theme.glyphSize)) {
+    m_chrome->drawText(favorite ? L"\x2605" : info.label, icon, glyph, theme.fontSizeSmall,
                        DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_TEXT_ALIGNMENT_CENTER);
   }
 }

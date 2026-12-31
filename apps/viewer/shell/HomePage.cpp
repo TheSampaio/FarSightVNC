@@ -19,6 +19,7 @@
 
 #include "HomePage.h"
 #include "HomeLayout.h"
+#include "UiMotion.h"
 #include "HostAddress.h"
 #include "HostDisplay.h"
 #include "Language.h"
@@ -37,7 +38,6 @@
 #include "../ConnectionData.h"
 #include "../DefaultConnectionConfig.h"
 #include "../NamingDefs.h"
-#include "../OptionsDialog.h"
 #include "../resource.h"
 
 #include <algorithm>
@@ -62,13 +62,12 @@ const wchar_t kWindowClassName[] = L"FsvHomePage";
 // The search box matches the nickname, the machine name, the host and the
 // address (HomeLists.h); on Home it searches the favorites and the history.
 const wchar_t kAppName[] = L"FarSightVNC";
-const wchar_t kVersionFormat[] = L"FarSightVNC v%s";
+const wchar_t kVersionFormat[] = L"v%s";
 const wchar_t kUnknown[] = L"\x2014";
 
 // System icon font glyphs: the fallback of the Lucide icons (no SVG before
 // Windows 10 1703).
 const wchar_t kGlyphHost = 0xE7F4;        // TVMonitor
-const wchar_t kGlyphOptions = 0xE9E9;     // Equalizer
 const wchar_t kGlyphListen = 0xE701;      // Wifi
 const wchar_t kGlyphSettings = 0xE713;    // Setting
 const wchar_t kGlyphFavorite = 0xE735;    // FavoriteStarFill
@@ -89,12 +88,15 @@ const wchar_t kGlyphMore = 0xE712;        // More
 // v1.10.0 (a comfortable desktop density at 100% DPI).
 // Navigation panel (hidden in a window narrower than kSidebarMinWindow).
 const float kSidebarWidth = fsv::shell::kHomeSidebarWidth;
-const float kSidebarMinWindow = 560.0f;
+const float kSidebarMinWindow = 620.0f;
+const float kSidebarRailWidth = 76.0f;
+const UINT_PTR kSidebarTimer = 3;
+const DWORD kSidebarDuration = 200;
 const float kSidebarTop = 24.0f;
-const float kLogoLeft = 20.0f;
-const float kLogoSize = 44.0f;
-const float kLogoGap = 12.0f;
-const float kAppNameSize = 20.0f;
+const float kLogoLeft = 59.0f;
+const float kLogoSize = 32.0f;
+const float kLogoGap = 8.0f;
+const float kAppNameSize = 18.0f;
 const float kAppSubtitleSize = 13.0f;
 const float kNavInset = 12.0f;
 const float kNavTop = 104.0f;
@@ -122,7 +124,6 @@ const float kStatusTextSize = 14.0f;
 const float kStatusDot = 9.0f;
 // Content.
 const float kContentMargin = 28.0f;
-const float kContentMaxWidth = 1400.0f;
 // The connect area of a Home without its sections: its width at most, and
 // where it sits (the share of the free height above it).
 const float kCenteredMaxWidth = 760.0f;
@@ -143,15 +144,7 @@ const float kConnectWidth = 144.0f;
 const float kConnectGap = 14.0f;
 const float kConnectIcon = 19.0f;
 const float kConnectTextSize = 16.0f;
-// Connection options row; expanded, the options follow in a card under it.
-const float kOptionsGap = 16.0f;
-const float kOptionsHeight = 50.0f;
-const float kOptionsIcon = 21.0f;
-const float kOptionsPanelMin = 160.0f;
-const float kOptionsPanelMax = 420.0f;
-const float kOptionsDivider = 1.0f;
-// Section headers ("Favorites (3)", "Recent Connections (5)") and their
-// search box and filter button.
+// Section headers and their search and filter controls.
 const float kSectionGap = 32.0f;
 const float kSectionHeight = 40.0f;
 const float kSectionIcon = 22.0f;
@@ -440,9 +433,6 @@ HomePage::HomePage(HWND shell, HomeActions *actions)
   m_dragging(false),
   m_dropSlot(0),
   m_dragScroll(0),
-  m_optionsEdited(false),
-  m_optionsExpanded(false),
-  m_showOptions(ShellPreferences::showConnectionOptions()),
   m_homeFavorites(false),
   m_homeRecent(false),
   m_columns(1),
@@ -467,9 +457,9 @@ HomePage::HomePage(HWND shell, HomeActions *actions)
   m_dragStart.x = m_dragStart.y = 0;
   m_dragPoint = m_dragStart;
   D2D1_RECT_F empty = D2D1::RectF();
-  m_sidebar = m_logo = m_appName = m_appSubtitle = m_navHome = m_navFavorites = m_navRecent = empty;
+  m_sidebar = m_sidebarButton = m_logo = m_appName = m_appSubtitle = m_navHome = m_navFavorites = m_navRecent = empty;
   m_settings = m_listen = m_statusBar = m_version = m_viewport = empty;
-  m_heading = m_subtitle = m_field = m_connect = m_options = m_optionsPanel = empty;
+  m_heading = m_subtitle = m_field = m_connect = empty;
   m_favoritesHeader = m_searchBox = m_filter = m_grid = m_recentHeader = m_seeAll = empty;
   m_table = m_sortName = m_sortLast = empty;
   wchar_t version[64];
@@ -490,15 +480,17 @@ HomePage::HomePage(HWND shell, HomeActions *actions)
   m_nameLookup.reset(new NameLookup(m_hwnd, kNameLookupMessage));
   SetTimer(m_hwnd, kProbeTimer, kProbeTimerMs, 0);
   createEdits();
+  m_sidebarTips = CreateWindowExW(WS_EX_TOPMOST, TOOLTIPS_CLASSW, nullptr,
+                                  WS_POPUP | TTS_ALWAYSTIP | TTS_NOPREFIX,
+                                  0, 0, 0, 0, m_hwnd, nullptr, GetModuleHandle(nullptr), nullptr);
   loadHosts();
+  m_sidebarCollapsed = ShellPreferences::sidebarCollapsed();
   layout();
 }
 
 HomePage::~HomePage()
 {
   *m_alive = false;
-  // The options form is a child window of the page: it goes first.
-  m_optionsView.reset();
   if (m_probe) {
     // The probes still running drop their results.
     m_probe->detach();
@@ -508,6 +500,10 @@ HomePage::~HomePage()
   }
   if (m_hwnd != 0) {
     KillTimer(m_hwnd, kProbeTimer);
+    KillTimer(m_hwnd, kSidebarTimer);
+    if (m_sidebarTips != nullptr) {
+      DestroyWindow(m_sidebarTips);
+    }
     DestroyWindow(m_hwnd);
   }
   HFONT fonts[3] = { m_labelFont, m_editFont, m_searchFont };
@@ -695,6 +691,10 @@ LRESULT HomePage::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
     }
     break;
   case WM_TIMER:
+    if (wParam == kSidebarTimer) {
+      stepSidebar();
+      return 0;
+    }
     if (wParam == kDragScrollTimer) {
       onDragScroll();
       return 0;
@@ -737,10 +737,6 @@ LRESULT HomePage::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
     if (control == m_edit && m_edit != 0) {
       switch (HIWORD(wParam)) {
       case EN_CHANGE:
-        // Options not changed yet are the ones saved for the new host.
-        if (m_optionsExpanded && !m_optionsEdited) {
-          loadOptions();
-        }
         // The field also searches the favorites and the recent computers.
         if (m_view == VIEW_HOME) {
           endLabelEdit(true);
@@ -782,11 +778,6 @@ LRESULT HomePage::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
   case WM_GETDLGCODE:
     return DLGC_WANTALLKEYS;
   case WM_SETFOCUS:
-    // A field takes the focus unless a drawn part or the options have it.
-    if (m_focus == ITEM_OPTIONS_FORM && isFocusable(ITEM_OPTIONS_FORM)) {
-      SetFocus(m_optionsView->nextTabStop(0, false));
-      return 0;
-    }
     if (!isFocusable(m_focus)) {
       m_focus = m_view == VIEW_HOME ? ITEM_ADDRESS : ITEM_SEARCH;
     }
@@ -932,7 +923,11 @@ LRESULT HomePage::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
       }
       return 0;
     }
-    activate(pressed);
+    if (pressed == ITEM_SIDEBAR) {
+      toggleSidebar(true);
+    } else {
+      activate(pressed);
+    }
     return 0;
   }
   case WM_CAPTURECHANGED:
@@ -968,7 +963,7 @@ LRESULT HomePage::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
       // Menu key or Shift+F10.
       if (isCard(m_focus) || isRow(m_focus)) {
         showHostMenu(m_focus, 0);
-      } else if (m_focus == ITEM_CONNECT || m_focus == ITEM_OPTIONS) {
+      } else if (m_focus == ITEM_CONNECT) {
         showConnectAreaMenu(0);
       }
       return 0;
@@ -1047,11 +1042,6 @@ bool HomePage::onKey(WPARAM key, HWND from)
     // The address field is the search of Home: Esc clears it first.
     if (fromField && !fieldText().empty()) {
       SetWindowTextW(m_edit, L"");
-      return true;
-    }
-    // Collapses the inline options.
-    if (m_optionsExpanded) {
-      setOptionsExpanded(false);
       return true;
     }
     return false;
@@ -1369,10 +1359,66 @@ void HomePage::setDpi(UINT dpi)
   }
   m_chrome.setDpi(dpi);
   updateEditFonts();
-  if (m_optionsView) {
-    m_optionsView->setDpi(dpi);
+  layout();
+}
+
+void HomePage::toggleSidebar(bool fromPointer)
+{
+  m_sidebarCollapsed = !m_sidebarCollapsed;
+  m_sidebarStartWidth = m_sidebar.right;
+  m_sidebarStart = GetTickCount();
+  m_sidebarWidth = m_sidebarStartWidth;
+  KillTimer(m_hwnd, kSidebarTimer);
+  m_sidebarAnimating = fromPointer && fsv::shell::clientAnimationsEnabled() &&
+                       SetTimer(m_hwnd, kSidebarTimer, 15, nullptr) != 0;
+  ShellPreferences::setSidebarCollapsed(m_sidebarCollapsed);
+  if (!m_sidebarAnimating) {
+    layout();
+  }
+}
+
+void HomePage::stepSidebar()
+{
+  if (!m_sidebarAnimating) {
+    return;
+  }
+  float progress = static_cast<float>(GetTickCount() - m_sidebarStart) / kSidebarDuration;
+  if (progress >= 1.0f || !IsWindowVisible(m_hwnd)) {
+    KillTimer(m_hwnd, kSidebarTimer);
+    m_sidebarAnimating = false;
+  } else {
+    float target = m_sidebarCollapsed ? kSidebarRailWidth : kSidebarWidth;
+    m_sidebarWidth = m_sidebarStartWidth +
+                     (target - m_sidebarStartWidth) * fsv::shell::easeOut(progress);
   }
   layout();
+}
+
+void HomePage::updateSidebarTips()
+{
+  if (m_sidebarTips == nullptr) {
+    return;
+  }
+  const int items[] = { ITEM_SIDEBAR, ITEM_NAV_HOME, ITEM_NAV_FAVORITES,
+                        ITEM_NAV_RECENT, ITEM_SETTINGS, ITEM_LISTEN };
+  const T labels[] = { m_sidebarCollapsed ? T::HomeExpandSidebar : T::HomeCollapseSidebar,
+                       T::HomeNavHome, T::HomeNavFavorites, T::HomeNavRecent,
+                       T::HomeNavSettings, T::HomeListen };
+  for (size_t i = 0; i < sizeof(items) / sizeof(items[0]); ++i) {
+    TOOLINFOW info = { sizeof(info) };
+    info.hwnd = m_hwnd;
+    info.uId = items[i];
+    SendMessageW(m_sidebarTips, TTM_DELTOOLW, 0, reinterpret_cast<LPARAM>(&info));
+    D2D1_RECT_F rect = itemRect(items[i]);
+    if (isEmpty(rect) || (i != 0 && m_sidebar.right > kSidebarRailWidth)) {
+      continue;
+    }
+    info.uFlags = TTF_SUBCLASS;
+    info.rect = { m_chrome.dipsToPixels(rect.left), m_chrome.dipsToPixels(rect.top),
+                  m_chrome.dipsToPixels(rect.right), m_chrome.dipsToPixels(rect.bottom) };
+    info.lpszText = const_cast<wchar_t *>(tr(labels[i]));
+    SendMessageW(m_sidebarTips, TTM_ADDTOOLW, 0, reinterpret_cast<LPARAM>(&info));
+  }
 }
 
 void HomePage::layoutChrome(float width, float height)
@@ -1391,10 +1437,13 @@ void HomePage::layoutChrome(float width, float height)
                             kStatusPadding + kStatusIcon + 8.0f + versionWidth + 8.0f,
                             height - 4.0f);
   }
-  if (width < kSidebarMinWindow) {
-    return;
+  float sidebarWidth = kSidebarRailWidth;
+  if (width >= kSidebarMinWindow) {
+    sidebarWidth = m_sidebarAnimating ? m_sidebarWidth :
+                   m_sidebarCollapsed ? kSidebarRailWidth : kSidebarWidth;
+    m_sidebarButton = D2D1::RectF(16.0f, kSidebarTop, 56.0f, kSidebarTop + 38.0f);
   }
-  m_sidebar = D2D1::RectF(0.0f, 0.0f, kSidebarWidth, statusTop);
+  m_sidebar = D2D1::RectF(0.0f, 0.0f, sidebarWidth, statusTop);
   m_logo = D2D1::RectF(kLogoLeft, kSidebarTop, kLogoLeft + kLogoSize, kSidebarTop + kLogoSize);
   float textLeft = m_logo.right + kLogoGap;
   m_appName = D2D1::RectF(textLeft, kSidebarTop - 1.0f, kSidebarWidth - 8.0f, kSidebarTop + 26.0f);
@@ -1404,20 +1453,20 @@ void HomePage::layoutChrome(float width, float height)
   D2D1_RECT_F *nav[3] = { &m_navHome, &m_navFavorites, &m_navRecent };
   bool navShown[3] = { true, shown(ShellPreferences::HomePart::SideFavorites),
                        shown(ShellPreferences::HomePart::SideRecent) };
-  float y = kNavTop;
+  float y = width < kSidebarMinWindow ? 16.0f : kNavTop;
   for (int i = 0; i < 3; i++) {
     if (!navShown[i]) {
       continue;
     }
-    *nav[i] = D2D1::RectF(kNavInset, y, kSidebarWidth - kNavInset, y + kNavHeight);
+    *nav[i] = D2D1::RectF(kNavInset, y, sidebarWidth - kNavInset, y + kNavHeight);
     y += kNavHeight + kNavGap;
   }
   y += 2.0f * kNavDividerGap - kNavGap;
-  m_settings = D2D1::RectF(kNavInset, y, kSidebarWidth - kNavInset, y + kNavHeight);
+  m_settings = D2D1::RectF(kNavInset, y, sidebarWidth - kNavInset, y + kNavHeight);
   // Listening Mode at the bottom; in a short window it stops below Settings.
   if (shown(ShellPreferences::HomePart::SideListening)) {
     float listenTop = (std::max)(statusTop - kListenHeight, m_settings.bottom + kNavDividerGap);
-    m_listen = D2D1::RectF(kListenInset, listenTop + 6.0f, kSidebarWidth - kListenInset,
+    m_listen = D2D1::RectF(kListenInset, listenTop + 6.0f, sidebarWidth - kListenInset,
                            listenTop + kListenHeight - 6.0f);
   }
 }
@@ -1432,13 +1481,16 @@ void HomePage::layout()
   float width = m_chrome.pixelsToDips(client.right - client.left);
   float height = m_chrome.pixelsToDips(client.bottom - client.top);
   layoutChrome(width, height);
+  if (!m_sidebarAnimating) {
+    updateSidebarTips();
+  }
   m_viewport = D2D1::RectF(m_sidebar.right, 0.0f, width, isEmpty(m_statusBar) ? height : m_statusBar.top);
 
-  float left = m_viewport.left + kContentMargin;
-  float right = (std::min)(m_viewport.right - kContentMargin, left + kContentMaxWidth);
-  right = (std::max)(right, left + 120.0f);
+  float margin = m_viewport.right - m_viewport.left < 480.0f ? 16.0f : kContentMargin;
+  float left = m_viewport.left + margin;
+  float right = (std::max)(left, m_viewport.right - margin);
   float viewportHeight = m_viewport.bottom - m_viewport.top;
-  // Home without its sections (the default): the connect area alone, in a
+  // Home with both sections hidden: the connect area alone, in a
   // narrower column in the middle of the view; while a search shows
   // results the column goes up to its usual place, the results under it.
   bool centered = m_view == VIEW_HOME && !shown(ShellPreferences::HomePart::Favorites) &&
@@ -1450,7 +1502,7 @@ void HomePage::layout()
   }
 
   D2D1_RECT_F empty = D2D1::RectF();
-  m_field = m_connect = m_options = m_optionsPanel = empty;
+  m_field = m_connect = empty;
   m_favoritesHeader = m_searchBox = m_filter = m_grid = empty;
   m_recentHeader = m_seeAll = m_table = m_sortName = m_sortLast = empty;
   m_pager = m_pagePrev = m_pageNext = empty;
@@ -1462,28 +1514,16 @@ void HomePage::layout()
                            m_heading.bottom + 2.0f + kSubtitleHeight);
   float y = kFieldTop;
   if (m_view == VIEW_HOME) {
-    m_connect = D2D1::RectF(right - kConnectWidth, y, right, y + kFieldHeight);
+    float connectWidth = (std::min)(kConnectWidth, (right - left) * 0.42f);
+    m_connect = D2D1::RectF(right - connectWidth, y, right, y + kFieldHeight);
     m_field = D2D1::RectF(left, y, m_connect.left - kConnectGap, y + kFieldHeight);
     y += kFieldHeight;
-    if (m_showOptions) {
-      y += kOptionsGap;
-      m_options = D2D1::RectF(left, y, right, y + kOptionsHeight);
-      y += kOptionsHeight;
-    }
-    if (m_showOptions && m_optionsExpanded && m_optionsView) {
-      float padding = kOptionsDivider + kFieldRadius;
-      float panelHeight = fsv::shell::optionsPanelHeight(m_optionsView->contentHeight() + padding,
-                                                         viewportHeight, 0.0f, 0.0f,
-                                                         kOptionsPanelMin, kOptionsPanelMax);
-      m_optionsPanel = D2D1::RectF(left, y, right, y + panelHeight);
-      y += panelHeight;
-    }
     if (centered && !showsFavorites() && !showsRecent()) {
       // A little above the middle, where the eye expects it; never above
       // the usual place in a short window.
       float block = y - kHeadingTop;
       float shift = (std::max)(0.0f, (viewportHeight - block) * kCenteredLift - kHeadingTop);
-      D2D1_RECT_F *moved[] = { &m_heading, &m_subtitle, &m_field, &m_connect, &m_options, &m_optionsPanel };
+      D2D1_RECT_F *moved[] = { &m_heading, &m_subtitle, &m_field, &m_connect };
       for (D2D1_RECT_F *rect : moved) {
         if (!isEmpty(*rect)) {
           rect->top += shift;
@@ -1497,8 +1537,18 @@ void HomePage::layout()
     }
   }
 
+  const bool sideBySide = m_view == VIEW_HOME && showsFavorites() && showsRecent() &&
+                          right - left >= 1072.0f;
+  const float sectionTop = y;
+  const float contentRight = right;
+  float favoritesBottom = sectionTop;
+
   // Favorites: the header with the search and the filter, then the cards.
   if (showsFavorites()) {
+    if (sideBySide) {
+      float panelWidth = m_cards.size() <= 1 ? 320.0f : (std::min)(620.0f, (right - left) * 0.42f);
+      right = left + panelWidth;
+    }
     m_favoritesHeader = D2D1::RectF(left, y, right, y + kSectionHeight);
     m_filter = D2D1::RectF(right - kFilterWidth, y, right, y + kSectionHeight);
     // Home has no search box: its address field searches the lists.
@@ -1523,12 +1573,18 @@ void HomePage::layout()
       layoutPager(left, right, y + kPagerGap, m_cardsAll.size(), fsv::shell::kFavoritesPerPage);
       y = m_pager.bottom;
     }
+    favoritesBottom = y;
     y += showsRecent() ? kRecentGap : 0.0f;
   }
 
   // Recent Connections: the header (with See All on Home, the search and the
   // filter on the Recent view), then the table.
   if (showsRecent()) {
+    if (sideBySide) {
+      left = right + kRecentGap;
+      right = contentRight;
+      y = sectionTop;
+    }
     m_recentHeader = D2D1::RectF(left, y, right, y + kSectionHeight);
     if (m_view == VIEW_HOME) {
       float linkWidth = m_chrome.measureText(tr(T::HomeSeeAll), kSeeAllSize, DWRITE_FONT_WEIGHT_SEMI_BOLD) +
@@ -1561,16 +1617,17 @@ void HomePage::layout()
       y = m_pager.bottom;
     }
   }
-  m_content = y + kBottomMargin;
+  m_content = (std::max)(y, favoritesBottom) + kBottomMargin;
 
   // Keeps the scroll offset inside the new content.
   m_scroll = fsv::shell::clampScroll(m_scroll, m_content, viewportHeight);
   placeEdits();
-  placeOptionsView();
   placeLabelEdit();
   invalidate();
   // Cards and rows that came on screen get their first status.
-  updateOnlineStatus(fsv::shell::ProbeTrigger::Timer);
+  if (!m_sidebarAnimating) {
+    updateOnlineStatus(fsv::shell::ProbeTrigger::Timer);
+  }
 }
 
 float HomePage::searchWidth(const wchar_t *title, float left, float right)
@@ -1663,18 +1720,6 @@ void HomePage::placeEdits()
   }
 }
 
-void HomePage::placeOptionsView()
-{
-  if (!m_optionsView || m_optionsView->getHWnd() == 0) {
-    return;
-  }
-  // Inside the border of the card, under its divider and above the rounded
-  // bottom (drawn by the page).
-  D2D1_RECT_F rect = D2D1::RectF(m_optionsPanel.left + 1.0f, m_optionsPanel.top + kOptionsDivider,
-                                 m_optionsPanel.right - 1.0f, m_optionsPanel.bottom - kFieldRadius);
-  placeChild(m_optionsView->getHWnd(), rect, m_optionsExpanded && m_view == VIEW_HOME);
-}
-
 void HomePage::scrollTo(float offset)
 {
   offset = fsv::shell::clampScroll(offset, m_content, m_viewport.bottom - m_viewport.top);
@@ -1683,7 +1728,6 @@ void HomePage::scrollTo(float offset)
   }
   m_scroll = offset;
   placeEdits();
-  placeOptionsView();
   placeLabelEdit();
   invalidate();
   // Cards and rows scrolled into view get their first status.
@@ -1802,10 +1846,6 @@ D2D1_RECT_F HomePage::itemRect(int item) const
     return scrolled(m_field);
   case ITEM_CONNECT:
     return scrolled(m_connect);
-  case ITEM_OPTIONS:
-    return scrolled(m_options);
-  case ITEM_OPTIONS_FORM:
-    return scrolled(m_optionsPanel);
   case ITEM_SEARCH:
     return scrolled(m_searchBox);
   case ITEM_FILTER:
@@ -1816,6 +1856,8 @@ D2D1_RECT_F HomePage::itemRect(int item) const
     return scrolled(m_sortName);
   case ITEM_SORT_LAST:
     return scrolled(m_sortLast);
+  case ITEM_SIDEBAR:
+    return m_sidebarButton;
   case ITEM_NAV_HOME:
     return m_navHome;
   case ITEM_NAV_FAVORITES:
@@ -1852,11 +1894,6 @@ bool HomePage::isFocusable(int item) const
   case ITEM_ADDRESS:
   case ITEM_CONNECT:
     return m_view == VIEW_HOME;
-  case ITEM_OPTIONS:
-    return m_view == VIEW_HOME && m_showOptions;
-  case ITEM_OPTIONS_FORM:
-    return m_view == VIEW_HOME && m_optionsExpanded && m_optionsView &&
-           m_optionsView->nextTabStop(0, false) != 0;
   case ITEM_SEARCH:
     return !isEmpty(m_searchBox);
   case ITEM_FILTER:
@@ -1866,6 +1903,7 @@ bool HomePage::isFocusable(int item) const
   case ITEM_SORT_NAME:
   case ITEM_SORT_LAST:
     return !isEmpty(m_table) && !m_rows.empty();
+  case ITEM_SIDEBAR:
   case ITEM_NAV_HOME:
   case ITEM_NAV_FAVORITES:
   case ITEM_NAV_RECENT:
@@ -1895,7 +1933,7 @@ int HomePage::hitTest(LPARAM lParam, int *part) const
   if (part != 0) {
     *part = PART_BODY;
   }
-  const int chrome[] = { ITEM_VERSION, ITEM_NAV_HOME, ITEM_NAV_FAVORITES, ITEM_NAV_RECENT,
+  const int chrome[] = { ITEM_VERSION, ITEM_SIDEBAR, ITEM_NAV_HOME, ITEM_NAV_FAVORITES, ITEM_NAV_RECENT,
                          ITEM_SETTINGS, ITEM_LISTEN };
   for (size_t i = 0; i < sizeof(chrome) / sizeof(chrome[0]); i++) {
     if (contains(itemRect(chrome[i]), x, y)) {
@@ -1905,7 +1943,7 @@ int HomePage::hitTest(LPARAM lParam, int *part) const
   if (!contains(m_viewport, x, y)) {
     return ITEM_NONE;
   }
-  const int fixed[] = { ITEM_ADDRESS, ITEM_CONNECT, ITEM_OPTIONS, ITEM_SEARCH, ITEM_FILTER,
+  const int fixed[] = { ITEM_ADDRESS, ITEM_CONNECT, ITEM_SEARCH, ITEM_FILTER,
                         ITEM_SEE_ALL, ITEM_SORT_NAME, ITEM_SORT_LAST };
   for (size_t i = 0; i < sizeof(fixed) / sizeof(fixed[0]); i++) {
     if ((fixed[i] < ITEM_SORT_NAME || isFocusable(fixed[i])) &&
@@ -1975,12 +2013,6 @@ void HomePage::setFocusItem(int item)
     return;
   }
   m_focus = item;
-  if (item == ITEM_OPTIONS_FORM) {
-    // The first option.
-    SetFocus(m_optionsView->nextTabStop(0, false));
-    invalidate();
-    return;
-  }
   if (isCard(item)) {
     m_cardFocus = item - ITEM_FIRST_CARD;
   } else if (isRow(item)) {
@@ -2004,12 +2036,6 @@ void HomePage::moveFocus(bool forward)
   if (m_view == VIEW_HOME) {
     stops.push_back(ITEM_ADDRESS);
     stops.push_back(ITEM_CONNECT);
-    if (isFocusable(ITEM_OPTIONS)) {
-      stops.push_back(ITEM_OPTIONS);
-    }
-    if (isFocusable(ITEM_OPTIONS_FORM)) {
-      stops.push_back(ITEM_OPTIONS_FORM);
-    }
   }
   if (m_view != VIEW_RECENT) {
     if (isFocusable(ITEM_SEARCH)) {
@@ -2059,7 +2085,7 @@ void HomePage::moveFocus(bool forward)
   if (m_view == VIEW_RECENT) {
     stops.insert(stops.end(), pager.begin(), pager.end());
   }
-  for (int item = ITEM_NAV_HOME; item <= ITEM_VERSION; item++) {
+  for (int item = ITEM_SIDEBAR; item <= ITEM_VERSION; item++) {
     if (isFocusable(item)) {
       stops.push_back(item);
     }
@@ -2070,8 +2096,6 @@ void HomePage::moveFocus(bool forward)
     current = ITEM_ADDRESS;
   } else if (focus == m_search && m_search != 0) {
     current = ITEM_SEARCH;
-  } else if (optionsHaveFocus()) {
-    current = ITEM_OPTIONS_FORM;
   }
   if (isCard(current)) {
     current = ITEM_FIRST_CARD + static_cast<int>(m_cardFocus);
@@ -2085,13 +2109,6 @@ void HomePage::moveFocus(bool forward)
   size_t index = found == stops.end() ? stops.size() - 1 : found - stops.begin();
   size_t count = stops.size();
   index = forward ? (index + 1) % count : (index + count - 1) % count;
-  if (stops[index] == ITEM_OPTIONS_FORM) {
-    // Into the options at their first stop, or at their last one backwards.
-    m_focus = ITEM_OPTIONS_FORM;
-    SetFocus(m_optionsView->nextTabStop(0, !forward));
-    invalidate();
-    return;
-  }
   setFocusItem(stops[index]);
 }
 
@@ -2145,9 +2162,6 @@ void HomePage::ensureVisible(int item)
     return;
   case ITEM_CONNECT:
     ensureContentVisible(m_connect);
-    return;
-  case ITEM_OPTIONS:
-    ensureContentVisible(m_options);
     return;
   case ITEM_SEARCH:
   case ITEM_FILTER:
@@ -2207,9 +2221,6 @@ void HomePage::activate(int item)
   case ITEM_CONNECT:
     connectFromField();
     break;
-  case ITEM_OPTIONS:
-    toggleOptions();
-    break;
   case ITEM_SEARCH:
     if (m_search != 0) {
       SetFocus(m_search);
@@ -2229,6 +2240,9 @@ void HomePage::activate(int item)
     m_recentPage = 0;
     rebuildLists();
     layout();
+    break;
+  case ITEM_SIDEBAR:
+    toggleSidebar(false);
     break;
   case ITEM_NAV_HOME:
     showView(VIEW_HOME, true);
@@ -2320,8 +2334,7 @@ void HomePage::connectFromField()
     }
     return;
   }
-  // The options chosen for this connection, or the ones saved for the host.
-  connect(host, m_optionsEdited ? m_connectionConfig : savedConfig(host));
+  connect(host, savedConfig(host));
 }
 
 void HomePage::connect(const std::wstring &host, const ConnectionConfig &config, bool viewOnly)
@@ -2339,40 +2352,6 @@ void HomePage::connect(const std::wstring &host, const ConnectionConfig &config,
   m_actions->connectFromHome(m_shell, &hostName, &config, viewOnly);
 }
 
-void HomePage::toggleOptions()
-{
-  setOptionsExpanded(!m_optionsExpanded);
-}
-
-void HomePage::setOptionsExpanded(bool expanded)
-{
-  if (expanded == m_optionsExpanded || m_hwnd == 0) {
-    return;
-  }
-  if (expanded) {
-    if (!m_optionsView) {
-      m_optionsView.reset(new ConnectionOptionsView(m_hwnd, this));
-      if (m_optionsView->getHWnd() == 0) {
-        // No inline options: the dialog, as before.
-        m_optionsView.reset();
-        showOptionsDialog();
-        return;
-      }
-    }
-    loadOptions();
-    m_optionsExpanded = true;
-  } else {
-    bool hadFocus = optionsHaveFocus();
-    m_optionsExpanded = false;
-    if (hadFocus) {
-      // The row stays focused, as after Enter on it.
-      m_focus = ITEM_OPTIONS;
-      SetFocus(m_hwnd);
-    }
-  }
-  layout();
-}
-
 bool HomePage::isInConnectArea(int x, int y) const
 {
   if (m_view != VIEW_HOME) {
@@ -2381,7 +2360,7 @@ bool HomePage::isInConnectArea(int x, int y) const
   float dx = m_chrome.pixelsToDips(x);
   float dy = m_chrome.pixelsToDips(y);
   D2D1_RECT_F top = scrolled(m_heading);
-  D2D1_RECT_F bottom = scrolled(isEmpty(m_options) ? m_connect : m_options);
+  D2D1_RECT_F bottom = scrolled(m_connect);
   D2D1_RECT_F area = D2D1::RectF(top.left, top.top, bottom.right, bottom.bottom);
   return contains(m_viewport, dx, dy) && contains(area, dx, dy);
 }
@@ -2402,8 +2381,6 @@ void HomePage::showConnectAreaMenu(const POINT *screenPoint)
   if (menu == 0) {
     return;
   }
-  AppendMenuW(menu, MF_STRING | (m_showOptions ? MF_CHECKED : 0), MENU_SHOW_OPTIONS,
-              tr(T::HomeMenuShowOptions));
   for (size_t i = 0; i < sizeof(kMenuParts) / sizeof(kMenuParts[0]); i++) {
     if (kMenuParts[i] == ShellPreferences::HomePart::SideFavorites) {
       AppendMenuW(menu, MF_SEPARATOR, 0, 0);
@@ -2419,9 +2396,7 @@ void HomePage::showConnectAreaMenu(const POINT *screenPoint)
     return;
   }
   // Every Home page follows (ShellPreferences::changedMessage()).
-  if (command == MENU_SHOW_OPTIONS) {
-    ShellPreferences::setShowConnectionOptions(!m_showOptions);
-  } else if (command >= MENU_SHOW_PART_FIRST &&
+  if (command >= MENU_SHOW_PART_FIRST &&
              command < MENU_SHOW_PART_FIRST + static_cast<int>(ShellPreferences::HomePart::Count)) {
     ShellPreferences::HomePart part = static_cast<ShellPreferences::HomePart>(command - MENU_SHOW_PART_FIRST);
     ShellPreferences::setShowHomePart(part, !shown(part));
@@ -2469,6 +2444,7 @@ void HomePage::applyPreferences()
   // The parts of Home: the lists of the view follow, and a view whose entry
   // left the side panel gives way to Home.
   loadHomeParts();
+  m_sidebarCollapsed = ShellPreferences::sidebarCollapsed();
   if (m_dragging) {
     endDrag(false);
   }
@@ -2486,93 +2462,7 @@ void HomePage::applyPreferences()
     m_focus = m_view == VIEW_HOME ? ITEM_ADDRESS : ITEM_SEARCH;
   }
   rebuildLists();
-  bool show = ShellPreferences::showConnectionOptions();
-  if (show == m_showOptions) {
-    layout();
-    invalidate();
-    return;
-  }
-  if (!show) {
-    // The row and its panel go; the keyboard focus leaves them.
-    if (m_optionsExpanded) {
-      setOptionsExpanded(false);
-    }
-    if (m_focus == ITEM_OPTIONS || m_focus == ITEM_OPTIONS_FORM) {
-      m_focus = ITEM_CONNECT;
-    }
-  }
-  m_showOptions = show;
   layout();
-  invalidate();
-}
-
-void HomePage::loadOptions()
-{
-  // Like the Options button of the former login dialog: the options of the
-  // next connection, starting from the ones saved for the host in the field.
-  if (!m_optionsEdited) {
-    m_connectionConfig = savedConfig(fsv::shell::homeFieldHost(fieldText()));
-  }
-  if (m_optionsView) {
-    m_optionsView->load(&m_connectionConfig, false);
-  }
-}
-
-void HomePage::onOptionsChanged()
-{
-  // Every change applies to the next connection typed in the field, like
-  // OK in the Options dialog.
-  if (m_optionsView) {
-    m_optionsView->save(&m_connectionConfig);
-    m_optionsEdited = true;
-  }
-}
-
-bool HomePage::onOptionsKey(HWND control, WPARAM key)
-{
-  if (GetKeyState(VK_CONTROL) < 0 || GetKeyState(VK_MENU) < 0) {
-    return false;
-  }
-  switch (key) {
-  case VK_TAB:
-  {
-    bool backward = GetKeyState(VK_SHIFT) < 0;
-    HWND next = m_optionsView->nextTabStop(control, backward);
-    if (next != 0) {
-      SetFocus(next);
-    } else {
-      // Out of the options: the search box, or back to the row.
-      moveFocus(!backward);
-    }
-    return true;
-  }
-  case VK_ESCAPE:
-    setOptionsExpanded(false);
-    return true;
-  }
-  return false;
-}
-
-bool HomePage::optionsHaveFocus() const
-{
-  return m_optionsView && m_optionsView->contains(GetFocus());
-}
-
-void HomePage::showOptionsDialog()
-{
-  if (!m_optionsEdited) {
-    m_connectionConfig = savedConfig(fsv::shell::homeFieldHost(fieldText()));
-  }
-  std::shared_ptr<bool> alive = m_alive;
-  ConnectionConfig config(m_connectionConfig);
-  OptionsDialog dialog;
-  dialog.setConnectionConfig(&config);
-  Control owner(m_shell);
-  dialog.setParent(&owner);
-  if (dialog.showModal() == 1 && *alive) {
-    m_connectionConfig = config;
-    m_optionsEdited = true;
-  }
 }
 
 void HomePage::toggleFavorite(const std::wstring &host)
@@ -3417,18 +3307,6 @@ void HomePage::onThemeChanged()
 
 void HomePage::onLanguageChanged()
 {
-  // The inline options are built again in the new language when they are
-  // expanded next (or at once when they are).
-  bool expanded = m_optionsExpanded;
-  if (m_optionsView) {
-    if (expanded) {
-      setOptionsExpanded(false);
-    }
-    m_optionsView.reset();
-    if (expanded) {
-      setOptionsExpanded(true);
-    }
-  }
   if (m_labelEdit != 0) {
     SendMessage(m_labelEdit, EM_SETCUEBANNER, TRUE, reinterpret_cast<LPARAM>(tr(T::HomeLabelCue)));
   }
@@ -3514,12 +3392,29 @@ void HomePage::paintSidebar()
                                 m_sidebar.bottom),
                     theme.sidebarBorder);
 
-  // The logo, the name and what it is.
-  if (!m_chrome.drawIconResource(IDI_APPICON, m_logo)) {
-    m_chrome.fillRoundRect(m_logo, kNavRadius, theme.accent);
+  if (!isEmpty(m_sidebarButton)) {
+    const D2D1_RECT_F &button = m_sidebarButton;
+    if (m_hover == ITEM_SIDEBAR) {
+      m_chrome.fillRoundRect(button, kNavRadius, theme.hover);
+    }
+    float x = (button.left + button.right) / 2.0f;
+    float y = (button.top + button.bottom) / 2.0f;
+    float tip = x + (m_sidebarCollapsed ? 4.0f : -4.0f);
+    float tail = 2.0f * x - tip;
+    m_chrome.drawLine(D2D1::Point2F(tail, y - 7.0f), D2D1::Point2F(tip, y), theme.text, 1.8f);
+    m_chrome.drawLine(D2D1::Point2F(tip, y), D2D1::Point2F(tail, y + 7.0f), theme.text, 1.8f);
+    if (m_focus == ITEM_SIDEBAR && focused) {
+      paintFocusRing(button, kNavRadius);
+    }
   }
-  m_chrome.drawText(kAppName, m_appName, theme.text, kAppNameSize, DWRITE_FONT_WEIGHT_BOLD);
-  m_chrome.drawText(tr(T::HomeAppSubtitle), m_appSubtitle, theme.mutedText, kAppSubtitleSize);
+  bool expanded = m_sidebar.right >= 200.0f;
+  if (expanded) {
+    if (!m_chrome.drawIconResource(IDI_APPICON, m_logo)) {
+      m_chrome.fillRoundRect(m_logo, kNavRadius, theme.accent);
+    }
+    m_chrome.drawText(kAppName, m_appName, theme.text, kAppNameSize, DWRITE_FONT_WEIGHT_BOLD);
+    m_chrome.drawText(tr(T::HomeAppSubtitle), m_appSubtitle, theme.mutedText, kAppSubtitleSize);
+  }
 
   // Home, Favorites, Recent (the view shown is a pill), a divider, Settings.
   const int items[4] = { ITEM_NAV_HOME, ITEM_NAV_FAVORITES, ITEM_NAV_RECENT, ITEM_SETTINGS };
@@ -3546,9 +3441,11 @@ void HomePage::paintSidebar()
     float x = rect.left + kNavIconLeft;
     paintIcon(icons[i], glyphs[i], centeredSquare(x, centerY, kNavIcon), color, kNavIcon - 2.0f);
     x += kNavIcon + kNavTextGap;
-    m_chrome.drawText(labels[i], D2D1::RectF(x, rect.top, rect.right - 8.0f, rect.bottom), color,
-                      kNavTextSize,
-                      selected ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_NORMAL);
+    if (expanded) {
+      m_chrome.drawText(labels[i], D2D1::RectF(x, rect.top, rect.right - 8.0f, rect.bottom), color,
+                        kNavTextSize,
+                        selected ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_NORMAL);
+    }
     if (m_focus == items[i] && focused) {
       paintFocusRing(rect, kNavRadius);
     }
@@ -3574,6 +3471,15 @@ void HomePage::paintSidebar()
   bool listening = m_actions->isListening();
   float centerY = (m_listen.top + m_listen.bottom) / 2.0f;
   float iconLeft = m_listen.left + 2.0f;
+  if (!expanded) {
+    float left = (m_listen.right + m_listen.left - kListenIcon) / 2.0f;
+    paintIcon(IDR_LUCIDE_RADIO, kGlyphListen, centeredSquare(left, centerY, kListenIcon),
+              listening ? theme.accent : theme.mutedText, kListenIcon - 2.0f);
+    if (m_focus == ITEM_LISTEN && focused) {
+      paintFocusRing(m_listen, kNavRadius);
+    }
+    return;
+  }
   paintIcon(IDR_LUCIDE_RADIO, kGlyphListen, centeredSquare(iconLeft, centerY, kListenIcon),
             theme.mutedText, kListenIcon - 2.0f);
   D2D1_RECT_F track = D2D1::RectF(m_listen.right - 4.0f - kSwitchWidth, centerY - kSwitchHeight / 2.0f,
@@ -3651,9 +3557,6 @@ void HomePage::paintHome()
   if (m_view == VIEW_HOME) {
     paintField();
     paintConnect();
-    if (m_showOptions) {
-      paintOptionsRow();
-    }
   }
   if (!isEmpty(m_favoritesHeader)) {
     // Every card that matches, on every page.
@@ -3718,52 +3621,6 @@ void HomePage::paintConnect()
                     theme.accentText, kConnectTextSize, DWRITE_FONT_WEIGHT_SEMI_BOLD);
   if (m_focus == ITEM_CONNECT && GetFocus() == m_hwnd) {
     paintFocusRing(inflate(button, 3.0f), kFieldRadius + 3.0f);
-  }
-}
-
-void HomePage::paintOptionsRow()
-{
-  // A full-width row on the surface color: the sliders icon, the label and
-  // a chevron at the right. Expanded, the row is the head of a card that
-  // holds the options.
-  const ThemeTokens &theme = currentTheme();
-  D2D1_RECT_F row = scrolled(m_options);
-  ThemeColor fill = theme.surface;
-  if (m_pressed == ITEM_OPTIONS) {
-    fill = theme.pressed;
-  } else if (m_hover == ITEM_OPTIONS) {
-    fill = theme.hover;
-  }
-  bool expanded = m_optionsExpanded && !isEmpty(m_optionsPanel);
-  if (expanded) {
-    D2D1_RECT_F panel = scrolled(m_optionsPanel);
-    D2D1_RECT_F card = D2D1::RectF(row.left, row.top, row.right, panel.bottom);
-    m_chrome.fillRoundRect(card, kFieldRadius, Theme::isDark() ? theme.surface : theme.background);
-    // The head: rounded at the top only.
-    m_chrome.pushClip(row);
-    m_chrome.fillRoundRect(card, kFieldRadius, fill);
-    m_chrome.popClip();
-    m_chrome.fillRect(D2D1::RectF(row.left, row.bottom, row.right, row.bottom + kOptionsDivider),
-                      theme.border);
-    m_chrome.drawRoundRect(inflate(card, -0.5f), kFieldRadius, theme.border, 1.0f);
-  } else {
-    m_chrome.fillRoundRect(row, kFieldRadius, fill);
-    m_chrome.drawRoundRect(inflate(row, -0.5f), kFieldRadius, theme.border, 1.0f);
-  }
-  float centerY = (row.top + row.bottom) / 2.0f;
-  float x = row.left + kFieldPadding + 2.0f;
-  paintIcon(IDR_LUCIDE_SLIDERS, kGlyphOptions, centeredSquare(x, centerY, kOptionsIcon), theme.text,
-            kOptionsIcon - 2.0f);
-  float chevronRight = row.right - kFieldPadding - 2.0f;
-  paintIcon(expanded ? IDR_LUCIDE_CHEVRON_UP : IDR_LUCIDE_CHEVRON_DOWN,
-            expanded ? kGlyphChevronUp : kGlyphChevronDown,
-            centeredSquare(chevronRight - kOptionsIcon, centerY, kOptionsIcon), theme.text,
-            kOptionsIcon - 4.0f);
-  m_chrome.drawText(tr(T::HomeOptions), D2D1::RectF(x + kOptionsIcon + 12.0f, row.top,
-                                          chevronRight - kOptionsIcon - 8.0f, row.bottom),
-                    theme.text, kConnectTextSize - 0.5f);
-  if (m_focus == ITEM_OPTIONS && GetFocus() == m_hwnd) {
-    paintFocusRing(row, kFieldRadius);
   }
 }
 

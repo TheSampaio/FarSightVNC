@@ -177,7 +177,10 @@ void UpdateDialog::present(State state, const std::wstring &text, Focus focus)
     SetWindowLongPtr(window, GWLP_HWNDPARENT, (LONG_PTR)m_owner);
   }
   if (!m_centered) {
-    centerWindow();
+    RECT bounds;
+    if (GetWindowRect(window, &bounds)) {
+      setCenteredBounds(bounds.right - bounds.left, bounds.bottom - bounds.top);
+    }
   }
   switch (focus) {
   case Focus::Activate:
@@ -515,30 +518,25 @@ float UpdateDialog::checkWidth(UINT id) const
   return (std::min)(contentWidth(), buttonWidth(id) - 2.0f * BUTTON_PADDING + 28.0f);
 }
 
-void UpdateDialog::centerWindow()
+void UpdateDialog::setCenteredBounds(int width, int height)
 {
   HWND window = m_ctrlThis.getWindow();
-  RECT rect;
-  GetWindowRect(window, &rect);
-  RECT area;
-  HWND anchor = (m_owner != 0 && IsWindow(m_owner) && !IsIconic(m_owner)) ? m_owner : 0;
-  if (anchor != 0) {
-    GetWindowRect(anchor, &area);
-  } else {
-    MONITORINFO info = { sizeof(info) };
-    GetMonitorInfo(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), &info);
-    area = info.rcWork;
-  }
-  int width = rect.right - rect.left;
-  int height = rect.bottom - rect.top;
-  int x = area.left + ((area.right - area.left) - width) / 2;
-  int y = area.top + ((area.bottom - area.top) - height) / 2;
+  RECT anchor;
+  bool hasOwner = m_owner != 0 && !IsIconic(m_owner) && GetWindowRect(m_owner, &anchor);
+  HMONITOR monitor = hasOwner ? MonitorFromRect(&anchor, MONITOR_DEFAULTTONEAREST)
+                              : MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST);
   MONITORINFO info = { sizeof(info) };
-  GetMonitorInfo(MonitorFromRect(&area, MONITOR_DEFAULTTONEAREST), &info);
-  x = (std::max)(static_cast<int>(info.rcWork.left), (std::min)(x, static_cast<int>(info.rcWork.right) - width));
-  y = (std::max)(static_cast<int>(info.rcWork.top), (std::min)(y, static_cast<int>(info.rcWork.bottom) - height));
-  SetWindowPos(window, 0, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+  if (!GetMonitorInfo(monitor, &info)) {
+    SetWindowPos(window, 0, 0, 0, width, height, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+    return;
+  }
+  const RECT &area = hasOwner ? anchor : info.rcWork;
+  LONG x = area.left + (area.right - area.left - width) / 2;
+  LONG y = area.top + (area.bottom - area.top - height) / 2;
+  x = (std::max)(info.rcWork.left, (std::min)(x, info.rcWork.right - width));
+  y = (std::max)(info.rcWork.top, (std::min)(y, info.rcWork.bottom - height));
   m_centered = true;
+  SetWindowPos(window, 0, x, y, width, height, SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
 UpdateHeaderView::Model UpdateDialog::headerModel() const
@@ -816,8 +814,19 @@ void UpdateDialog::apply()
   DWORD style = (DWORD)GetWindowLongPtr(window, GWL_STYLE);
   DWORD exStyle = (DWORD)GetWindowLongPtr(window, GWL_EXSTYLE);
   AdjustWindowRectEx(&client, style, FALSE, exStyle);
-  SetWindowPos(window, 0, 0, 0, client.right - client.left, client.bottom - client.top,
-               SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+  int widthPx = client.right - client.left;
+  int heightPx = client.bottom - client.top;
+  RECT previous;
+  if (GetWindowRect(window, &previous) &&
+      (widthPx != previous.right - previous.left || heightPx != previous.bottom - previous.top)) {
+    if (m_centered) {
+      // Keep the new size centered without activating the dialog or moving it
+      // on updates that only change its text and progress.
+      setCenteredBounds(widthPx, heightPx);
+    } else {
+      SetWindowPos(window, 0, 0, 0, widthPx, heightPx, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+  }
   m_theme.apply();
   InvalidateRect(window, 0, TRUE);
 }

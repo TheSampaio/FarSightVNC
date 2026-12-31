@@ -156,8 +156,22 @@ void TitleBar::layoutTabs()
     }
     hidden[i] = m_groups[group].collapsed;
   }
-  m_tabs.layout(m_stripLeft, m_stripRight, kTabVerticalMargin, height() - kTabVerticalMargin,
-                count, count == 0 ? TabStripLayout::npos : m_activeTab, &m_pinned, &chips, &hidden);
+  float bottom = height() - kTabVerticalMargin;
+  auto layout = [&](float right) {
+    m_tabs.layout(m_stripLeft, right, kTabVerticalMargin, bottom, count,
+                  count == 0 ? TabStripLayout::npos : m_activeTab, &m_pinned, &chips, &hidden);
+  };
+  m_tabList = D2D1::RectF();
+  layout(m_stripRight);
+  constexpr float listWidth = 32.0f;
+  for (size_t i = 0; i < count; ++i) {
+    if (!hidden[i] && !m_tabs.isVisible(i)) {
+      float left = (std::max)(m_stripLeft, m_stripRight - listWidth);
+      m_tabList = D2D1::RectF(left, kTabVerticalMargin, m_stripRight, bottom);
+      layout(left);
+      break;
+    }
+  }
 }
 
 void TitleBar::setGroups(const std::vector<int> &groupOfTab, const std::vector<TitleBarGroup> &groups)
@@ -249,6 +263,9 @@ TitleBarPart TitleBar::hitTest(float x, float y, size_t *tab) const
     }
     return m_tabs.isOnClose(index, x, y) ? TITLE_BAR_TAB_CLOSE : TITLE_BAR_TAB;
   }
+  if (contains(m_tabList, x, y)) {
+    return TITLE_BAR_TAB_LIST;
+  }
   if (contains(m_tabs.newTabSlot(), x, y)) {
     return TITLE_BAR_NEW_TAB;
   }
@@ -331,6 +348,8 @@ const D2D1_RECT_F &TitleBar::partRect(TitleBarPart part) const
     return m_close;
   case TITLE_BAR_NEW_TAB:
     return m_tabs.newTabSlot();
+  case TITLE_BAR_TAB_LIST:
+    return m_tabList;
   case TITLE_BAR_THEME:
     return m_theme;
   default:
@@ -387,15 +406,16 @@ void TitleBar::paintCaptionButton(ChromeRenderer *renderer, TitleBarPart part, w
   }
 }
 
-void TitleBar::paintNewTabButton(ChromeRenderer *renderer, bool active) const
+void TitleBar::paintStripButton(ChromeRenderer *renderer, TitleBarPart part, int iconId,
+                               wchar_t iconGlyph, const wchar_t *fallback, bool active) const
 {
   const ThemeTokens &theme = currentTheme();
-  const D2D1_RECT_F &rect = m_tabs.newTabSlot();
+  const D2D1_RECT_F &rect = partRect(part);
   if (rect.right - rect.left <= 0.0f) {
     return;
   }
   ThemeColor background;
-  if (buttonBackground(TITLE_BAR_NEW_TAB, &background)) {
+  if (buttonBackground(part, &background)) {
     renderer->fillRoundRect(rect, theme.cornerRadius, background);
   }
   ThemeColor glyph = active ? theme.text : theme.mutedText;
@@ -403,10 +423,9 @@ void TitleBar::paintNewTabButton(ChromeRenderer *renderer, bool active) const
   float cy = (rect.top + rect.bottom) / 2.0f;
   float half = kNewTabIconSize / 2.0f;
   D2D1_RECT_F icon = D2D1::RectF(cx - half, cy - half, cx + half, cy + half);
-  // The Lucide icon, else the system icon font, else a text "+".
-  if (!renderer->drawSvgIcon(IDR_LUCIDE_PLUS, icon, glyph) &&
-      !renderer->drawIconGlyph(kGlyphAdd, rect, glyph, kNewTabIconSize - 2.0f)) {
-    renderer->drawGlyph(L"+", rect, glyph);
+  if (!renderer->drawSvgIcon(iconId, icon, glyph) &&
+      !renderer->drawIconGlyph(iconGlyph, rect, glyph, kNewTabIconSize - 2.0f)) {
+    renderer->drawGlyph(fallback, rect, glyph);
   }
 }
 
@@ -583,7 +602,8 @@ void TitleBar::paint(ChromeRenderer *renderer, bool active, bool maximized) cons
                             1.5f, theme.accent);
   }
 
-  paintNewTabButton(renderer, active);
+  paintStripButton(renderer, TITLE_BAR_NEW_TAB, IDR_LUCIDE_PLUS, kGlyphAdd, L"+", active);
+  paintStripButton(renderer, TITLE_BAR_TAB_LIST, IDR_LUCIDE_CHEVRON_DOWN, 0xE70D, L"\x2304", active);
   paintThemeButton(renderer, active);
   paintCaptionButton(renderer, TITLE_BAR_MINIMIZE, kGlyphMinimize, L"\x2014", active);
   paintCaptionButton(renderer, TITLE_BAR_MAXIMIZE, maximized ? kGlyphRestore : kGlyphMaximize,

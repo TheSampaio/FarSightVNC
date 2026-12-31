@@ -59,6 +59,7 @@ public:
   // Shows the drawer for host (the session name).
   void show(const std::wstring &host);
   void hide();
+  void place(HWND after, const RECT &bounds);
 
   // A message of this side (mine) or of the remote user, at the current
   // time.
@@ -95,6 +96,7 @@ private:
   LRESULT onMessage(UINT message, WPARAM wParam, LPARAM lParam);
   bool onKey(WPARAM key);
   void createEdit();
+  void stepEntrance();
   void updateEditFont();
   void updateEditTexts();
   void onThemeChanged();
@@ -121,6 +123,10 @@ private:
   std::wstring m_host;
   bool m_shown;
   bool m_canSend;
+  RECT m_bounds = {};
+  DWORD m_entranceStart = 0;
+  bool m_entering = false;
+  bool m_laidOut = false;
 
   std::vector<Entry> m_entries;
   // How far the list is scrolled up from its end, in DIPs.

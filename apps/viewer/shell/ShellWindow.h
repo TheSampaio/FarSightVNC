@@ -171,7 +171,8 @@ public:
   // The tab goes to a new window of its own, which holds that tab only;
   // screenPoint (null: near this window) is where it was dropped. The only
   // tab of a window does not move (the window is already its own).
-  void moveTabToNewWindow(size_t index, const POINT *screenPoint);
+  void moveTabToNewWindow(size_t index, const POINT *screenPoint, const RECT *placement = nullptr);
+  void snapTab(size_t index, UINT corner);
   // The tab goes to target, at insertion (an index of the tab strip of
   // target, TabModel::npos: at its end), and becomes its active tab. A
   // window left without tabs closes.
@@ -295,13 +296,7 @@ private:
   void requestClientSize(int width, int height);
   void openMaximized();
   void showFrame();
-  void fitFullscreenFrame(const RECT &rect, HWND zOrder);
   void restoreWindowedFrame();
-  // Work area of the monitor that holds m_chromeFullscreenRect (see
-  // framedMonitorRect()); the framed window is fitted to it, not applied here
-  // while a session is in full screen.
-  void refitFramedRect();
-
   // Title bar.
   LRESULT hitTest(WPARAM wParam, LPARAM lParam);
   // Height of the title bar in pixels, 0 in full screen.
@@ -325,6 +320,7 @@ private:
   void updateThemeTooltip();
   // The menu of the theme button (right click): "Show theme button".
   void showThemeButtonMenu(POINT screenPoint);
+  void showTabList();
   // The menu of a tab (right click): Pin or Unpin (sessions only) and Close.
   void showTabMenu(size_t index, POINT screenPoint);
   // The tab at index is a placeholder: asks the application to connect it
@@ -385,8 +381,6 @@ private:
 
   // The session can temporarily hide the tabs and select its own monitor(s).
   bool m_isFullscreen;
-  bool m_chromeFullscreen;
-  RECT m_chromeFullscreenRect;
   // Placement of the windowed frame (position, size, maximized state), saved
   // when entering full screen and restored when leaving it.
   WINDOWPLACEMENT m_windowedPlacement;

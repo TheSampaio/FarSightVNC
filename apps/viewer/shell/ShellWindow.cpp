@@ -96,6 +96,7 @@ const UINT kShowThemeButtonCommand = 0xA8C0;
 const UINT kTabMenuPin = 1;
 const UINT kTabMenuClose = 2;
 const UINT kTabMenuNewWindow = 3;
+const UINT kTabMenuSnapBase = 10;
 // "Move to window" and "Merge this window into": the base plus the index of
 // the window in otherWindows().
 const UINT kTabMenuMoveBase = 100;
@@ -266,7 +267,7 @@ bool isWindowButton(TitleBarPart part)
 // Parts in the client area of the shell (the others are non-client).
 bool isClientButton(TitleBarPart part)
 {
-  return part == TITLE_BAR_NEW_TAB || part == TITLE_BAR_TAB ||
+  return part == TITLE_BAR_NEW_TAB || part == TITLE_BAR_TAB_LIST || part == TITLE_BAR_TAB ||
          part == TITLE_BAR_TAB_CLOSE || part == TITLE_BAR_THEME || part == TITLE_BAR_GROUP;
 }
 
@@ -340,8 +341,6 @@ ShellWindow::ShellWindow(const TCHAR *windowClassName, Logger *logger, HomeActio
   m_closeRequested(false),
   m_sessionWasShown(false),
   m_isFullscreen(false),
-  m_chromeFullscreen(false),
-  m_chromeFullscreenRect{},
   m_baseProc(0),
   m_tooltip(0),
   m_frameActive(false),
@@ -492,7 +491,7 @@ bool ShellWindow::onFrameMessage(UINT message, WPARAM wParam, LPARAM lParam, LRE
   }
   switch (message) {
   case WM_NCCALCSIZE:
-    if (wParam == TRUE && !m_isFullscreen && !m_chromeFullscreen) {
+    if (wParam == TRUE && !m_isFullscreen) {
       // The default frame minus the caption: the title bar is part of the
       // client area, the resize borders stay. A maximized window extends
       // past its monitor by the frame on every side, so the top of its
@@ -503,6 +502,14 @@ bool ShellWindow::onFrameMessage(UINT message, WPARAM wParam, LPARAM lParam, LRE
       params->rgrc[0].top = windowTop;
       if (IsZoomed(m_hWnd)) {
         params->rgrc[0].top += maximizedFrameThickness();
+        MONITORINFO monitor = { sizeof(monitor) };
+        if (GetMonitorInfo(MonitorFromWindow(m_hWnd, MONITOR_DEFAULTTONEAREST), &monitor)) {
+          RECT work = framedMonitorRect(monitor);
+          RECT visible;
+          if (IntersectRect(&visible, &params->rgrc[0], &work)) {
+            params->rgrc[0] = visible;
+          }
+        }
       }
       return true;
     }
@@ -522,7 +529,7 @@ bool ShellWindow::onFrameMessage(UINT message, WPARAM wParam, LPARAM lParam, LRE
     if (m_titleBar.setHover(part)) {
       invalidateTitleBar();
     }
-    if (part != TITLE_BAR_NONE) {
+    if (part != TITLE_BAR_NONE && part != TITLE_BAR_MAXIMIZE) {
       *result = 0;
       return true;
     }
@@ -791,7 +798,7 @@ LRESULT ShellWindow::hitTest(WPARAM wParam, LPARAM lParam)
     return HTCLIENT;
   }
   // Without a caption the top resize edge lies inside the title bar.
-  if (!IsZoomed(m_hWnd) && !m_chromeFullscreen) {
+  if (!IsZoomed(m_hWnd)) {
     int edge = DpiUtils::scale(kTopResizeEdge, m_chrome.getDpi());
     if (point.y < edge) {
       RECT client;
@@ -815,6 +822,7 @@ LRESULT ShellWindow::hitTest(WPARAM wParam, LPARAM lParam)
   case TITLE_BAR_CLOSE:
     return HTCLOSE;
   case TITLE_BAR_NEW_TAB:
+  case TITLE_BAR_TAB_LIST:
   case TITLE_BAR_TAB:
   case TITLE_BAR_TAB_CLOSE:
   case TITLE_BAR_THEME:
@@ -876,7 +884,7 @@ void ShellWindow::executeTitleBarPart(TitleBarPart part, size_t tab)
     SendMessage(m_hWnd, WM_SYSCOMMAND, SC_MINIMIZE, 0);
     break;
   case TITLE_BAR_MAXIMIZE:
-    SendMessage(m_hWnd, WM_SYSCOMMAND, (m_chromeFullscreen || IsZoomed(m_hWnd)) ?
+    SendMessage(m_hWnd, WM_SYSCOMMAND, IsZoomed(m_hWnd) ?
                 SC_RESTORE : SC_MAXIMIZE, 0);
     break;
   case TITLE_BAR_CLOSE:
@@ -884,6 +892,9 @@ void ShellWindow::executeTitleBarPart(TitleBarPart part, size_t tab)
     break;
   case TITLE_BAR_NEW_TAB:
     newTab();
+    break;
+  case TITLE_BAR_TAB_LIST:
+    showTabList();
     break;
   case TITLE_BAR_TAB:
     if (tab == m_tabs.activeIndex()) {
@@ -911,6 +922,36 @@ void ShellWindow::executeTitleBarPart(TitleBarPart part, size_t tab)
   }
 }
 
+void ShellWindow::showTabList()
+{
+  HMENU menu = CreatePopupMenu();
+  if (menu == nullptr) {
+    return;
+  }
+  std::vector<unsigned> tabs;
+  for (size_t i = 0; i < m_tabs.size(); ++i) {
+    const ShellTab *tab = m_tabs.at(i);
+    std::wstring title = tab->tabTitle().empty() ? tr(T::TabNewTab) : tab->tabTitle();
+    for (size_t at = 0; (at = title.find(L'&', at)) != std::wstring::npos; at += 2) {
+      title.insert(at, 1, L'&');
+    }
+    tabs.push_back(tab->id());
+    AppendMenuW(menu, MF_STRING | (i == m_tabs.activeIndex() ? MF_CHECKED : 0),
+                tabs.size(), title.c_str());
+  }
+  POINT point = { m_chrome.dipsToPixels(m_titleBar.stripRight()), titleBarHeight() };
+  ClientToScreen(m_hWnd, &point);
+  UINT command = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTALIGN | TPM_NONOTIFY,
+                                point.x, point.y, 0, m_hWnd, nullptr);
+  DestroyMenu(menu);
+  if (!m_destroyed && command > 0 && command <= tabs.size()) {
+    size_t index = indexOfId(tabs[command - 1]);
+    if (index != TabModel::npos) {
+      activateTab(index);
+    }
+  }
+}
+
 void ShellWindow::showTabMenu(size_t index, POINT screenPoint)
 {
   ShellTab *tab = m_tabs.at(index);
@@ -918,9 +959,7 @@ void ShellWindow::showTabMenu(size_t index, POINT screenPoint)
     return;
   }
   unsigned id = tab->id();
-  // Home is always the first tab and Settings is a page: only a session (or
-  // the place of one) can be pinned.
-  bool canPin = !tab->isHome() && tab != m_settings;
+  bool canPin = tab != m_settings && !tab->isClosing();
   bool pinned = tab->isPinned();
   HMENU menu = CreatePopupMenu();
   if (menu == 0) {
@@ -974,6 +1013,17 @@ void ShellWindow::showTabMenu(size_t index, POINT screenPoint)
     bool detachable = movable && m_tabs.size() > 1;
     AppendMenuW(menu, MF_STRING | (detachable ? 0 : MF_GRAYED), kTabMenuNewWindow,
                 tr(T::TabMenuMoveToNewWindow));
+    if (movable && !m_isFullscreen) {
+      HMENU snap = CreatePopupMenu();
+      if (snap != nullptr) {
+        const T corners[] = { T::TabMenuSnapTopLeft, T::TabMenuSnapTopRight,
+                              T::TabMenuSnapBottomLeft, T::TabMenuSnapBottomRight };
+        for (UINT i = 0; i < 4; ++i) {
+          AppendMenuW(snap, MF_STRING, kTabMenuSnapBase + i, tr(corners[i]));
+        }
+        AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(snap), tr(T::TabMenuSnap));
+      }
+    }
     if (!others.empty()) {
       HMENU move = windowsMenu(kTabMenuMoveBase);
       AppendMenuW(menu, MF_POPUP | (movable ? 0 : MF_GRAYED), reinterpret_cast<UINT_PTR>(move),
@@ -1014,6 +1064,8 @@ void ShellWindow::showTabMenu(size_t index, POINT screenPoint)
     closeTab(now);
   } else if (command == kTabMenuNewWindow) {
     moveTabToNewWindow(now, 0);
+  } else if (command >= kTabMenuSnapBase && command < kTabMenuSnapBase + 4) {
+    snapTab(now, command - kTabMenuSnapBase);
   } else if (command == kTabMenuNewGroup) {
     addToNewGroup(now);
   } else if (command == kTabMenuLeaveGroup) {
@@ -1131,7 +1183,9 @@ void ShellWindow::adoptTab(std::unique_ptr<ShellTab> tab, size_t insertion, bool
   if (tab->isHome()) {
     // A Home tab starts again here: its page belongs to the window that
     // created it.
+    bool pinned = tab->isPinned();
     tab = makeHome();
+    tab->setPinned(pinned);
   }
   ShellTab *old = m_tabs.active();
   if (activate && old != 0) {
@@ -1202,7 +1256,6 @@ void ShellWindow::showAsDetached(POINT point, SIZE size)
   // Windowed, under the point where the tab was dropped (its tab strip under
   // the pointer), inside the work area of that monitor.
   m_sessionWasShown = true;
-  m_chromeFullscreen = false;
   MONITORINFO info = { sizeof(info) };
   RECT work = { point.x - size.cx / 2, point.y, point.x + size.cx / 2, point.y + size.cy };
   if (GetMonitorInfo(MonitorFromPoint(point, MONITOR_DEFAULTTONEAREST), &info)) {
@@ -1220,7 +1273,35 @@ void ShellWindow::showAsDetached(POINT point, SIZE size)
   SetForegroundWindow(m_hWnd);
 }
 
-void ShellWindow::moveTabToNewWindow(size_t index, const POINT *screenPoint)
+void ShellWindow::snapTab(size_t index, UINT corner)
+{
+  MONITORINFO monitor = { sizeof(monitor) };
+  if (m_isFullscreen || !canMoveTab(index) ||
+      !GetMonitorInfo(MonitorFromWindow(m_hWnd, MONITOR_DEFAULTTONEAREST), &monitor)) {
+    return;
+  }
+  RECT work = framedMonitorRect(monitor);
+  LONG centerX = work.left + (work.right - work.left) / 2;
+  LONG centerY = work.top + (work.bottom - work.top) / 2;
+  RECT bounds = {
+    (corner & 1) ? centerX : work.left,
+    (corner & 2) ? centerY : work.top,
+    (corner & 1) ? work.right : centerX,
+    (corner & 2) ? work.bottom : centerY
+  };
+  if (m_tabs.size() > 1) {
+    moveTabToNewWindow(index, nullptr, &bounds);
+  } else {
+    if (IsZoomed(m_hWnd) || IsIconic(m_hWnd)) {
+      ShowWindow(m_hWnd, SW_RESTORE);
+    }
+    SetWindowPos(m_hWnd, nullptr, bounds.left, bounds.top,
+                 bounds.right - bounds.left, bounds.bottom - bounds.top,
+                 SWP_NOZORDER | SWP_NOACTIVATE);
+  }
+}
+
+void ShellWindow::moveTabToNewWindow(size_t index, const POINT *screenPoint, const RECT *placement)
 {
   // The only tab of a window has nowhere new to go: the window is it.
   if (!canMoveTab(index) || m_windows == 0 || m_tabs.size() < 2) {
@@ -1236,7 +1317,7 @@ void ShellWindow::moveTabToNewWindow(size_t index, const POINT *screenPoint)
   GetWindowRect(m_hWnd, &frame);
   SIZE size = { frame.right - frame.left, frame.bottom - frame.top };
   MONITORINFO info = { sizeof(info) };
-  if ((m_chromeFullscreen || IsZoomed(m_hWnd) || m_isFullscreen) &&
+  if ((IsZoomed(m_hWnd) || m_isFullscreen) &&
       GetMonitorInfo(MonitorFromWindow(m_hWnd, MONITOR_DEFAULTTONEAREST), &info)) {
     size.cx = (info.rcWork.right - info.rcWork.left) * 3 / 4;
     size.cy = (info.rcWork.bottom - info.rcWork.top) * 3 / 4;
@@ -1248,7 +1329,14 @@ void ShellWindow::moveTabToNewWindow(size_t index, const POINT *screenPoint)
   // The new window holds the moved tab only; it shows with it.
   std::unique_ptr<ShellTab> tab = releaseTab(index);
   target->adoptTab(std::move(tab), TabModel::npos, true);
-  target->showAsDetached(point, size);
+  if (placement == nullptr) {
+    target->showAsDetached(point, size);
+  } else {
+    target->m_sessionWasShown = true;
+    SetWindowPos(target->m_hWnd, HWND_TOP, placement->left, placement->top,
+                 placement->right - placement->left, placement->bottom - placement->top,
+                 SWP_SHOWWINDOW);
+  }
   SetForegroundWindow(target->getHWnd());
   m_home->pinnedTabsChanged();
 }
@@ -1464,7 +1552,7 @@ void ShellWindow::endTabDrag(bool drop, POINT screen)
 void ShellWindow::togglePin(size_t index)
 {
   ShellTab *tab = m_tabs.at(index);
-  if (tab == 0 || tab->isHome() || tab == m_settings) {
+  if (tab == 0 || tab == m_settings || tab->isClosing()) {
     return;
   }
   // A pinned tab is in no group (as in Chrome): it leaves its group first.
@@ -1505,9 +1593,15 @@ void ShellWindow::restorePinnedTabs(const std::vector<fsv::shell::PinnedTab> &ta
 {
   ShellTab *active = m_tabs.active();
   for (const fsv::shell::PinnedTab &entry : tabs) {
-    std::unique_ptr<ShellTab> tab(new PinnedPlaceholderTab(entry.host));
-    tab->setTitles(StringStorage(WindowNames::TVN_WINDOW_TITLE_NAME),
-                   entry.title.empty() ? entry.host : entry.title);
+    std::unique_ptr<ShellTab> tab;
+    if (entry.home) {
+      tab = makeHome();
+      tab->setPinned(true);
+    } else {
+      tab.reset(new PinnedPlaceholderTab(entry.host));
+      tab->setTitles(StringStorage(WindowNames::TVN_WINDOW_TITLE_NAME),
+                     entry.title.empty() ? entry.host : entry.title);
+    }
     tab->setId(m_nextTabId++);
     std::vector<fsv::shell::TabKind> kinds;
     for (size_t i = 0; i < m_tabs.size(); i++) {
@@ -1529,10 +1623,13 @@ std::vector<fsv::shell::PinnedTab> ShellWindow::pinnedTabs() const
   std::vector<fsv::shell::PinnedTab> result;
   for (size_t i = 0; i < m_tabs.size(); i++) {
     const ShellTab *tab = m_tabs.at(i);
-    std::wstring host = tab->isPinned() && !tab->isClosing() ? tab->connectionHost()
-                                                              : std::wstring();
-    if (!host.empty()) {
-      result.push_back(fsv::shell::PinnedTab{ host, tab->tabTitle() });
+    if (!tab->isPinned() || tab->isClosing()) {
+      continue;
+    }
+    if (tab->isHome()) {
+      result.push_back(fsv::shell::PinnedTab{ {}, {}, true });
+    } else if (!tab->connectionHost().empty()) {
+      result.push_back(fsv::shell::PinnedTab{ tab->connectionHost(), tab->tabTitle() });
     }
   }
   return result;
@@ -1710,7 +1807,7 @@ void ShellWindow::moveGroupToNewWindow(unsigned id)
   GetWindowRect(m_hWnd, &frame);
   SIZE size = { frame.right - frame.left, frame.bottom - frame.top };
   MONITORINFO info = { sizeof(info) };
-  if ((m_chromeFullscreen || IsZoomed(m_hWnd) || m_isFullscreen) &&
+  if ((IsZoomed(m_hWnd) || m_isFullscreen) &&
       GetMonitorInfo(MonitorFromWindow(m_hWnd, MONITOR_DEFAULTTONEAREST), &info)) {
     size.cx = (info.rcWork.right - info.rcWork.left) * 3 / 4;
     size.cy = (info.rcWork.bottom - info.rcWork.top) * 3 / 4;
@@ -2089,7 +2186,7 @@ void ShellWindow::paint()
           paintPlaceholder(tab);
         }
       }
-      m_titleBar.paint(&m_chrome, m_frameActive, m_chromeFullscreen || IsZoomed(m_hWnd));
+      m_titleBar.paint(&m_chrome, m_frameActive, IsZoomed(m_hWnd));
       m_chrome.endDraw();
     } else {
       // No Direct2D: a plain bar.
@@ -2130,7 +2227,7 @@ void ShellWindow::updateDwmFrame()
   // 10 without a caption; full screen has no frame at all.
   DwmExtendFrameIntoClientAreaFunc extend = dwmExtendFrameIntoClientArea();
   if (extend != 0) {
-    FrameMargins margins = { 0, 0, (m_isFullscreen || m_chromeFullscreen) ? 0 : 1, 0 };
+    FrameMargins margins = { 0, 0, m_isFullscreen ? 0 : 1, 0 };
     extend(m_hWnd, &margins);
   }
 }
@@ -2205,8 +2302,11 @@ void ShellWindow::insertTab(std::unique_ptr<ShellTab> tab, unsigned replaceId)
   // pinned; a session in a group stays in it.
   tab->setPinned(m_tabs.at(index)->isPinned());
   tab->setGroup(m_tabs.at(index)->group());
-  // The Home page goes away with the tab that held it.
+  bool wasPinnedHome = m_tabs.at(index)->isHome() && shown->isPinned();
   m_tabs.replace(index, std::move(tab)).reset();
+  if (wasPinnedHome) {
+    m_home->pinnedTabsChanged();
+  }
   if (active) {
     presentActive(0, true);
   } else {
@@ -2360,7 +2460,7 @@ bool ShellWindow::hasTab(unsigned id) const
 fsv::shell::TabKind ShellWindow::tabKind(const ShellTab *tab) const
 {
   if (tab->isHome()) {
-    return fsv::shell::TabKind::Home;
+    return tab->isPinned() ? fsv::shell::TabKind::PinnedSession : fsv::shell::TabKind::Home;
   }
   // Like sessionCount(): every tab but Home and Settings holds a session
   // (a session tab, or a session waiting for its reconnection), or the place
@@ -2742,52 +2842,23 @@ void ShellWindow::frameOpenMaximized(const ShellTab *tab)
 
 void ShellWindow::enterFullscreen(const RECT &monitorRect)
 {
-  if (!m_isFullscreen && !m_chromeFullscreen) {
+  if (!m_isFullscreen) {
     GetWindowPlacement(m_hWnd, &m_windowedPlacement);
   }
   m_isFullscreen = true;
-  fitFullscreenFrame(monitorRect, HWND_TOPMOST);
-}
-
-void ShellWindow::fitFullscreenFrame(const RECT &rect, HWND zOrder)
-{
-  DWORD style = getStyle() & ~(WS_CAPTION | WS_BORDER | WS_THICKFRAME);
-  if (m_isFullscreen) {
-    style = (style | WS_MAXIMIZE) & ~WS_MAXIMIZEBOX;
-  } else {
-    style = (style | WS_MAXIMIZEBOX) & ~WS_MAXIMIZE;
-  }
-  setStyle(style);
+  DWORD style = getStyle() & ~(WS_CAPTION | WS_BORDER | WS_THICKFRAME | WS_MAXIMIZEBOX);
+  setStyle(style | WS_MAXIMIZE);
   updateDwmFrame();
-  SetWindowPos(m_hWnd, zOrder, rect.left, rect.top, rect.right - rect.left,
-               rect.bottom - rect.top, SWP_SHOWWINDOW | SWP_FRAMECHANGED);
+  SetWindowPos(m_hWnd, HWND_TOPMOST, monitorRect.left, monitorRect.top,
+               monitorRect.right - monitorRect.left, monitorRect.bottom - monitorRect.top,
+               SWP_SHOWWINDOW | SWP_FRAMECHANGED);
 }
 
 void ShellWindow::exitFullscreen()
 {
-  if (!m_isFullscreen) {
-    return;
-  }
-  m_isFullscreen = false;
-  if (m_chromeFullscreen) {
-    fitFullscreenFrame(m_chromeFullscreenRect, HWND_NOTOPMOST);
-  } else {
+  if (m_isFullscreen) {
+    m_isFullscreen = false;
     restoreWindowedFrame();
-  }
-}
-
-void ShellWindow::refitFramedRect()
-{
-  if (!m_chromeFullscreen) {
-    return;
-  }
-  MONITORINFO info = { sizeof(info) };
-  if (!GetMonitorInfo(MonitorFromRect(&m_chromeFullscreenRect, MONITOR_DEFAULTTONEAREST), &info)) {
-    return;
-  }
-  m_chromeFullscreenRect = framedMonitorRect(info);
-  if (!m_isFullscreen && !IsIconic(m_hWnd)) {
-    fitFullscreenFrame(m_chromeFullscreenRect, HWND_NOTOPMOST);
   }
 }
 
@@ -2854,7 +2925,7 @@ Rect ShellWindow::calculateDefaultSize(int width, int height)
 
 void ShellWindow::requestClientSize(int width, int height)
 {
-  if (m_isFullscreen || m_chromeFullscreen) {
+  if (m_isFullscreen || IsZoomed(m_hWnd)) {
     return;
   }
   Rect defaultSize = calculateDefaultSize(width, height);
@@ -2873,9 +2944,7 @@ void ShellWindow::openMaximized()
   // session keeps the frame of the previous one.
   if (!m_sessionWasShown) {
     m_sessionWasShown = true;
-    if (!m_chromeFullscreen) {
-      ShowWindow(m_hWnd, SW_MAXIMIZE);
-    }
+    ShowWindow(m_hWnd, SW_MAXIMIZE);
   }
 }
 
@@ -2884,19 +2953,8 @@ void ShellWindow::showFrame()
   if (IsWindowVisible(m_hWnd)) {
     return;
   }
-  MONITORINFO info = { sizeof(info) };
-  if (!GetMonitorInfo(MonitorFromWindow(m_hWnd, MONITOR_DEFAULTTONEAREST), &info)) {
-    ShowWindow(m_hWnd, SW_MAXIMIZE);
-    return;
-  }
   requestClientSize(m_chrome.dipsToPixels(kHomeWidth), m_chrome.dipsToPixels(kHomeHeight));
-  GetWindowPlacement(m_hWnd, &m_windowedPlacement);
-  m_windowedPlacement.showCmd = SW_SHOWNORMAL;
-  m_chromeFullscreenRect = framedMonitorRect(info);
-  m_chromeFullscreen = true;
-  m_sessionWasShown = true;
-  fitFullscreenFrame(m_chromeFullscreenRect, HWND_NOTOPMOST);
-  SetForegroundWindow(m_hWnd);
+  openMaximized();
 }
 
 void ShellWindow::frameSessionEnded(const ShellTab *tab, bool reconnecting)
@@ -2982,22 +3040,6 @@ bool ShellWindow::onSysCommand(WPARAM wParam, LPARAM lParam)
     ShellPreferences::setShowThemeButton(!ShellPreferences::showThemeButton());
     return true;
   }
-  if (m_chromeFullscreen && !m_isFullscreen) {
-    switch (wParam & 0xFFF0) {
-    case SC_RESTORE:
-      if (IsIconic(m_hWnd)) {
-        break;
-      }
-      [[fallthrough]];
-    case SC_MAXIMIZE:
-      m_chromeFullscreen = false;
-      restoreWindowedFrame();
-      return true;
-    case SC_MOVE:
-    case SC_SIZE:
-      return true;
-    }
-  }
   ShellTab *tab = m_tabs.active();
   return tab != 0 && tab->onCommand(wParam, lParam);
 }
@@ -3053,7 +3095,6 @@ bool ShellWindow::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
     onDpiChanged(wParam, lParam);
     return true;
   case WM_DISPLAYCHANGE:
-    refitFramedRect();
     for (size_t i = 0; i < m_tabs.size(); i++) {
       m_tabs.at(i)->onDisplayChange();
     }
@@ -3065,11 +3106,6 @@ bool ShellWindow::onMessage(UINT message, WPARAM wParam, LPARAM lParam)
         wcscmp(reinterpret_cast<const wchar_t *>(lParam), L"ImmersiveColorSet") == 0 &&
         Theme::refreshSystem()) {
       Theme::broadcast();
-    }
-    // The taskbar was moved, resized or set to auto-hide (or not): the work
-    // area changed.
-    if (wParam == SPI_SETWORKAREA) {
-      refitFramedRect();
     }
     return false;
   case WM_NCDESTROY:
@@ -3107,7 +3143,7 @@ void ShellWindow::onDpiChanged(WPARAM wParam, LPARAM lParam)
   const RECT *suggested = reinterpret_cast<const RECT *>(lParam);
   // A windowed frame moved between monitors takes the rectangle suggested by
   // the system; a full screen frame keeps covering its monitor(s).
-  bool frameMoved = !m_isFullscreen && !m_chromeFullscreen && suggested != 0;
+  bool frameMoved = !m_isFullscreen && suggested != 0;
   for (size_t i = 0; i < m_tabs.size(); i++) {
     m_tabs.at(i)->onDpiChanged(LOWORD(wParam), frameMoved);
   }

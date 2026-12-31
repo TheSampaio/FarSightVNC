@@ -560,6 +560,8 @@ bool ViewerWindow::onCreate(LPCREATESTRUCT lps)
   setClassCursor(LoadCursor(NULL, IDC_ARROW));
   // Hidden until the setting below says otherwise.
   m_toolbar.create(getHWnd(), this);
+  // Load the saved favorite before the toolbar is first shown.
+  refreshFavorite();
   // The session menu is the session's own: the frame copies it into its
   // system menu while this session is the one shown, and forwards the
   // commands (onFrameCommand()).
@@ -1615,8 +1617,8 @@ bool ViewerWindow::onSize(WPARAM wParam, LPARAM lParam)
     } else if (m_statusPanel.isShown()) {
       after = m_statusPanel.getHWnd();
     }
-    SetWindowPos(m_chatDrawer.getHWnd(), after, rc.right - w, y, w, h > 0 ? h : 0,
-                 SWP_NOACTIVATE);
+    RECT bounds = { rc.right - w, y, rc.right, y + (std::max)(0, h) };
+    m_chatDrawer.place(after, bounds);
   }
   return true;
 }
@@ -2420,8 +2422,6 @@ bool ViewerWindow::onSessionShown()
   }
   SetForegroundWindow(m_host->rootHwnd());
   applySettings();
-  // The star of the toolbar.
-  refreshFavorite();
   startLatency();
   return true;
 }

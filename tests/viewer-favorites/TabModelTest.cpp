@@ -405,6 +405,12 @@ void testTabPins(void (*check)(bool, const char *))
   std::vector<PinnedTab> back = fsv::shell::parsePinnedTabs(value.c_str(), value.size());
   check(back.size() == 2 && back[0].host == L"127.0.0.1::5921" && back[0].title == L"Kellvyn (DT1)" &&
         back[1].host == L"nds-004" && back[1].title == L"NDS-004", "the stored value reads back");
+  std::vector<PinnedTab> mixed = { { {}, {}, true }, tabs[0], { {}, {}, true } };
+  std::wstring mixedValue = fsv::shell::formatPinnedTabs(mixed);
+  auto mixedTabs = fsv::shell::parsePinnedTabs(mixedValue.c_str(), mixedValue.size());
+  check(mixedTabs.size() == 3 && mixedTabs[0].home && !mixedTabs[1].home &&
+        mixedTabs[1].host == tabs[0].host && mixedTabs[2].home,
+        "pinned Home tabs keep their order alongside existing session records");
   check(fsv::shell::formatPinnedTabs(std::vector<PinnedTab>()) == std::wstring(L"\0", 1),
         "no pinned tab: an empty list");
   check(fsv::shell::parsePinnedTabs(L"", 0).empty(), "an empty value has no tab");
