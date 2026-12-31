@@ -560,6 +560,8 @@ bool ViewerWindow::onCreate(LPCREATESTRUCT lps)
   setClassCursor(LoadCursor(NULL, IDC_ARROW));
   // Hidden until the setting below says otherwise.
   m_toolbar.create(getHWnd(), this);
+  // Load the saved favorite before the toolbar is first shown.
+  refreshFavorite();
   // The session menu is the session's own: the frame copies it into its
   // system menu while this session is the one shown, and forwards the
   // commands (onFrameCommand()).
@@ -2420,8 +2422,6 @@ bool ViewerWindow::onSessionShown()
   }
   SetForegroundWindow(m_host->rootHwnd());
   applySettings();
-  // The star of the toolbar.
-  refreshFavorite();
   startLatency();
   return true;
 }
