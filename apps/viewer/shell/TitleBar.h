@@ -44,6 +44,7 @@ enum TitleBarPart
   TITLE_BAR_TAB,
   TITLE_BAR_TAB_CLOSE, // "x" button of a tab.
   TITLE_BAR_NEW_TAB,   // "+" button: a new Home tab.
+  TITLE_BAR_TAB_LIST,  // All tabs, when some are outside the strip.
   TITLE_BAR_THEME,     // Sun/moon button: switches between light and dark.
   TITLE_BAR_GROUP,     // The label chip of a tab group (the tab index is the group's).
   TITLE_BAR_MINIMIZE,
@@ -150,7 +151,8 @@ public:
 private:
   void paintCaptionButton(ChromeRenderer *renderer, TitleBarPart part, wchar_t icon,
                           const wchar_t *placeholder, bool active) const;
-  void paintNewTabButton(ChromeRenderer *renderer, bool active) const;
+  void paintStripButton(ChromeRenderer *renderer, TitleBarPart part, int iconId,
+                        wchar_t iconGlyph, const wchar_t *fallback, bool active) const;
   void paintThemeButton(ChromeRenderer *renderer, bool active) const;
   void paintTab(ChromeRenderer *renderer, size_t index, bool active, float line) const;
   // The chips of the groups and the line under their tabs.
@@ -167,6 +169,7 @@ private:
   float m_stripLeft;
   float m_stripRight;
   TabStripLayout m_tabs;
+  D2D1_RECT_F m_tabList = {};
   D2D1_RECT_F m_theme;
   bool m_showTheme;
   bool m_dark;

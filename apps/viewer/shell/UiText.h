@@ -503,6 +503,11 @@ enum class T : unsigned
 
   // Tabs between windows (ShellWindow.cpp)
   TabMenuMoveToNewWindow,
+  TabMenuSnap,
+  TabMenuSnapTopLeft,
+  TabMenuSnapTopRight,
+  TabMenuSnapBottomLeft,
+  TabMenuSnapBottomRight,
   TabMenuMoveToWindow,
   TabMenuMergeWindow,
   TabMenuWindowItem,
@@ -1416,6 +1421,11 @@ inline constexpr TextEntry kTexts[] = {
   { T::TabMenuMoveToNewWindow,
     L"Move to new window",
     L"Mover para nova janela" },
+  { T::TabMenuSnap, L"Snap tab to corner", L"Encaixar guia no canto" },
+  { T::TabMenuSnapTopLeft, L"Top left", L"Superior esquerdo" },
+  { T::TabMenuSnapTopRight, L"Top right", L"Superior direito" },
+  { T::TabMenuSnapBottomLeft, L"Bottom left", L"Inferior esquerdo" },
+  { T::TabMenuSnapBottomRight, L"Bottom right", L"Inferior direito" },
   { T::TabMenuMoveToWindow,
     L"Move to window",
     L"Mover para a janela" },
