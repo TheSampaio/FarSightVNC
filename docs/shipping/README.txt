@@ -1,9 +1,9 @@
-FarSightVNC Viewer v1.15.1
+FarSightVNC Viewer v1.15.2
 =========================
 
 VNC client for Windows based on TightVNC Viewer 2.8.90.
 License: GNU GPL version 2 or later (see LICENSE.txt).
-Date: 2026-12-30 - branch develop.
+Date: 2026-12-31 - branch develop.
 
 
 Pinned favorites on Home, local shortcut capture and a button to release
@@ -14,7 +14,7 @@ Security fixes in file transfer, and a switch for it (v1.4.0a).
 Browser-style tabs and the new look in every window, the password prompt
 included (v1.5.0a). Single window with the FarSightVNC identity, a new
 start page and panels inside the window (v1.6.0a). Everything from earlier
-versions is retained. See CHANGES IN v1.15.1 below.
+versions is retained. See CHANGES IN v1.15.2 below.
 
 
 *** BREAKING CHANGE in v1.0.0a (still applies) ***
@@ -90,6 +90,13 @@ can ignore it and keep the files where they are.
   fsvncviewer.exe and fsvncupdater.exe are replaced or added; no document
   (README.txt, ...) is ever written there, so a README.txt of your own stays
   as it is.
+
+
+CHANGES IN v1.15.2
+------------------
+- The update window stays centered as it expands and shrinks.
+- This release also includes the wider Home, collapsible sidebar,
+  tab pinning and snapping, and the improved session chat.
 
 
 CHANGES IN v1.15.1
