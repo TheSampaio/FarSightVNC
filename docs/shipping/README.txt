@@ -1,4 +1,4 @@
-FarSightVNC Viewer v1.15.0
+FarSightVNC Viewer v1.15.1
 =========================
 
 VNC client for Windows based on TightVNC Viewer 2.8.90.
@@ -14,7 +14,7 @@ Security fixes in file transfer, and a switch for it (v1.4.0a).
 Browser-style tabs and the new look in every window, the password prompt
 included (v1.5.0a). Single window with the FarSightVNC identity, a new
 start page and panels inside the window (v1.6.0a). Everything from earlier
-versions is retained. See CHANGES IN v1.15.0 below.
+versions is retained. See CHANGES IN v1.15.1 below.
 
 
 *** BREAKING CHANGE in v1.0.0a (still applies) ***
@@ -90,6 +90,11 @@ can ignore it and keep the files where they are.
   fsvncviewer.exe and fsvncupdater.exe are replaced or added; no document
   (README.txt, ...) is ever written there, so a README.txt of your own stays
   as it is.
+
+
+CHANGES IN v1.15.1
+------------------
+- The session toolbar shows a filled star as soon as a saved favorite opens.
 
 
 CHANGES IN v1.15.0
