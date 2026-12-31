@@ -269,10 +269,8 @@ void testHomeDefaults(void (*check)(bool, const char *))
 {
   using ShellPreferences::HomePart;
   using ShellPreferences::showByDefault;
-  check(!showByDefault(HomePart::Favorites) && !showByDefault(HomePart::Recent),
-        "a new user's Home hides the Favorites and Recent sections");
-  check(!showByDefault(HomePart::StatusBar), "a new user's Home hides the status bar");
-  check(!ShellPreferences::kShowConnectionOptionsByDefault, "a new user's Home hides the Connection options row");
+  check(showByDefault(HomePart::Favorites) && showByDefault(HomePart::Recent) &&
+          showByDefault(HomePart::StatusBar), "a new user sees every Home section");
   check(showByDefault(HomePart::SideFavorites) && showByDefault(HomePart::SideRecent) &&
           showByDefault(HomePart::SideListening),
         "the side panel entries stay by default");

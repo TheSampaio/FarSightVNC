@@ -118,7 +118,7 @@ const T kGeneralTexts[] = { T::SetGeneralSubtitle, T::LanguageHeader, T::Languag
                             T::SetHistoryLimit, T::SetClearHistory };
 const T kAppearanceTexts[] = { T::SetAppearanceSubtitle, T::SetTheme, T::SetThemeAuto, T::SetThemeLight,
                                T::SetThemeDark, T::SetCustomize, T::SetShowThemeButton,
-                               T::SetShowConnectionOptions, T::HomeMenuShowFavorites, T::HomeMenuShowRecent,
+                               T::HomeMenuShowFavorites, T::HomeMenuShowRecent,
                                T::HomeMenuShowStatusBar, T::HomeMenuShowSideFavorites,
                                T::HomeMenuShowSideRecent, T::HomeMenuShowSideListening };
 const T kConnectionTexts[] = { T::SetConnectionSubtitle, T::OptEncoding, T::OptPreferredEncoding,
@@ -172,7 +172,6 @@ enum ControlId
   CTL_LANGUAGE,
   CTL_RELEASES,
   CTL_SHOW_THEME_BUTTON,
-  CTL_SHOW_CONNECTION_OPTIONS,
   // One per ShellPreferences::HomePart, in its order.
   CTL_SHOW_HOME_PART_FIRST
 };
@@ -271,8 +270,6 @@ public:
     form->header(tr(T::SetCustomize));
     check(form->checkBox(CTL_SHOW_THEME_BUTTON, tr(T::SetShowThemeButton)),
           ShellPreferences::showThemeButton());
-    check(form->checkBox(CTL_SHOW_CONNECTION_OPTIONS, tr(T::SetShowConnectionOptions)),
-          ShellPreferences::showConnectionOptions());
     for (size_t i = 0; i < kHomePartCount; i++) {
       check(form->checkBox(CTL_SHOW_HOME_PART_FIRST + static_cast<UINT>(i), tr(kHomePartTexts[i])),
             ShellPreferences::showHomePart(static_cast<ShellPreferences::HomePart>(i)));
@@ -284,10 +281,6 @@ public:
   {
     if (notification == BN_CLICKED && controlId == CTL_SHOW_THEME_BUTTON) {
       ShellPreferences::setShowThemeButton(isChecked(m_form->control(controlId)));
-      return;
-    }
-    if (notification == BN_CLICKED && controlId == CTL_SHOW_CONNECTION_OPTIONS) {
-      ShellPreferences::setShowConnectionOptions(isChecked(m_form->control(controlId)));
       return;
     }
     if (notification == BN_CLICKED && controlId >= CTL_SHOW_HOME_PART_FIRST &&
@@ -317,7 +310,6 @@ public:
       check(m_form->control(id), id == CTL_THEME_AUTO + theme);
     }
     check(m_form->control(CTL_SHOW_THEME_BUTTON), ShellPreferences::showThemeButton());
-    check(m_form->control(CTL_SHOW_CONNECTION_OPTIONS), ShellPreferences::showConnectionOptions());
     for (size_t i = 0; i < kHomePartCount; i++) {
       check(m_form->control(CTL_SHOW_HOME_PART_FIRST + static_cast<UINT>(i)),
             ShellPreferences::showHomePart(static_cast<ShellPreferences::HomePart>(i)));
