@@ -120,7 +120,7 @@ private:
   void updateFonts();
   void deleteFonts();
   // Over the owner shell, or the work area of the monitor.
-  void centerWindow();
+  void setCenteredBounds(int width, int height);
   void openUrl(const std::wstring &url);
   // NM_CUSTOMDRAW of the main button of the state (m_primary).
   LRESULT paintPrimary(const NMCUSTOMDRAW *draw);
